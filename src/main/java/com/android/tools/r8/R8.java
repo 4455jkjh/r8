@@ -448,7 +448,7 @@ public class R8 {
         // Build enclosing information and type-parameter information before pruning.
         // TODO(b/187922482): Only consider referenced classes.
         GenericSignatureContextBuilder genericSignatureContextBuilder =
-            GenericSignatureContextBuilder.create(appView);
+            GenericSignatureContextBuilder.create(appView, executorService);
 
         // Compute if all signatures are valid before modifying them.
         GenericSignatureCorrectnessHelper.createForInitialCheck(
@@ -651,7 +651,7 @@ public class R8 {
                     DefaultTreePrunerConfiguration.getInstance());
 
             GenericSignatureContextBuilder genericSignatureContextBuilder =
-                GenericSignatureContextBuilder.create(appView);
+                GenericSignatureContextBuilder.create(appView, executorService);
 
             TreePruner pruner =
                 new EnqueuerTreePruner(appViewWithLiveness, treePrunerConfiguration);
@@ -865,7 +865,8 @@ public class R8 {
             assert appView.getTypeElementFactory().verifyNoCachedTypeElements();
           }
 
-          genericContextBuilderBeforeFinalMerging = GenericSignatureContextBuilder.create(appView);
+          genericContextBuilderBeforeFinalMerging =
+              GenericSignatureContextBuilder.create(appView, executorService);
 
           // Run horizontal class merging. This runs even if shrinking is disabled to ensure
           // synthetics are always merged.
