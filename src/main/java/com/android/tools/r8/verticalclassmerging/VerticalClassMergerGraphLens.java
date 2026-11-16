@@ -189,19 +189,15 @@ public class VerticalClassMergerGraphLens extends ClassMergerGraphLens {
       DexMethod context,
       InvokeType type,
       OptionalBool isInterface,
-      GraphLens codeLens,
-      LookupMethodContinuation continuation) {
+      GraphLens codeLens) {
     if (this == codeLens) {
-      MethodLookupResult lookupResult =
-          MethodLookupResult.builder(this, codeLens)
-              .setReboundReference(reference)
-              .setReference(reference)
-              .setType(type)
-              .build();
-      return continuation.lookupMethod(lookupResult);
+      return MethodLookupResult.builder(this, codeLens)
+          .setReboundReference(reference)
+          .setReference(reference)
+          .setType(type)
+          .build();
     }
-    return super.internalLookupMethod(
-        reference, context, type, isInterface, codeLens, continuation);
+    return super.internalLookupMethod(reference, context, type, isInterface, codeLens);
   }
 
   @Override

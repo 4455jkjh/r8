@@ -163,8 +163,7 @@ public class HorizontalClassMergerGraphLens extends ClassMergerGraphLens {
       DexMethod context,
       InvokeType type,
       OptionalBool isInterface,
-      GraphLens codeLens,
-      LookupMethodContinuation continuation) {
+      GraphLens codeLens) {
     if (this == codeLens) {
       // We sometimes create code objects that have the HorizontalClassMergerGraphLens as code lens.
       // When using this lens as a code lens there is no lens that will insert the rebound reference
@@ -173,16 +172,13 @@ public class HorizontalClassMergerGraphLens extends ClassMergerGraphLens {
       // the code objects created during horizontal class merging are guaranteed not to contain
       // any non-rebound method references.
       // TODO(b/315284255): Actually guarantee the above!
-      MethodLookupResult lookupResult =
-          MethodLookupResult.builder(this, codeLens)
-              .setReboundReference(reference)
-              .setReference(reference)
-              .setType(type)
-              .build();
-      return continuation.lookupMethod(lookupResult);
+      return MethodLookupResult.builder(this, codeLens)
+          .setReboundReference(reference)
+          .setReference(reference)
+          .setType(type)
+          .build();
     }
-    return super.internalLookupMethod(
-        reference, context, type, isInterface, codeLens, continuation);
+    return super.internalLookupMethod(reference, context, type, isInterface, codeLens);
   }
 
   /**

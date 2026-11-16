@@ -139,8 +139,7 @@ public class EnumUnboxingLens extends NestedGraphLensWithCustomLensCodeRewriter 
       DexMethod context,
       InvokeType type,
       OptionalBool isInterface,
-      GraphLens codeLens,
-      LookupMethodContinuation continuation) {
+      GraphLens codeLens) {
     if (this == codeLens) {
       // We sometimes create code objects that have the EnumUnboxingLens as code lens.
       // When using this lens as a code lens there is no lens that will insert the rebound reference
@@ -148,16 +147,13 @@ public class EnumUnboxingLens extends NestedGraphLensWithCustomLensCodeRewriter 
       // We therefore use the reference itself as the rebound reference here, which is safe since
       // the code objects created during enum unboxing are guaranteed not to contain any non-rebound
       // method references.
-      MethodLookupResult lookupResult =
-          MethodLookupResult.builder(this, codeLens)
-              .setReboundReference(reference)
-              .setReference(reference)
-              .setType(type)
-              .build();
-      return continuation.lookupMethod(lookupResult);
+      return MethodLookupResult.builder(this, codeLens)
+          .setReboundReference(reference)
+          .setReference(reference)
+          .setType(type)
+          .build();
     }
-    return super.internalLookupMethod(
-        reference, context, type, isInterface, codeLens, continuation);
+    return super.internalLookupMethod(reference, context, type, isInterface, codeLens);
   }
 
   @Override
