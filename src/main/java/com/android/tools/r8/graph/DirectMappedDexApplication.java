@@ -207,6 +207,10 @@ public class DirectMappedDexApplication extends DexApplication {
     return programOrClasspathClass == null ? null : programOrClasspathClass.asProgramClass();
   }
 
+  public ProgramOrClasspathClass programOrClasspathDefinitionFor(DexType type) {
+    return programOrClasspathClasses.get(type);
+  }
+
   @Override
   public Builder builder() {
     return new Builder(this);
