@@ -3,6 +3,7 @@
 // BSD-style license that can be found in the LICENSE file.
 package com.android.tools.r8.regress;
 
+import static com.android.tools.r8.utils.codeinspector.Matchers.isAbsentIf;
 import static com.android.tools.r8.utils.codeinspector.Matchers.isPresent;
 import static org.hamcrest.MatcherAssert.assertThat;
 
@@ -41,7 +42,9 @@ public class Regress339371242 extends TestBase {
             codeInspector -> {
               ClassSubject clazz = codeInspector.clazz(TestClass.class);
               assertThat(clazz, isPresent());
-              assertThat(clazz.uniqueFieldWithOriginalName("handler"), isPresent());
+              assertThat(
+                  clazz.uniqueFieldWithOriginalName("handler"),
+                  isAbsentIf(parameters.canInlineConstructorsWithFinalFields()));
             });
   }
 

@@ -17,8 +17,8 @@ import com.android.tools.r8.ThrowableConsumer;
 import com.android.tools.r8.ToolHelper.ProcessResult;
 import com.android.tools.r8.apimodel.ApiModelingTestHelper;
 import com.android.tools.r8.references.Reference;
+import com.android.tools.r8.synthesis.SyntheticItemsTestUtils;
 import com.android.tools.r8.utils.AndroidApiLevel;
-import com.android.tools.r8.utils.codeinspector.FoundClassSubject;
 import com.android.tools.r8.utils.internal.StringUtils;
 import com.google.common.collect.ImmutableSet;
 import org.junit.Test;
@@ -50,14 +50,18 @@ public class SyntheticDistributionTest extends SplitterTestBase {
   public void testDistribution() throws Exception {
     parameters.assumeDexRuntime();
     ThrowableConsumer<R8TestCompileResult> ensureLambdaNotInBase =
-        r8TestCompileResult ->
-            r8TestCompileResult.inspect(
-                base ->
-                    assertFalse(
-                        base.allClasses().stream().anyMatch(FoundClassSubject::isSynthetic)),
-                feature ->
-                    assertTrue(
-                        feature.allClasses().stream().anyMatch(FoundClassSubject::isSynthetic)));
+        compileResult -> {
+          SyntheticItemsTestUtils syntheticItems = compileResult.getSyntheticItems();
+          compileResult.inspect(
+              base ->
+                  assertFalse(
+                      base.allClasses().stream()
+                          .anyMatch(c -> c.isSynthesizedJavaLambdaClass(syntheticItems))),
+              feature ->
+                  assertTrue(
+                      feature.allClasses().stream()
+                          .anyMatch(c -> c.isSynthesizedJavaLambdaClass(syntheticItems))));
+        };
     ProcessResult processResult =
         testR8Splitter(
             parameters,
@@ -103,6 +107,7 @@ public class SyntheticDistributionTest extends SplitterTestBase {
         .addDontObfuscate()
         // BaseDexClassLoader was introduced at api level 14.
         .apply(ApiModelingTestHelper::disableOutliningAndStubbing)
+        .collectSyntheticItems()
         .setMinApi(parameters);
   }
 

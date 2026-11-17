@@ -30,6 +30,10 @@ public class RecordWithNonMaterializableConstClassTest extends TestBase {
   private static final String EXPECTED_RESULT_D8 =
       String.format(EXPECTED_RESULT_FORMAT, "MyRecordWithConstClass", "theClass");
   private static final String EXPECTED_RESULT_R8 = String.format(EXPECTED_RESULT_FORMAT, "a", "a");
+  // The minified class name is "c" because the two synthetics (StoreStoreFence and Unsafe
+  // helpers) take "a" and "b".
+  private static final String EXPECTED_RESULT_R8_WITH_UNSAFE_HELPER =
+      String.format(EXPECTED_RESULT_FORMAT, "c", "a");
   private static final String EXPECTED_RESULT_R8_PARTIAL_INCLUDE_ALL =
       String.format(EXPECTED_RESULT_FORMAT, "a", "theClass");
 
@@ -105,7 +109,11 @@ public class RecordWithNonMaterializableConstClassTest extends TestBase {
         .apply(this::configureR8)
         .compile()
         .run(parameters.getRuntime(), RecordWithConstClass.class)
-        .assertSuccessWithOutput(EXPECTED_RESULT_R8);
+        .assertSuccessWithOutput(
+            parameters.inliningOfConstructorsWithFinalFieldsUsingUnsafeStoreFence()
+                    && parameters.getPartialCompilationTestParameters().isNone()
+                ? EXPECTED_RESULT_R8_WITH_UNSAFE_HELPER
+                : EXPECTED_RESULT_R8);
   }
 
   private void configureR8(R8TestBuilder<?, ?, ?> testBuilder) {

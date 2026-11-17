@@ -89,6 +89,7 @@ import java.util.ListIterator;
 import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.Executors;
 import java.util.concurrent.TimeUnit;
@@ -100,6 +101,8 @@ import java.util.stream.Stream;
 import java.util.zip.CRC32;
 import org.junit.Assume;
 import org.junit.rules.TemporaryFolder;
+import org.objectweb.asm.ClassWriter;
+import org.objectweb.asm.Opcodes;
 
 public class ToolHelper {
 
@@ -2263,8 +2266,58 @@ public class ToolHelper {
 
   private static final long ART_PROCESS_TIMEOUT_MINUTES = 10;
 
+  private static final Map<AndroidApiLevel, Path> ANDROID_OS_BUILD_VERSION_DEX_CACHE =
+      new ConcurrentHashMap<>();
+
+  private static Path getAndroidOsBuildVersionDex(DexVm vm) {
+    return ANDROID_OS_BUILD_VERSION_DEX_CACHE.computeIfAbsent(
+        getMinApiLevelForDexVm(vm), ToolHelper::compileAndroidOsBuildVersionDex);
+  }
+
+  private static Path compileAndroidOsBuildVersionDex(AndroidApiLevel vmApiLevel) {
+    ClassWriter cw = new ClassWriter(0);
+    cw.visit(
+        Opcodes.V1_8,
+        Opcodes.ACC_PUBLIC | Opcodes.ACC_SUPER,
+        "android/os/Build$VERSION",
+        null,
+        "java/lang/Object",
+        null);
+    cw.visitField(
+            Opcodes.ACC_PUBLIC | Opcodes.ACC_STATIC | Opcodes.ACC_FINAL,
+            "SDK_INT",
+            "I",
+            null,
+            vmApiLevel.getMajor())
+        .visitEnd();
+    cw.visitEnd();
+    try {
+      Path base = getR8TempPath();
+      Files.createDirectories(base);
+      Path tempDir = Files.createTempDirectory(base, "android-os-build-version-");
+      tempDir.toFile().deleteOnExit();
+      Path dexZip = tempDir.resolve("android-os-build-version-" + vmApiLevel.getMajor() + ".zip");
+      dexZip.toFile().deleteOnExit();
+      AndroidApp input =
+          AndroidApp.builder().addClassProgramData(cw.toByteArray(), Origin.unknown()).build();
+      runD8(input).writeToZipForTesting(dexZip, OutputMode.DexIndexed);
+      return dexZip;
+    } catch (CompilationFailedException | IOException e) {
+      throw new RuntimeException(e);
+    }
+  }
+
   private static ProcessResult runArtProcessRaw(ArtCommandBuilder builder) throws IOException {
     Assume.assumeTrue(artSupported());
+    // Host ART does not include android.os.Build$VERSION from the Android framework. Append a
+    // minimal stub at the end of the classpath (so any test-provided class takes precedence)
+    // with SDK_INT matching the host VM version, needed by synthesized StoreStoreFence helpers.
+    if (!builder.isForDevice() && !builder.classpaths.isEmpty()) {
+      String buildVersionDex = getAndroidOsBuildVersionDex(builder.version).toString();
+      if (!builder.classpaths.contains(buildVersionDex)) {
+        builder.appendClasspath(buildVersionDex);
+      }
+    }
     ProcessResult cachedResult = builder.getCachedResults();
     if (cachedResult != null) {
       return cachedResult;

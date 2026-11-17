@@ -40,7 +40,7 @@ public class DoNotInlineConstructorWithKeptFinalFieldTest extends TestBase {
 
   @Test
   public void test() throws Exception {
-    assumeTrue(parameters.canUseJavaLangInvokeVarHandleStoreStoreFence());
+    assumeTrue(parameters.canInlineConstructorsWithFinalFields());
     assertTrue(parameters.canInitNewInstanceUsingSuperclassConstructor());
     testForR8(parameters)
         .addInnerClasses(getClass())

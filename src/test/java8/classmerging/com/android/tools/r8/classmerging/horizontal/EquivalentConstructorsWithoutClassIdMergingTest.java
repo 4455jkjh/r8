@@ -55,7 +55,7 @@ public class EquivalentConstructorsWithoutClassIdMergingTest extends TestBase {
               ClassSubject aClassSubject = inspector.clazz(A.class);
               assertThat(aClassSubject, isPresent());
               assertEquals(
-                  parameters.canUseJavaLangInvokeVarHandleStoreStoreFence() ? 0 : 1,
+                  parameters.canInlineConstructorsWithFinalFields() ? 0 : 1,
                   aClassSubject.allMethods(FoundMethodSubject::isInstanceInitializer).size());
             })
         .run(parameters.getRuntime(), Main.class)

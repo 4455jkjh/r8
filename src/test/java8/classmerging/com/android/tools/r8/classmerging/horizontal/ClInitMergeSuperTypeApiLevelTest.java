@@ -82,19 +82,20 @@ public class ClInitMergeSuperTypeApiLevelTest extends TestBase {
                                   .equals(getMergeReferenceForApiLevel())));
 
               assertEquals(
-                  canUseExecutable() ? 1 : 2,
+                  parameters.canInlineConstructorsWithFinalFields() ? 1 : 2,
                   clazz.allMethods(MethodSubject::isInstanceInitializer).size());
               if (canUseExecutable()) {
                 MethodSubject constructorInit = clazz.init(Executable.class.getTypeName(), "byte");
                 assertThat(
-                    constructorInit,
-                    isAbsentIf(parameters.canUseJavaLangInvokeVarHandleStoreStoreFence()));
+                    constructorInit, isAbsentIf(parameters.canInlineConstructorsWithFinalFields()));
               } else {
                 MethodSubject constructorInit = clazz.init(Constructor.class.getTypeName());
-                assertThat(constructorInit, isPresent());
+                assertThat(
+                    constructorInit, isAbsentIf(parameters.canInlineConstructorsWithFinalFields()));
 
                 MethodSubject methodInit = clazz.init(Method.class.getTypeName());
-                assertThat(methodInit, isPresent());
+                assertThat(
+                    methodInit, isAbsentIf(parameters.canInlineConstructorsWithFinalFields()));
               }
             })
         .run(parameters.getRuntime(), Main.class)

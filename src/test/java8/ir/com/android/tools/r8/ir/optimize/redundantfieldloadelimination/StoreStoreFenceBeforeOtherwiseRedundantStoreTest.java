@@ -7,6 +7,7 @@ package com.android.tools.r8.ir.optimize.redundantfieldloadelimination;
 import static com.android.tools.r8.utils.codeinspector.CodeMatchers.invokesMethod;
 import static com.android.tools.r8.utils.codeinspector.Matchers.isAbsentIf;
 import static com.android.tools.r8.utils.codeinspector.Matchers.isPresent;
+import static com.android.tools.r8.utils.codeinspector.Matchers.isPresentAndRenamed;
 import static org.hamcrest.MatcherAssert.assertThat;
 import static org.junit.Assert.assertEquals;
 
@@ -18,6 +19,7 @@ import com.android.tools.r8.TestBase;
 import com.android.tools.r8.TestParameters;
 import com.android.tools.r8.TestParametersCollection;
 import com.android.tools.r8.references.Reference;
+import com.android.tools.r8.synthesis.SyntheticItemsTestUtils;
 import com.android.tools.r8.utils.codeinspector.ClassSubject;
 import com.android.tools.r8.utils.codeinspector.CodeInspector;
 import com.android.tools.r8.utils.codeinspector.FieldSubject;
@@ -74,10 +76,10 @@ public class StoreStoreFenceBeforeOtherwiseRedundantStoreTest extends TestBase {
     ClassSubject holderClassSubject = inspector.clazz(Holder.class);
     assertThat(holderClassSubject, isPresent());
 
+    boolean canInlineConstructor = parameters.canInlineConstructorsWithFinalFields();
     MethodSubject holderInitSubject =
         holderClassSubject.init(Wrapper.class.getTypeName(), Data.class.getTypeName());
-    assertThat(
-        holderInitSubject, isAbsentIf(parameters.canUseJavaLangInvokeVarHandleStoreStoreFence()));
+    assertThat(holderInitSubject, isAbsentIf(canInlineConstructor));
 
     ClassSubject mainClassSubject = inspector.clazz(Main.class);
     assertThat(mainClassSubject, isPresent());
@@ -91,10 +93,21 @@ public class StoreStoreFenceBeforeOtherwiseRedundantStoreTest extends TestBase {
           invokesMethod(
               Reference.methodFromDescriptor(
                   "Ljava/lang/invoke/VarHandle;", "storeStoreFence", "()V")));
+    } else if (parameters.inliningOfConstructorsWithFinalFieldsUsingUnsafeStoreFence()) {
+      ClassSubject unsafeClass =
+          inspector.clazz(SyntheticItemsTestUtils.syntheticUnsafeClass(Data.class));
+      assertThat(unsafeClass, isPresentAndRenamed());
+      ClassSubject storeStoreFenceClass =
+          inspector.clazz(SyntheticItemsTestUtils.syntheticStoreStoreFenceClass(Data.class));
+      assertThat(storeStoreFenceClass, isPresentAndRenamed());
+      MethodSubject storeStoreFenceMethod =
+          storeStoreFenceClass.uniqueMethodWithOriginalName("storeStoreFence");
+      assertThat(storeStoreFenceMethod, isPresentAndRenamed());
+      assertThat(publishMethodSubject, invokesMethod(storeStoreFenceMethod));
     }
 
     assertEquals(
-        parameters.canUseJavaLangInvokeVarHandleStoreStoreFence() ? 2 : 1,
+        canInlineConstructor ? 2 : 1,
         countInstancePutInstructions(publishMethodSubject, xFieldSubject));
   }
 

@@ -2020,7 +2020,7 @@ public class InternalOptions implements GlobalKeepInfoConfiguration {
             "com.android.tools.r8.enableConstructorInliningWithFinalFields", true);
     public boolean enableConstructorInliningWithFinalFieldsPreAndroidT =
         parseSystemPropertyOrDefault(
-            "com.android.tools.r8.enableConstructorInliningWithFinalFieldsPreAndroidT", false);
+            "com.android.tools.r8.enableConstructorInliningWithFinalFieldsPreAndroidT", true);
     public boolean skipStoreStoreFenceInConstructorInlining =
         parseSystemPropertyOrDefault(
             "com.android.tools.r8.skipStoreStoreFenceInConstructorInlining", false);
