@@ -27,12 +27,6 @@ import java.util.Set;
 
 public class SplitBranch extends CodeRewriterPass<AppInfo> {
 
-  // Partial rewriting is not sound as it may change the dominator tree such that a rewritten phi
-  // usage is not dominated by the definition of the operand. The issue reproduces with the dump
-  // attached in b/334275655#comment12.
-  // TODO(b/336170435): Consider if the rewriting should be fixed and enabled again.
-  private static final boolean ALLOW_PARTIAL_REWRITE = false;
-
   public SplitBranch(AppView<?> appView) {
     super(appView);
   }
@@ -62,7 +56,8 @@ public class SplitBranch extends CodeRewriterPass<AppInfo> {
     if (candidates.isEmpty()) {
       return CodeRewriterResult.NO_CHANGE;
     }
-    Map<Goto, BasicBlock> newTargets = findGotosToRetarget(candidates);
+    Map<Goto, BasicBlock> newTargets = new LinkedHashMap<>();
+    boolean hasPartialRewrite = collectGotosToRetarget(candidates, newTargets);
     if (newTargets.isEmpty()) {
       return CodeRewriterResult.NO_CHANGE;
     }
@@ -70,7 +65,7 @@ public class SplitBranch extends CodeRewriterPass<AppInfo> {
     AffectedValues affectedValues = code.removeUnreachableBlocks();
     code.removeAllDeadAndTrivialPhis(affectedValues);
     affectedValues.narrowingWithAssumeRemoval(appView, code);
-    if (ALLOW_PARTIAL_REWRITE) {
+    if (hasPartialRewrite) {
       code.splitCriticalEdges();
     }
     code.removeRedundantBlocks();
@@ -89,9 +84,12 @@ public class SplitBranch extends CodeRewriterPass<AppInfo> {
         });
   }
 
+  // Populates `newTargets` with gotos to retarget, and returns true if any If block is only
+  // partially retargeted.
   @SuppressWarnings("ReferenceEquality")
-  private Map<Goto, BasicBlock> findGotosToRetarget(List<BasicBlock> candidates) {
-    Map<Goto, BasicBlock> newTargets = new LinkedHashMap<>();
+  private boolean collectGotosToRetarget(
+      List<BasicBlock> candidates, Map<Goto, BasicBlock> newTargets) {
+    boolean hasPartialRewrite = false;
     candidateLoop:
     for (BasicBlock block : candidates) {
       // We need to verify any instruction in between the if and the chain of phis is empty or just
@@ -99,7 +97,8 @@ public class SplitBranch extends CodeRewriterPass<AppInfo> {
       // is empty).
       // Then we can redirect any known value. This can lead to dead code.
       If theIf = block.exit().asIf();
-      Set<Phi> allowedPhis = getAllowedPhis(nonConstNumberOperand(theIf).asPhi());
+      Phi initialPhi = nonConstNumberOperand(theIf).asPhi();
+      Set<Phi> allowedPhis = getAllowedPhis(initialPhi);
       Set<Phi> foundPhis = new LinkedHashSet<>();
       WorkList.newIdentityWorkList(block)
           .process(
@@ -130,12 +129,15 @@ public class SplitBranch extends CodeRewriterPass<AppInfo> {
                 }
                 workList.addIfNotSeen(current.getPredecessors());
               });
-      if (!ALLOW_PARTIAL_REWRITE) {
-        for (Phi phi : foundPhis) {
-          for (Value value : phi.getOperands()) {
-            if (!isConstNumber(value) && !(value.isPhi() && foundPhis.contains(value.asPhi()))) {
+      boolean partial = false;
+      for (Phi phi : foundPhis) {
+        for (Value value : phi.getOperands()) {
+          if (!isConstNumber(value) && !(value.isPhi() && foundPhis.contains(value.asPhi()))) {
+            if (!canPartiallyRewrite(block, theIf, initialPhi, foundPhis)) {
               continue candidateLoop;
             }
+            partial = true;
+            break;
           }
         }
       }
@@ -144,12 +146,52 @@ public class SplitBranch extends CodeRewriterPass<AppInfo> {
         for (int i = 0; i < phi.getOperands().size(); i++) {
           Value value = phi.getOperand(i);
           if (isConstNumber(value)) {
-            recordNewTargetForGoto(value, phiBlock.getPredecessors().get(i), theIf, newTargets);
+            BasicBlock predecessor = phiBlock.getPredecessor(i);
+            if (!partial || canRetargetPredecessor(block, predecessor, value, theIf)) {
+              recordNewTargetForGoto(value, predecessor, theIf, newTargets);
+              hasPartialRewrite |= partial;
+            }
           }
         }
       }
     }
-    return newTargets;
+    return hasPartialRewrite;
+  }
+
+  // When only some operands are constant, the predecessors of the constant operands are retargeted
+  // and the If block remains reachable from the other predecessors. This is only sound if no value
+  // defined in the If block is used outside of it (b/334275655). The If block is processed first
+  // when collecting the phis, so a single found phi is the only phi of the If block, used only by
+  // the If, and the If block has at most a constant not used outside of it. Named locals and debug
+  // values are left untouched.
+  private boolean canPartiallyRewrite(
+      BasicBlock block, If theIf, Phi initialPhi, Set<Phi> foundPhis) {
+    if (foundPhis.size() != 1
+        || initialPhi.hasDebugUsers()
+        || theIf.hasInValueWithLocalInfo()
+        || !theIf.getDebugValues().isEmpty()) {
+      return false;
+    }
+    if (block.getInstructions().size() == 1) {
+      return true;
+    }
+    Instruction constant = block.entry();
+    return constant.getDebugValues().isEmpty()
+        && !constant.outValue().hasDebugUsers()
+        && !constant.outValue().hasLocalInfo();
+  }
+
+  @SuppressWarnings("ReferenceEquality")
+  private boolean canRetargetPredecessor(
+      BasicBlock block, BasicBlock predecessor, Value value, If theIf) {
+    if (!predecessor.exit().isGoto()
+        || !predecessor.exit().getDebugValues().isEmpty()
+        || predecessor.hasCatchSuccessor(block)) {
+      return false;
+    }
+    // The new target must not need a phi operand for the new edge.
+    BasicBlock newTarget = targetFromCondition(theIf, value);
+    return newTarget != block && !newTarget.hasPhis() && !predecessor.hasCatchSuccessor(newTarget);
   }
 
   @SuppressWarnings("ReferenceEquality")
