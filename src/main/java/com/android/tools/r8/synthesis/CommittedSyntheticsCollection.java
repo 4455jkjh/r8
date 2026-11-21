@@ -25,6 +25,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.function.BiConsumer;
+import java.util.function.BiPredicate;
 import java.util.function.Consumer;
 
 /**
@@ -156,6 +157,10 @@ public class CommittedSyntheticsCollection {
     return ImmutableMap.copyOf(newSynthetics);
   }
 
+  private static final CommittedSyntheticsCollection EMPTY =
+      new CommittedSyntheticsCollection(
+          ImmutableMap.of(), ImmutableMap.of(), ImmutableMap.of(), ImmutableSet.of());
+
   /** Mapping from synthetic type to its synthetic method item description. */
   private final ImmutableMap<DexType, List<SyntheticMethodReference>> methods;
 
@@ -223,8 +228,7 @@ public class CommittedSyntheticsCollection {
   }
 
   public static CommittedSyntheticsCollection empty() {
-    return new CommittedSyntheticsCollection(
-        ImmutableMap.of(), ImmutableMap.of(), ImmutableMap.of(), ImmutableSet.of());
+    return EMPTY;
   }
 
   Builder builder() {
@@ -310,13 +314,67 @@ public class CommittedSyntheticsCollection {
     return methods;
   }
 
+  List<SyntheticMethodReference> getMethods(DexType type) {
+    return methods.getOrDefault(type, emptyList());
+  }
+
   public ImmutableMap<DexType, List<SyntheticProgramClassReference>> getClasses() {
     return classes;
   }
 
+  List<SyntheticProgramClassReference> getClasses(DexType type) {
+    return classes.getOrDefault(type, emptyList());
+  }
+
+  // Direct list loops avoid Iterables.concat/transform allocations on hot synthetic/feature-split
+  // lookups.
+  boolean hasKindThatMatches(
+      DexType type,
+      SyntheticNaming naming,
+      BiPredicate<? super SyntheticKind, ? super SyntheticNaming> predicate) {
+    return hasKindThatMatches(getClasses(type), naming, predicate)
+        || hasKindThatMatches(getMethods(type), naming, predicate);
+  }
+
+  private static boolean hasKindThatMatches(
+      List<? extends SyntheticReference<?, ?, ?>> references,
+      SyntheticNaming naming,
+      BiPredicate<? super SyntheticKind, ? super SyntheticNaming> predicate) {
+    for (int i = 0; i < references.size(); i++) {
+      if (predicate.test(references.get(i).getKind(), naming)) {
+        return true;
+      }
+    }
+    return false;
+  }
+
+  SynthesizingContext getFirstSynthesizingContext(DexType type) {
+    List<SyntheticProgramClassReference> classRefs = getClasses(type);
+    if (!classRefs.isEmpty()) {
+      return classRefs.get(0).getContext();
+    }
+    List<SyntheticMethodReference> methodRefs = getMethods(type);
+    if (!methodRefs.isEmpty()) {
+      return methodRefs.get(0).getContext();
+    }
+    return null;
+  }
+
+  void forEachSynthesizingContext(DexType type, Consumer<SynthesizingContext> consumer) {
+    forEachSynthesizingContext(getClasses(type), consumer);
+    forEachSynthesizingContext(getMethods(type), consumer);
+  }
+
+  private static void forEachSynthesizingContext(
+      List<? extends SyntheticReference<?, ?, ?>> references,
+      Consumer<SynthesizingContext> consumer) {
+    for (int i = 0; i < references.size(); i++) {
+      consumer.accept(references.get(i).getContext());
+    }
+  }
+
   public Iterable<SyntheticReference<?, ?, ?>> getItems(DexType type) {
-    return Iterables.concat(
-        classes.getOrDefault(type, emptyList()), methods.getOrDefault(type, emptyList()));
+    return Iterables.concat(getClasses(type), getMethods(type));
   }
 
   public void forEachSyntheticInput(Consumer<DexType> fn) {

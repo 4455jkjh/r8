@@ -47,7 +47,6 @@ import com.android.tools.r8.utils.StringDiagnostic;
 import com.android.tools.r8.utils.internal.Box;
 import com.android.tools.r8.utils.internal.ConsumerUtils;
 import com.android.tools.r8.utils.internal.IterableUtils;
-import com.android.tools.r8.utils.internal.ListUtils;
 import com.android.tools.r8.utils.internal.SetUtils;
 import com.android.tools.r8.utils.internal.exceptions.Unreachable;
 import com.android.tools.r8.utils.timing.Timing;
@@ -543,10 +542,8 @@ public class SyntheticItems {
     if (definition != null) {
       return definition.getKind().isGlobal();
     }
-    List<SyntheticProgramClassReference> committedReferences =
-        committed.getClasses().getOrDefault(type, Collections.emptyList());
-    List<SyntheticProgramClassReference> finalizedReferences =
-        finalized.getClasses().getOrDefault(type, Collections.emptyList());
+    List<SyntheticProgramClassReference> committedReferences = committed.getClasses(type);
+    List<SyntheticProgramClassReference> finalizedReferences = finalized.getClasses(type);
     SyntheticProgramClassReference singleReference;
     if (committedReferences.size() + finalizedReferences.size() == 1) {
       singleReference =
@@ -574,20 +571,10 @@ public class SyntheticItems {
     if (isGlobalSyntheticClass(clazz)) {
       return true;
     }
-    DexType type = clazz.getType();
-    for (SyntheticReference<?, ?, ?> reference : committed.getItems(type)) {
-      // Only a single context should exist for a globally derived synthetic, so return early.
-      return isGlobalSyntheticClass(reference.getContext().getSynthesizingContextType());
-    }
-    for (SyntheticReference<?, ?, ?> reference : finalized.getItems(type)) {
-      // Only a single context should exist for a globally derived synthetic, so return early.
-      return isGlobalSyntheticClass(reference.getContext().getSynthesizingContextType());
-    }
-    SyntheticDefinition<?, ?, ?> definition = pending.definitions.get(type);
-    if (definition != null) {
-      return isGlobalSyntheticClass(definition.getContext().getSynthesizingContextType());
-    }
-    return false;
+    // Only a single context should exist for a globally derived synthetic, so check the first one.
+    SynthesizingContext firstContext = getFirstSynthesizingContext(clazz.getType());
+    return firstContext != null
+        && isGlobalSyntheticClass(firstContext.getSynthesizingContextType());
   }
 
   private static boolean verifyNoGlobals(List<SyntheticProgramClassReference> references) {
@@ -599,7 +586,12 @@ public class SyntheticItems {
 
   public boolean hasKindThatMatches(
       DexType type, BiPredicate<? super SyntheticKind, ? super SyntheticNaming> predicate) {
-    return Iterables.any(getSyntheticKinds(type), kind -> predicate.test(kind, naming));
+    if (committed.hasKindThatMatches(type, naming, predicate)
+        || finalized.hasKindThatMatches(type, naming, predicate)) {
+      return true;
+    }
+    SyntheticDefinition<?, ?, ?> definition = pending.definitions.get(type);
+    return definition != null && predicate.test(definition.getKind(), naming);
   }
 
   public boolean hasKindThatMatches(
@@ -640,42 +632,47 @@ public class SyntheticItems {
     if (hasKindThatMatches(type, (kind, naming) -> kind.getForceBaseSplit())) {
       return FeatureSplit.BASE;
     }
-    List<SynthesizingContext> contexts = getSynthesizingContexts(type);
-    if (contexts.isEmpty()) {
+    SynthesizingContext firstContext = getFirstSynthesizingContext(type);
+    if (firstContext == null) {
       assert false
           : "Expected synthetic to have at least one synthesizing context: " + type.getTypeName();
       return defaultValue;
     }
-    assert verifyAllHaveSameFeature(contexts, SynthesizingContext::getFeatureSplit);
-    return contexts.get(0).getFeatureSplit();
+    FeatureSplit featureSplit = firstContext.getFeatureSplit();
+    assert verifyAllHaveSameFeature(type, featureSplit);
+    return featureSplit;
+  }
+
+  private SynthesizingContext getFirstSynthesizingContext(DexType type) {
+    SynthesizingContext context = committed.getFirstSynthesizingContext(type);
+    if (context != null) {
+      return context;
+    }
+    context = finalized.getFirstSynthesizingContext(type);
+    if (context != null) {
+      return context;
+    }
+    SyntheticDefinition<?, ?, ?> definition = pending.definitions.get(type);
+    return definition != null ? definition.getContext() : null;
   }
 
   @SuppressWarnings("ReferenceEquality")
-  private static <T> boolean verifyAllHaveSameFeature(
-      List<T> items, Function<T, FeatureSplit> getter) {
-    assert !items.isEmpty();
-    FeatureSplit featureSplit = getter.apply(items.get(0));
-    for (int i = 1; i < items.size(); i++) {
-      assert featureSplit == getter.apply(items.get(i));
-    }
+  private boolean verifyAllHaveSameFeature(DexType type, FeatureSplit expected) {
+    forEachSynthesizingContext(
+        type,
+        context -> {
+          assert context.getFeatureSplit() == expected;
+        });
     return true;
   }
 
   private void forEachSynthesizingContext(DexType type, Consumer<SynthesizingContext> consumer) {
-    for (SyntheticReference<?, ?, ?> reference : committed.getItems(type)) {
-      consumer.accept(reference.getContext());
-    }
-    for (SyntheticReference<?, ?, ?> reference : finalized.getItems(type)) {
-      consumer.accept(reference.getContext());
-    }
+    committed.forEachSynthesizingContext(type, consumer);
+    finalized.forEachSynthesizingContext(type, consumer);
     SyntheticDefinition<?, ?, ?> definition = pending.definitions.get(type);
     if (definition != null) {
       consumer.accept(definition.getContext());
     }
-  }
-
-  private List<SynthesizingContext> getSynthesizingContexts(DexType type) {
-    return ListUtils.newImmutableList(builder -> forEachSynthesizingContext(type, builder));
   }
 
   public Collection<DexType> getSynthesizingContextTypes(DexType type) {
@@ -725,8 +722,7 @@ public class SyntheticItems {
   }
 
   public boolean isSyntheticMethodThatShouldNotBeDoubleProcessed(ProgramMethod method) {
-    for (SyntheticMethodReference reference :
-        committed.getMethods().getOrDefault(method.getHolderType(), Collections.emptyList())) {
+    for (SyntheticMethodReference reference : committed.getMethods(method.getHolderType())) {
       if (reference.getKind().equals(naming.STATIC_INTERFACE_CALL)) {
         return true;
       }
