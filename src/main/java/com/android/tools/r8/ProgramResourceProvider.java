@@ -10,7 +10,12 @@ import java.io.IOException;
 import java.util.Collection;
 import java.util.function.Consumer;
 
-/** Program resource provider. */
+/**
+ * Program resource provider.
+ *
+ * <p>When multiple providers are supplied, providers may be read in parallel from different threads
+ * in any order, so implementations must be thread-safe.
+ */
 @KeepForApi
 public interface ProgramResourceProvider {
 

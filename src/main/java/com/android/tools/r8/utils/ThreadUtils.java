@@ -23,6 +23,7 @@ import java.util.Map;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.ForkJoinPool;
+import java.util.concurrent.ThreadPoolExecutor;
 import java.util.function.Consumer;
 import java.util.function.Function;
 import java.util.function.Predicate;
@@ -347,6 +348,15 @@ public class ThreadUtils {
   public static int getNumberOfThreadsOrDefault(ExecutorService service, int defaultValue) {
     if (service instanceof ForkJoinPool) {
       return ((ForkJoinPool) service).getParallelism();
+    }
+    if (service instanceof ThreadPoolExecutor) {
+      // Use corePoolSize rather than maximumPoolSize since unbounded-queue and scheduled pools cap
+      // concurrency at corePoolSize, and cached pools report Integer.MAX_VALUE. Fall back to
+      // defaultValue when corePoolSize is 0 (e.g., cached pools) so callers do not divide by zero.
+      int corePoolSize = ((ThreadPoolExecutor) service).getCorePoolSize();
+      if (corePoolSize > 0) {
+        return corePoolSize;
+      }
     }
     return defaultValue;
   }

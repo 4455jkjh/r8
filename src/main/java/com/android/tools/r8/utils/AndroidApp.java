@@ -5,7 +5,6 @@ package com.android.tools.r8.utils;
 
 import static com.android.tools.r8.utils.InternalOptions.ASM_VERSION;
 import static com.android.tools.r8.utils.ZipUtils.writeToZipStream;
-import static com.android.tools.r8.utils.internal.ConsumerUtils.emptyConsumer;
 import static com.android.tools.r8.utils.internal.FileUtils.CLASS_EXTENSION;
 import static com.android.tools.r8.utils.internal.FileUtils.isAarFile;
 import static com.android.tools.r8.utils.internal.FileUtils.isArchive;
@@ -52,7 +51,6 @@ import com.android.tools.r8.utils.internal.StreamUtils;
 import com.android.tools.r8.utils.internal.StringUtils;
 import com.android.tools.r8.utils.internal.collections.Pair;
 import com.android.tools.r8.utils.internal.exceptions.Unreachable;
-import com.android.tools.r8.utils.timing.Timing;
 import com.google.common.collect.ImmutableList;
 import com.google.common.collect.ImmutableMap;
 import com.google.common.io.ByteStreams;
@@ -272,30 +270,10 @@ public class AndroidApp {
 
   public Collection<ProgramResource> computeAllProgramResources() throws ResourceException {
     List<ProgramResource> programResources = new ArrayList<>();
-    computeAllProgramResources(programResources::add, null, emptyConsumer(), Timing.empty());
-    return programResources;
-  }
-
-  /** Get full collection of all program resources from all program providers. */
-  public void computeAllProgramResources(
-      Consumer<ProgramResource> consumer,
-      Consumer<InternalProgramClassProvider> internalProviderConsumer,
-      Consumer<ProgramResourceProvider> legacyProgramResourceProviderConsumer,
-      Timing timing)
-      throws ResourceException {
     for (ProgramResourceProvider provider : programResourceProviders) {
-      timing.begin(
-          provider,
-          p -> "Process " + EnsureNonDexProgramResourceProvider.unwrap(p).getClass().getName());
-      if (provider instanceof InternalProgramClassProvider) {
-        InternalProgramClassProvider internalProvider = (InternalProgramClassProvider) provider;
-        internalProviderConsumer.accept(internalProvider);
-      } else {
-        ProgramResourceProviderUtils.forEachProgramResourceCompat(
-            provider, consumer, legacyProgramResourceProviderConsumer);
-      }
-      timing.end();
+      ProgramResourceProviderUtils.forEachProgramResourceCompat(provider, programResources::add);
     }
+    return programResources;
   }
 
   // TODO(zerny): Remove this method.

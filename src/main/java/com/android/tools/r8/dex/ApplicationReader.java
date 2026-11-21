@@ -11,6 +11,7 @@ import static com.android.tools.r8.utils.ExceptionUtils.unwrapExecutionException
 import com.android.tools.r8.ClassFileResourceProvider;
 import com.android.tools.r8.Diagnostic;
 import com.android.tools.r8.ProgramResource;
+import com.android.tools.r8.ProgramResourceProvider;
 import com.android.tools.r8.R8Command.EnsureNonDexProgramResourceProvider;
 import com.android.tools.r8.ResourceException;
 import com.android.tools.r8.StringResource;
@@ -47,9 +48,11 @@ import com.android.tools.r8.utils.DescriptorUtils;
 import com.android.tools.r8.utils.DexVersion;
 import com.android.tools.r8.utils.DumpInputFlags;
 import com.android.tools.r8.utils.InternalOptions;
+import com.android.tools.r8.utils.InternalProgramClassProvider;
 import com.android.tools.r8.utils.LibraryClassCollection;
 import com.android.tools.r8.utils.MainDexListParser;
 import com.android.tools.r8.utils.ProgramClassCollection;
+import com.android.tools.r8.utils.ProgramResourceProviderUtils;
 import com.android.tools.r8.utils.StringDiagnostic;
 import com.android.tools.r8.utils.internal.ListUtils;
 import com.android.tools.r8.utils.timing.Timing;
@@ -124,7 +127,7 @@ public class ApplicationReader {
 
     timing.begin("DexApplication.read");
     LazyLoadedDexApplication.Builder builder = DexApplication.builder(options);
-    TaskCollection<?> tasks = createReaderTaskCollection(executorService);
+    SynchronizedTaskCollection<?> tasks = createReaderTaskCollection(executorService);
     try {
       // Still preload some of the classes, primarily for two reasons:
       // (a) class lazy loading is not supported for DEX files
@@ -135,9 +138,7 @@ public class ApplicationReader {
       // TODO: try and preload less classes.
       readProguardMap(proguardMap, builder, tasks);
       ClassReader classReader = new ClassReader(tasks, executorService);
-      classReader.initializeLazyClassCollection(builder);
-      classReader.readSources();
-      awaitReaderTaskCollection(tasks);
+      classReader.readAndAwait(() -> classReader.initializeLazyClassCollection(builder));
       flags = classReader.getDexApplicationReadFlags();
       return builder
           .addDataResourceProviders(inputApp.getProgramResourceProviders())
@@ -174,16 +175,17 @@ public class ApplicationReader {
 
     timing.begin("DexApplication.readDirect");
     DirectMappedDexApplication.Builder builder = DirectMappedDexApplication.directBuilder(options);
-    TaskCollection<?> tasks = createReaderTaskCollection(executorService);
+    SynchronizedTaskCollection<?> tasks = createReaderTaskCollection(executorService);
     try {
       readProguardMap(inputApp.getProguardMapInputData(), builder, tasks);
       ClassReader classReader = new ClassReader(tasks, executorService);
       AllClasses.Builder allClassesBuilder = AllClasses.builder();
-      classReader.acceptClasspathAndLibraryClassCollections(
-          allClassesBuilder::setClasspathClasses, allClassesBuilder::setLibraryClasses);
-      allClassesBuilder.forceLoadNonProgramClassCollections(options, tasks, timing);
-      classReader.readSources();
-      awaitReaderTaskCollection(tasks);
+      classReader.readAndAwait(
+          () -> {
+            classReader.acceptClasspathAndLibraryClassCollections(
+                allClassesBuilder::setClasspathClasses, allClassesBuilder::setLibraryClasses);
+            allClassesBuilder.forceLoadNonProgramClassCollections(options, tasks, timing);
+          });
       allClassesBuilder.setProgramClasses(
           ProgramClassCollection.resolveConflicts(classReader.programClasses, options));
       AllClasses allClasses = allClassesBuilder.build(options, timing);
@@ -205,16 +207,15 @@ public class ApplicationReader {
     }
   }
 
-  private TaskCollection<?> createReaderTaskCollection(ExecutorService executorService) {
+  private SynchronizedTaskCollection<?> createReaderTaskCollection(
+      ExecutorService executorService) {
     // Commit all statically known types before starting to read (e.g., java.lang.Object).
     factory.commitPendingItems();
     return new SynchronizedTaskCollection<>(options, executorService);
   }
 
-  private void awaitReaderTaskCollection(TaskCollection<?> tasks) throws ExecutionException {
-    timing.time("Await read", () -> tasks.await());
-    // Commit all references corresponding to program definitions.
-    factory.commitPendingItems();
+  private static String getProcessProviderTimingTitle(ProgramResourceProvider provider) {
+    return "Process " + EnsureNonDexProgramResourceProvider.unwrap(provider).getClass().getName();
   }
 
   public final void dump(DumpInputFlags dumpInputFlags) {
@@ -364,8 +365,24 @@ public class ApplicationReader {
     }
   }
 
+  private static final class ProviderReadResult {
+    final List<ProgramResource> dexResources = new ArrayList<>();
+    boolean hasReadProgramResourceFromCf;
+    boolean isLegacyProvider;
+    Exception failure;
+
+    void rethrowFailure() throws ResourceException {
+      if (failure instanceof ResourceException) {
+        throw (ResourceException) failure;
+      }
+      if (failure != null) {
+        throw (RuntimeException) failure;
+      }
+    }
+  }
+
   private final class ClassReader {
-    private final TaskCollection<?> tasks;
+    private final SynchronizedTaskCollection<?> tasks;
     private final ExecutorService executorService;
 
     // We use concurrent queues to collect classes since the classes can be collected concurrently.
@@ -382,10 +399,44 @@ public class ApplicationReader {
     // as there was a dex resource.
     private boolean hasReadProgramResourceFromCf = false;
     private boolean hasReadProgramResourceFromDex = false;
+    // Written by the calling or provider-reader threads on failure and read when queuing or running
+    // CF parse tasks so remaining CF work is skipped while draining.
+    private volatile boolean aborted;
 
-    ClassReader(TaskCollection<?> tasks, ExecutorService executorService) {
+    ClassReader(SynchronizedTaskCollection<?> tasks, ExecutorService executorService) {
       this.tasks = tasks;
       this.executorService = executorService;
+    }
+
+    // Runs the read and awaits all reader tasks. On failure, signals queued CF parse tasks to exit
+    // early and drains all background tasks so no work outlives the failed read.
+    void readAndAwait(Runnable prepare) throws IOException, ResourceException, ExecutionException {
+      try {
+        prepare.run();
+        readSources();
+        timing.time("Await read", () -> tasks.await());
+        // Commit all references corresponding to program definitions.
+        factory.commitPendingItems();
+      } catch (Throwable t) {
+        aborted = true;
+        awaitTasksQuietly(tasks);
+        throw t;
+      }
+    }
+
+    // Drains all pending futures after a primary failure. Terminates because
+    // SynchronizedTaskCollection.await() removes each batch of futures before awaiting (and
+    // ThreadingModule.awaitFutures() waits for the rest of a failing batch in finally), so each
+    // failing future is observed at most once.
+    private void awaitTasksQuietly(SynchronizedTaskCollection<?> tasksToDrain) {
+      while (true) {
+        try {
+          tasksToDrain.await();
+          return;
+        } catch (ExecutionException | RuntimeException ignored) {
+          // Ignore secondary exceptions while draining background tasks after a primary failure.
+        }
+      }
     }
 
     DexApplicationReadFlags getDexApplicationReadFlags() {
@@ -487,45 +538,135 @@ public class ApplicationReader {
     }
 
     void readSources() throws IOException, ResourceException, ExecutionException {
-      timing.begin("Compute all program resources");
       List<ProgramResource> dexResources = new ArrayList<>();
-      JarClassFileReader<DexProgramClass> cfReader =
-          new JarClassFileReader<>(
-              application,
-              clazz -> {
-                if (clazz.isAnnotation() && !includeAnnotationClass(clazz)) {
-                  return;
-                }
-                programClasses.add(clazz);
-              },
-              PROGRAM);
-      inputApp.computeAllProgramResources(
-          resource -> {
-            if (resource.getKind() == ProgramResource.Kind.CF) {
-              hasReadProgramResourceFromCf = true;
-              tasks.submitUnchecked(
-                  () -> {
-                    Timing threadTiming =
-                        timing.createThreadTiming("Read program resource", options);
-                    cfReader.read(resource);
-                    threadTiming.end().notifyThreadTimingFinished();
-                  });
-            } else {
-              assert resource.getKind() == ProgramResource.Kind.DEX;
-              dexResources.add(resource);
+      try (Timing t0 = timing.begin("Compute all program resources")) {
+        JarClassFileReader<DexProgramClass> cfReader =
+            new JarClassFileReader<>(
+                application,
+                clazz -> {
+                  if (clazz.isAnnotation() && !includeAnnotationClass(clazz)) {
+                    return;
+                  }
+                  programClasses.add(clazz);
+                },
+                PROGRAM);
+        List<ProgramResourceProvider> providers = new ArrayList<>();
+        for (ProgramResourceProvider provider : inputApp.getProgramResourceProviders()) {
+          if (provider instanceof InternalProgramClassProvider) {
+            // Already holds parsed classes in memory; avoid scheduling a worker task for it.
+            try (Timing t1 =
+                timing.begin(provider, ApplicationReader::getProcessProviderTimingTitle)) {
+              programClasses.addAll(((InternalProgramClassProvider) provider).getClasses());
             }
-          },
-          internalProvider -> programClasses.addAll(internalProvider.getClasses()),
-          legacyProgramResourceProvider ->
-              options.reporter.warning(
-                  "Program resource provider does not support async parsing: "
-                      + EnsureNonDexProgramResourceProvider.unwrap(legacyProgramResourceProvider)
-                          .getClass()
-                          .getName()),
-          timing);
-      hasReadProgramResourceFromDex = !dexResources.isEmpty();
-      timing.end();
+          } else {
+            providers.add(provider);
+          }
+        }
+        if (providers.size() > 1
+            && !options.getThreadingModule().isSingleThreaded()
+            && tasks.getNumberOfThreadsOrDefault(1) > 1) {
+          // Read providers in parallel to overlap I/O and archive decompression while feeding CF
+          // parse tasks into `tasks`, then merge in input order so DEX resource ordering,
+          // legacy-provider warnings, and provider-level error reporting remain deterministic.
+          List<ProviderReadResult> results = readProvidersConcurrently(providers, cfReader);
+          for (int i = 0; i < providers.size(); i++) {
+            ProviderReadResult result = results.get(i);
+            if (result.isLegacyProvider) {
+              reportLegacyProgramResourceProvider(providers.get(i));
+            }
+            hasReadProgramResourceFromCf |= result.hasReadProgramResourceFromCf;
+            dexResources.addAll(result.dexResources);
+            result.rethrowFailure();
+          }
+        } else {
+          for (ProgramResourceProvider provider : providers) {
+            try (Timing t1 =
+                timing.begin(provider, ApplicationReader::getProcessProviderTimingTitle)) {
+              ProgramResourceProviderUtils.forEachProgramResourceCompat(
+                  provider,
+                  resource ->
+                      hasReadProgramResourceFromCf |=
+                          acceptProgramResource(resource, cfReader, dexResources),
+                  this::reportLegacyProgramResourceProvider);
+            }
+          }
+        }
+        hasReadProgramResourceFromDex = !dexResources.isEmpty();
+      }
       readDexSources(dexResources);
+    }
+
+    private List<ProviderReadResult> readProvidersConcurrently(
+        List<ProgramResourceProvider> providers, JarClassFileReader<DexProgramClass> cfReader)
+        throws ExecutionException {
+      SynchronizedTaskCollection<ProviderReadResult> providerTasks =
+          new SynchronizedTaskCollection<>(options, executorService);
+      try {
+        for (ProgramResourceProvider provider : providers) {
+          providerTasks.submit(() -> readProviderConcurrently(provider, cfReader));
+        }
+        return providerTasks.awaitWithResults();
+      } catch (Throwable t) {
+        aborted = true;
+        awaitTasksQuietly(providerTasks);
+        throw t;
+      }
+    }
+
+    private ProviderReadResult readProviderConcurrently(
+        ProgramResourceProvider provider, JarClassFileReader<DexProgramClass> cfReader) {
+      Timing threadTiming =
+          timing.createThreadTiming(
+              provider, ApplicationReader::getProcessProviderTimingTitle, options);
+      ProviderReadResult result = new ProviderReadResult();
+      try {
+        ProgramResourceProviderUtils.forEachProgramResourceCompat(
+            provider,
+            resource ->
+                result.hasReadProgramResourceFromCf |=
+                    acceptProgramResource(resource, cfReader, result.dexResources),
+            ignored -> result.isLegacyProvider = true);
+      } catch (ResourceException | RuntimeException e) {
+        aborted = true;
+        result.failure = e;
+      } finally {
+        threadTiming.end().notifyThreadTimingFinished();
+      }
+      return result;
+    }
+
+    private boolean acceptProgramResource(
+        ProgramResource resource,
+        JarClassFileReader<DexProgramClass> cfReader,
+        List<ProgramResource> dexResources) {
+      if (resource.getKind() == ProgramResource.Kind.CF) {
+        if (aborted) {
+          return true;
+        }
+        tasks.submitUnchecked(
+            () -> {
+              if (aborted) {
+                return;
+              }
+              Timing threadTiming = timing.createThreadTiming("Read program resource", options);
+              try {
+                cfReader.read(resource);
+              } finally {
+                threadTiming.end().notifyThreadTimingFinished();
+              }
+            });
+        return true;
+      } else {
+        assert resource.getKind() == ProgramResource.Kind.DEX;
+        dexResources.add(resource);
+        return false;
+      }
+    }
+
+    private void reportLegacyProgramResourceProvider(ProgramResourceProvider provider) {
+      options.reporter.warning(
+          "Program resource provider does not support async parsing: "
+              + EnsureNonDexProgramResourceProvider.unwrap(provider).getClass().getName());
     }
 
     private <T extends DexClass> ClassProvider<T> buildClassProvider(
