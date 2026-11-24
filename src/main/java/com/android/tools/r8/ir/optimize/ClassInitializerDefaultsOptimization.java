@@ -60,7 +60,6 @@ import com.google.common.collect.Sets;
 import java.util.IdentityHashMap;
 import java.util.Map;
 import java.util.Set;
-import java.util.concurrent.ConcurrentHashMap;
 import java.util.function.BiConsumer;
 import java.util.stream.Collectors;
 
@@ -116,8 +115,6 @@ public class ClassInitializerDefaultsOptimization {
   private final AppView<?> appView;
   private final IRConverter converter;
   private final DexItemFactory dexItemFactory;
-  private final Map<DexProgramClass, Map<DexEncodedField, DexValue>> pendingStaticFieldValues =
-      new ConcurrentHashMap<>();
 
   public ClassInitializerDefaultsOptimization(AppView<?> appView, IRConverter converter) {
     this.appView = appView;
@@ -275,26 +272,16 @@ public class ClassInitializerDefaultsOptimization {
     }
 
     if (!fieldsWithStaticValues.isEmpty()) {
-      if (converter.isInWave()) {
-        // Update the static value of the fields when the wave ends.
-        Map<DexEncodedField, DexValue> previous =
-            pendingStaticFieldValues.put(context.getHolder(), fieldsWithStaticValues);
-        assert previous == null;
+      if (appView.enableWholeProgramOptimizations()) {
+        fieldsWithStaticValues.forEach(
+            (field, value) ->
+                feedback.setStaticFieldValue(new ProgramField(context.getHolder(), field), value));
       } else {
         fieldsWithStaticValues.forEach(context.getHolder()::setStaticValue);
       }
       code.removeRedundantBlocks();
     }
     return new ClassInitializerDefaultsResult(fieldsWithStaticValues);
-  }
-
-  public void onWaveDone() {
-    if (pendingStaticFieldValues.isEmpty()) {
-      return;
-    }
-    pendingStaticFieldValues.forEach(
-        (holder, fieldsWithStaticValues) -> fieldsWithStaticValues.forEach(holder::setStaticValue));
-    pendingStaticFieldValues.clear();
   }
 
   private DexValue getDexStringValue(Value inValue, DexProgramClass holder) {

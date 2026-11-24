@@ -9,6 +9,8 @@ import com.android.tools.r8.graph.DexClassAndMethod;
 import com.android.tools.r8.graph.DexEncodedField;
 import com.android.tools.r8.graph.DexEncodedMethod;
 import com.android.tools.r8.graph.DexType;
+import com.android.tools.r8.graph.DexValue;
+import com.android.tools.r8.graph.ProgramField;
 import com.android.tools.r8.graph.ProgramMethod;
 import com.android.tools.r8.ir.analysis.inlining.SimpleInliningConstraint;
 import com.android.tools.r8.ir.analysis.type.DynamicType;
@@ -67,6 +69,11 @@ public class OptimizationFeedbackSimple extends OptimizationFeedback {
       DexEncodedField field, AppView<AppInfoWithLiveness> appView, AbstractValue abstractValue) {
     assert verifyValuePropagationIsAllowed(field, appView);
     field.getMutableOptimizationInfo().setAbstractValue(abstractValue, field);
+  }
+
+  @Override
+  public void setStaticFieldValue(ProgramField field, DexValue staticValue) {
+    field.setStaticValue(staticValue);
   }
 
   public void setMultiCallerMethod(ProgramMethod method) {

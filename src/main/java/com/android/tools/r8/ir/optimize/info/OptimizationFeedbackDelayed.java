@@ -5,9 +5,12 @@
 package com.android.tools.r8.ir.optimize.info;
 
 import com.android.tools.r8.graph.AppView;
+import com.android.tools.r8.graph.DexClassAndField;
 import com.android.tools.r8.graph.DexEncodedField;
 import com.android.tools.r8.graph.DexEncodedMethod;
 import com.android.tools.r8.graph.DexType;
+import com.android.tools.r8.graph.DexValue;
+import com.android.tools.r8.graph.ProgramField;
 import com.android.tools.r8.graph.ProgramMethod;
 import com.android.tools.r8.ir.analysis.inlining.SimpleInliningConstraint;
 import com.android.tools.r8.ir.analysis.type.DynamicType;
@@ -21,6 +24,7 @@ import com.android.tools.r8.optimize.argumentpropagation.codescanner.AbstractFun
 import com.android.tools.r8.shaking.AppInfoWithLiveness;
 import com.android.tools.r8.shaking.AppInfoWithLivenessModifier;
 import com.android.tools.r8.threading.ThreadingModule;
+import com.android.tools.r8.utils.collections.ProgramFieldMap;
 import com.android.tools.r8.utils.internal.MapUtils;
 import com.android.tools.r8.utils.internal.StringUtils;
 import java.util.BitSet;
@@ -41,6 +45,7 @@ public class OptimizationFeedbackDelayed extends OptimizationFeedback {
   private Map<DexEncodedMethod, MutableMethodOptimizationInfo> methodOptimizationInfos =
       new ConcurrentHashMap<>();
   private Map<DexEncodedMethod, ConstraintWithTarget> processed = new ConcurrentHashMap<>();
+  private ProgramFieldMap<DexValue> staticFieldValues = ProgramFieldMap.createConcurrent();
 
   private MutableFieldOptimizationInfo getFieldOptimizationInfoForUpdating(DexEncodedField field) {
     return fieldOptimizationInfos.computeIfAbsent(
@@ -133,6 +138,15 @@ public class OptimizationFeedbackDelayed extends OptimizationFeedback {
           });
       processed = MapUtils.clearOrCreateConcurrent(processed);
     }
+
+    if (!staticFieldValues.isEmpty()) {
+      staticFieldValues.forEach(DexClassAndField::setStaticValue);
+      if (staticFieldValues.size() > MapUtils.CONCURRENT_MAP_MAX_CLEAR_SIZE) {
+        staticFieldValues = ProgramFieldMap.createConcurrent();
+      } else {
+        staticFieldValues.clear();
+      }
+    }
   }
 
   public boolean noUpdatesLeft() {
@@ -142,6 +156,7 @@ public class OptimizationFeedbackDelayed extends OptimizationFeedback {
     assert methodOptimizationInfos.isEmpty()
         : StringUtils.join(", ", methodOptimizationInfos.keySet());
     assert processed.isEmpty() : StringUtils.join(", ", processed.keySet());
+    assert staticFieldValues.isEmpty() : StringUtils.join(", ", staticFieldValues.getKeys());
     return true;
   }
 
@@ -183,6 +198,12 @@ public class OptimizationFeedbackDelayed extends OptimizationFeedback {
         .hasReflectiveAccess();
     assert verifyValuePropagationIsAllowed(field, appView);
     updatePendingFieldOptimizationInfo(field, info -> info.setAbstractValue(abstractValue, field));
+  }
+
+  @Override
+  public void setStaticFieldValue(ProgramField field, DexValue staticValue) {
+    DexValue previous = staticFieldValues.put(field, staticValue);
+    assert previous == null;
   }
 
   // METHOD OPTIMIZATION INFO:

@@ -1450,7 +1450,6 @@ public class Outliner implements ReprocessingOptimization {
           methodProcessorEventConsumer,
           ignore -> MethodConversionOptions.forLirPhase(appView),
           executorService);
-      feedback.updateVisibleOptimizationInfo();
       forEachSelectedOutliningMethod(
           converter,
           methodsSelectedForOutlining,
