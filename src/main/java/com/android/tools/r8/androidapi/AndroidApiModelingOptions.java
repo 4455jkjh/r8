@@ -159,25 +159,14 @@ public class AndroidApiModelingOptions {
   }
 
   public boolean isCfToCfApiOutliningEnabled(AppView<?> appView) {
-    if (isOutliningOfMethodsEnabled()) {
-      if (options.partialSubCompilationConfiguration != null) {
-        // When running R8 partial, enable cf-to-cf desugaring when there is no library desugaring.
-        return !options.getSubCompilationLibraryDesugaringOptions().isEnabled();
-      }
-      if (appView.enableWholeProgramOptimizations()) {
-        // When running R8, for consistency with R8 partial, enable cf-to-cf desugaring when there
-        // is no library desugaring.
-        return !options.getLibraryDesugaringOptions().isEnabled();
-      } else {
-        // Always use cf-to-cf desugaring in D8.
-        return true;
-      }
-    }
-    return false;
+    // Always use lir-to-lir outlining in R8 and R8 partial, and cf-to-cf outlining in D8.
+    return isOutliningOfMethodsEnabled()
+        && !appView.enableWholeProgramOptimizations()
+        && options.partialSubCompilationConfiguration == null;
   }
 
   public boolean isLirToLirApiOutliningEnabled(AppView<?> appView) {
-    return isOutliningOfMethodsEnabled() && !isCfToCfApiOutliningEnabled(appView);
+    return isOutliningOfMethodsEnabled() && appView.enableWholeProgramOptimizations();
   }
 
   public boolean isCheckAllApiReferencesAreSet() {

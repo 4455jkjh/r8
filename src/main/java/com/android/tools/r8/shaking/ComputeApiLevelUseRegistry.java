@@ -4,6 +4,8 @@
 
 package com.android.tools.r8.shaking;
 
+import static com.android.tools.r8.graph.DexLibraryClass.asLibraryClassOrNull;
+
 import com.android.tools.r8.androidapi.AndroidApiLevelCompute;
 import com.android.tools.r8.androidapi.ApiReferenceStubber;
 import com.android.tools.r8.androidapi.ComputedApiLevel;
@@ -12,13 +14,17 @@ import com.android.tools.r8.graph.AppInfoWithClassHierarchy;
 import com.android.tools.r8.graph.AppView;
 import com.android.tools.r8.graph.DexClass;
 import com.android.tools.r8.graph.DexField;
+import com.android.tools.r8.graph.DexLibraryClass;
 import com.android.tools.r8.graph.DexMethod;
 import com.android.tools.r8.graph.DexMethodHandle;
 import com.android.tools.r8.graph.DexReference;
 import com.android.tools.r8.graph.DexType;
 import com.android.tools.r8.graph.ProgramMethod;
 import com.android.tools.r8.graph.UseRegistry;
+import com.android.tools.r8.ir.desugar.apimodel.ApiInvokeOutlinerDesugaring;
+import com.android.tools.r8.ir.desugar.apimodel.ApiInvokeOutlinerDesugaring.InstructionKind;
 import com.android.tools.r8.utils.AndroidApiLevelUtils;
+import com.android.tools.r8.utils.internal.collections.Pair;
 import java.util.ListIterator;
 
 public class ComputeApiLevelUseRegistry extends UseRegistry<ProgramMethod> {
@@ -26,6 +32,7 @@ public class ComputeApiLevelUseRegistry extends UseRegistry<ProgramMethod> {
   private final AppInfoWithClassHierarchy appInfoWithClassHierarchy;
   private final AndroidApiLevelCompute apiLevelCompute;
   private final boolean isEnabled;
+  private final boolean isLirToLirApiOutliningEnabled;
   private ComputedApiLevel maxApiReferenceLevel;
 
   public ComputeApiLevelUseRegistry(
@@ -34,6 +41,8 @@ public class ComputeApiLevelUseRegistry extends UseRegistry<ProgramMethod> {
     this.appInfoWithClassHierarchy = appView.appInfoForDesugaring();
     this.apiLevelCompute = apiLevelCompute;
     isEnabled = apiLevelCompute.isEnabled();
+    isLirToLirApiOutliningEnabled =
+        appView.options().apiModelingOptions().isLirToLirApiOutliningEnabled(appView);
     maxApiReferenceLevel = appView.computedMinApiLevel();
   }
 
@@ -44,72 +53,72 @@ public class ComputeApiLevelUseRegistry extends UseRegistry<ProgramMethod> {
 
   @Override
   public void registerInvokeVirtual(DexMethod invokedMethod) {
-    setMaxApiReferenceLevel(invokedMethod);
+    joinMaxApiReferenceLevel(invokedMethod, InstructionKind.INVOKEVIRTUAL);
   }
 
   @Override
   public void registerInvokeDirect(DexMethod invokedMethod) {
-    setMaxApiReferenceLevel(invokedMethod);
+    joinMaxApiReferenceLevel(invokedMethod, null);
   }
 
   @Override
   public void registerInvokeStatic(DexMethod invokedMethod) {
-    setMaxApiReferenceLevel(invokedMethod);
+    joinMaxApiReferenceLevel(invokedMethod, InstructionKind.INVOKESTATIC);
   }
 
   @Override
   public void registerInvokeInterface(DexMethod invokedMethod) {
-    setMaxApiReferenceLevel(invokedMethod);
+    joinMaxApiReferenceLevel(invokedMethod, InstructionKind.INVOKEINTERFACE);
   }
 
   @Override
   public void registerInvokeSuper(DexMethod invokedMethod) {
-    setMaxApiReferenceLevel(invokedMethod);
+    joinMaxApiReferenceLevel(invokedMethod, null);
   }
 
   @Override
   public void registerInstanceFieldRead(DexField field) {
-    setMaxApiReferenceLevel(field);
+    joinMaxApiReferenceLevel(field, InstructionKind.IGET);
   }
 
   @Override
   public void registerInstanceFieldReadFromMethodHandle(DexField field) {
-    setMaxApiReferenceLevel(field);
+    joinMaxApiReferenceLevel(field, null);
   }
 
   @Override
   public void registerInstanceFieldWrite(DexField field) {
-    setMaxApiReferenceLevel(field);
+    joinMaxApiReferenceLevel(field, InstructionKind.IPUT);
   }
 
   @Override
   public void registerInstanceFieldWriteFromMethodHandle(DexField field) {
-    setMaxApiReferenceLevel(field);
+    joinMaxApiReferenceLevel(field, null);
   }
 
   @Override
   public void registerNewInstance(DexType type) {
-    setMaxApiReferenceLevel(type);
+    joinMaxApiReferenceLevel(type, null);
   }
 
   @Override
   public void registerStaticFieldRead(DexField field) {
-    setMaxApiReferenceLevel(field);
+    joinMaxApiReferenceLevel(field, InstructionKind.SGET);
   }
 
   @Override
   public void registerStaticFieldReadFromMethodHandle(DexField field) {
-    setMaxApiReferenceLevel(field);
+    joinMaxApiReferenceLevel(field, null);
   }
 
   @Override
   public void registerStaticFieldWrite(DexField field) {
-    setMaxApiReferenceLevel(field);
+    joinMaxApiReferenceLevel(field, InstructionKind.SPUT);
   }
 
   @Override
   public void registerStaticFieldWriteFromMethodHandle(DexField field) {
-    setMaxApiReferenceLevel(field);
+    joinMaxApiReferenceLevel(field, null);
   }
 
   @Override
@@ -117,17 +126,17 @@ public class ComputeApiLevelUseRegistry extends UseRegistry<ProgramMethod> {
       DexType type,
       ListIterator<? extends CfOrDexInstruction> iterator,
       boolean ignoreCompatRules) {
-    setMaxApiReferenceLevel(type);
+    joinMaxApiReferenceLevel(type, InstructionKind.CONSTCLASS);
   }
 
   @Override
   public void registerCheckCast(DexType type, boolean ignoreCompatRules) {
-    setMaxApiReferenceLevel(type);
+    joinMaxApiReferenceLevel(type, InstructionKind.CHECKCAST);
   }
 
   @Override
   public void registerSafeCheckCast(DexType type) {
-    setMaxApiReferenceLevel(type);
+    joinMaxApiReferenceLevel(type, InstructionKind.CHECKCAST);
   }
 
   @Override
@@ -137,7 +146,7 @@ public class ComputeApiLevelUseRegistry extends UseRegistry<ProgramMethod> {
 
   @Override
   public void registerInstanceOf(DexType type) {
-    setMaxApiReferenceLevel(type);
+    joinMaxApiReferenceLevel(type, InstructionKind.INSTANCEOF);
   }
 
   @Override
@@ -152,21 +161,47 @@ public class ComputeApiLevelUseRegistry extends UseRegistry<ProgramMethod> {
     super.registerMethodHandle(methodHandle, use);
   }
 
-  private void setMaxApiReferenceLevel(DexReference reference) {
+  private void joinMaxApiReferenceLevel(DexReference reference, InstructionKind instructionKind) {
     if (isEnabled) {
       if (reference.isDexType()) {
-        maxApiReferenceLevel =
-            maxApiReferenceLevel.max(apiLevelCompute.computeApiLevelForLibraryReference(reference));
+        DexType type = reference.asDexType();
+        ComputedApiLevel referenceApiLevel =
+            apiLevelCompute.computeApiLevelForLibraryReference(type);
+        if (instructionKind != null
+            && isLirToLirApiOutliningEnabled
+            && type.isClassType()
+            && referenceApiLevel.isKnownApiLevel()
+            && referenceApiLevel.isGreaterThan(appView.computedMinApiLevel())) {
+          DexLibraryClass holder = asLibraryClassOrNull(appView.definitionFor(type));
+          if (holder != null
+              && ApiInvokeOutlinerDesugaring.willOutline(
+                  appView,
+                  instructionKind,
+                  type,
+                  Pair.create(holder, referenceApiLevel),
+                  getContext())) {
+            referenceApiLevel = appView.computedMinApiLevel();
+          }
+        }
+        maxApiReferenceLevel = maxApiReferenceLevel.max(referenceApiLevel);
       } else if (!reference.getContextType().isClassType()) {
         maxApiReferenceLevel = maxApiReferenceLevel.max(appView.computedMinApiLevel());
       } else {
         DexClass holder = appView.definitionFor(reference.getContextType());
         ComputedApiLevel referenceApiLevel = ComputedApiLevel.unknown();
         if (holder != null) {
-          referenceApiLevel =
+          Pair<DexClass, ComputedApiLevel> classAndApiLevel =
               AndroidApiLevelUtils.findAndComputeApiLevelForLibraryDefinition(
-                      appView, appInfoWithClassHierarchy, holder, reference.asDexMember())
-                  .getSecond();
+                  appView, appInfoWithClassHierarchy, holder, reference.asDexMember());
+          referenceApiLevel = classAndApiLevel.getSecond();
+          if (instructionKind != null
+              && isLirToLirApiOutliningEnabled
+              && referenceApiLevel.isKnownApiLevel()
+              && referenceApiLevel.isGreaterThan(appView.computedMinApiLevel())
+              && ApiInvokeOutlinerDesugaring.willOutline(
+                  appView, instructionKind, reference, classAndApiLevel, getContext())) {
+            referenceApiLevel = appView.computedMinApiLevel();
+          }
         }
         maxApiReferenceLevel = maxApiReferenceLevel.max(referenceApiLevel);
       }

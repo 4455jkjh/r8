@@ -161,11 +161,12 @@ public class ApiModelAndroidxApiImplTest extends TestBase {
           notIf(
               isPresent(),
               isR8 && parameters.getApiLevel().isGreaterThanOrEqualTo(AndroidApiLevel.O)));
+      ClassReference outlineContext = isR8 ? Reference.classFromClass(Main.class) : classReference;
       assertThat(
-          inspector.syntheticClass(syntheticItems.syntheticApiOutlineClass(classReference, 0)),
+          inspector.syntheticClass(syntheticItems.syntheticApiOutlineClass(outlineContext, 0)),
           notIf(isPresent(), parameters.getApiLevel().isGreaterThanOrEqualTo(AndroidApiLevel.R)));
       assertThat(
-          inspector.syntheticClass(syntheticItems.syntheticApiOutlineClass(classReference, 1)),
+          inspector.syntheticClass(syntheticItems.syntheticApiOutlineClass(outlineContext, 1)),
           isAbsent());
     }
   }

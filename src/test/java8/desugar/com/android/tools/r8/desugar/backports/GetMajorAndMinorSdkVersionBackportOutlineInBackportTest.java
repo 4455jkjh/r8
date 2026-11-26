@@ -177,7 +177,7 @@ public class GetMajorAndMinorSdkVersionBackportOutlineInBackportTest extends Tes
     } else {
       ClassSubject apiOutline0 =
           inspector.clazz(syntheticItems.syntheticApiOutlineClass(TestClass.class, 0));
-      assertEquals(4, apiOutline0.allMethods().size());
+      assertEquals(2, apiOutline0.allMethods().size());
       MethodSubject main = inspector.clazz(TestClass.class).mainMethod();
       assertEquals(
           4, countInvokeStaticToMethodHolder(main, apiOutline0.getDexProgramClass().getType()));
