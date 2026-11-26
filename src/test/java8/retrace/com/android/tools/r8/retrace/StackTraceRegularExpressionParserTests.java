@@ -6,16 +6,20 @@ package com.android.tools.r8.retrace;
 
 import static com.android.tools.r8.retrace.internal.StackTraceRegularExpressionParser.DEFAULT_REGULAR_EXPRESSION;
 import static junit.framework.TestCase.assertEquals;
+import static org.junit.Assert.assertFalse;
 
 import com.android.tools.r8.TestBase;
 import com.android.tools.r8.TestDiagnosticMessagesImpl;
 import com.android.tools.r8.TestParameters;
+import com.android.tools.r8.retrace.internal.StackTraceElementStringProxy;
+import com.android.tools.r8.retrace.internal.StackTraceRegularExpressionParser;
 import com.android.tools.r8.retrace.stacktraces.InlineFileNameStackTrace;
 import com.android.tools.r8.retrace.stacktraces.LongLineStackTrace;
 import com.android.tools.r8.retrace.stacktraces.RetraceAssertionErrorStackTrace;
 import com.android.tools.r8.retrace.stacktraces.StackTraceForTest;
 import com.android.tools.r8.utils.internal.BooleanUtils;
 import com.android.tools.r8.utils.internal.StringUtils;
+import com.google.common.base.Strings;
 import com.google.common.collect.ImmutableList;
 import java.util.Collections;
 import java.util.List;
@@ -1268,6 +1272,641 @@ public class StackTraceRegularExpressionParserTests extends TestBase {
                 "        0.057,    1.290,    2.690,    3.408 (+    0.718),    66.376,"
                     + " some.original.factory, 0, 6, 0",
                 "");
+          }
+
+          @Override
+          public int expectedWarnings() {
+            return 0;
+          }
+        });
+  }
+
+  /** Regression test for b/509656321 and b/588208241. */
+  @Test
+  public void testDeepPackageHierarchyBacktracking() {
+    String deepClass = Strings.repeat("a.", 500) + "b";
+    List<String> unmatchedLines =
+        ImmutableList.of(
+            "\tat " + Strings.repeat("a.", 5000) + "a(X",
+            "\tat " + Strings.repeat("a/", 1000) + "a(X",
+            "\tat " + Strings.repeat("a.b/", 500) + "a.b(X",
+            Strings.repeat("a.", 5000) + "a foo");
+    runRetraceTest(
+        DEFAULT_REGULAR_EXPRESSION,
+        new StackTraceForTest() {
+          @Override
+          public List<String> obfuscatedStackTrace() {
+            return ImmutableList.<String>builder()
+                .addAll(unmatchedLines)
+                .add("\tat " + deepClass + ".m(SourceFile:1)")
+                .build();
+          }
+
+          @Override
+          public String mapping() {
+            return StringUtils.lines(
+                "com.example.Original -> " + deepClass + ":", "  1:1:void foo():42:42 -> m");
+          }
+
+          @Override
+          public List<String> retracedStackTrace() {
+            return ImmutableList.<String>builder()
+                .addAll(unmatchedLines)
+                .add("\tat com.example.Original.foo(Original.java:42)")
+                .build();
+          }
+
+          @Override
+          public List<String> retraceVerboseStackTrace() {
+            return ImmutableList.<String>builder()
+                .addAll(unmatchedLines)
+                .add("\tat com.example.Original.void foo()(Original.java:42)")
+                .build();
+          }
+
+          @Override
+          public int expectedWarnings() {
+            return 0;
+          }
+        });
+  }
+
+  /** Regression test for b/509656321 and b/588208241 (%C binary name group). */
+  @Test
+  public void testDeepBinaryNameBacktracking() {
+    String deepBinaryClass = Strings.repeat("a/", 500) + "b";
+    String deepTypeClass = Strings.repeat("a.", 500) + "b";
+    String unmatched = "\tat " + Strings.repeat("a/", 5000) + "a(X";
+    runRetraceTest(
+        "\\tat %C\\.%m\\(%S\\)",
+        new StackTraceForTest() {
+          @Override
+          public List<String> obfuscatedStackTrace() {
+            return ImmutableList.of(unmatched, "\tat " + deepBinaryClass + ".m(SourceFile:1)");
+          }
+
+          @Override
+          public String mapping() {
+            return StringUtils.lines(
+                "com.example.Original -> " + deepTypeClass + ":", "  1:1:void foo():42:42 -> m");
+          }
+
+          @Override
+          public List<String> retracedStackTrace() {
+            return ImmutableList.of(unmatched, "\tat com/example/Original.foo(Original.java:42)");
+          }
+
+          @Override
+          public List<String> retraceVerboseStackTrace() {
+            return ImmutableList.of(
+                unmatched, "\tat com/example/Original.void foo()(Original.java:42)");
+          }
+
+          @Override
+          public int expectedWarnings() {
+            return 0;
+          }
+        });
+  }
+
+  /** Regression test for b/509656321 and b/588208241 (%s source file group). */
+  @Test
+  public void testSourceFileGroupBacktracking() {
+    String multiColonDigitUnmatched = "a.b.m(" + Strings.repeat(":", 1000) + "1";
+    String multiColonDigitClosedUnmatched = multiColonDigitUnmatched + ")";
+    List<String> unmatched =
+        ImmutableList.of(
+            "a.b.m(" + Strings.repeat("a", 1000),
+            "a.b.m(" + Strings.repeat(":a", 5000),
+            multiColonDigitUnmatched,
+            multiColonDigitClosedUnmatched);
+    runRetraceTest(
+        "%c\\.%m\\(%s\\)",
+        new StackTraceForTest() {
+          @Override
+          public List<String> obfuscatedStackTrace() {
+            return ImmutableList.<String>builder()
+                .addAll(unmatched)
+                .add("a.b.m(:foo::bar)")
+                .add("a.b.m(" + Strings.repeat(":a", 5000) + ")")
+                .build();
+          }
+
+          @Override
+          public String mapping() {
+            return StringUtils.lines("com.example.Original -> a.b:", "  void foo() -> m");
+          }
+
+          @Override
+          public List<String> retracedStackTrace() {
+            return ImmutableList.<String>builder()
+                .addAll(unmatched)
+                .add("com.example.Original.foo(Original.java)")
+                .add("com.example.Original.foo(Original.java)")
+                .build();
+          }
+
+          @Override
+          public List<String> retraceVerboseStackTrace() {
+            return ImmutableList.<String>builder()
+                .addAll(unmatched)
+                .add("com.example.Original.void foo()(Original.java)")
+                .add("com.example.Original.void foo()(Original.java)")
+                .build();
+          }
+
+          @Override
+          public int expectedWarnings() {
+            return 0;
+          }
+        });
+    runRetraceTest(
+        "%c\\.%m\\(%s(?::%l)?\\)",
+        new StackTraceForTest() {
+          @Override
+          public List<String> obfuscatedStackTrace() {
+            return ImmutableList.of(
+                multiColonDigitUnmatched, multiColonDigitClosedUnmatched, "a.b.m(:foo::bar:1)");
+          }
+
+          @Override
+          public String mapping() {
+            return StringUtils.lines("com.example.Original -> a.b:", "  1:1:void foo():42:42 -> m");
+          }
+
+          @Override
+          public List<String> retracedStackTrace() {
+            return ImmutableList.of(
+                multiColonDigitUnmatched,
+                multiColonDigitClosedUnmatched,
+                "com.example.Original.foo(Original.java:42)");
+          }
+
+          @Override
+          public List<String> retraceVerboseStackTrace() {
+            return ImmutableList.of(
+                multiColonDigitUnmatched,
+                multiColonDigitClosedUnmatched,
+                "com.example.Original.void foo()(Original.java:42)");
+          }
+
+          @Override
+          public int expectedWarnings() {
+            return 0;
+          }
+        });
+  }
+
+  /** Regression test for b/509656321 and b/588208241 (%t and %a type/arguments groups). */
+  @Test
+  public void testTypeAndMethodArgumentsBacktracking() {
+    List<String> unmatched =
+        ImmutableList.of(
+            Strings.repeat("a.", 5000) + "a!",
+            "void a.b.m(" + Strings.repeat("a.a,", 5000) + "a.a",
+            "void a.b.m(" + Strings.repeat("int[],  ", 5000) + "int[]");
+    runRetraceTest(
+        "%t %c\\.%m\\(%a\\)",
+        new StackTraceForTest() {
+          @Override
+          public List<String> obfuscatedStackTrace() {
+            return ImmutableList.<String>builder()
+                .addAll(unmatched)
+                .add("a.a[] a.b.m(int, a.a[], a.b)")
+                .build();
+          }
+
+          @Override
+          public String mapping() {
+            return StringUtils.lines(
+                "com.example.Arg -> a.a:",
+                "com.example.Original -> a.b:",
+                "  com.example.Arg[] foo(int,com.example.Arg[],com.example.Original) -> m");
+          }
+
+          @Override
+          public List<String> retracedStackTrace() {
+            return ImmutableList.<String>builder()
+                .addAll(unmatched)
+                .add(
+                    "com.example.Arg[] com.example.Original.foo"
+                        + "(int, com.example.Arg[], com.example.Original)")
+                .build();
+          }
+
+          @Override
+          public List<String> retraceVerboseStackTrace() {
+            return ImmutableList.<String>builder()
+                .addAll(unmatched)
+                .add(
+                    "com.example.Arg[] com.example.Original.com.example.Arg[]"
+                        + " foo(int,com.example.Arg[],com.example.Original)"
+                        + "(int, com.example.Arg[], com.example.Original)")
+                .build();
+          }
+
+          @Override
+          public int expectedWarnings() {
+            return 0;
+          }
+        });
+  }
+
+  @Test
+  public void testSlashDelimiterAfterTypeNameWithModule() {
+    runRetraceTest(
+        "%c/%m\\(%S\\)",
+        new StackTraceForTest() {
+          @Override
+          public List<String> obfuscatedStackTrace() {
+            return ImmutableList.of(
+                "a.b/m(SourceFile:1)",
+                "mod@9.0/a.b/m(SourceFile:1)",
+                "app/mod@9.0/a.b/m(SourceFile:1)",
+                "app//a.b/m(SourceFile:1)");
+          }
+
+          @Override
+          public String mapping() {
+            return StringUtils.lines("com.example.Original -> a.b:", "  1:1:void foo():42:42 -> m");
+          }
+
+          @Override
+          public List<String> retracedStackTrace() {
+            return ImmutableList.of(
+                "com.example.Original/foo(Original.java:42)",
+                "mod@9.0/com.example.Original/foo(Original.java:42)",
+                "app/mod@9.0/com.example.Original/foo(Original.java:42)",
+                "app//com.example.Original/foo(Original.java:42)");
+          }
+
+          @Override
+          public List<String> retraceVerboseStackTrace() {
+            return ImmutableList.of(
+                "com.example.Original/void foo()(Original.java:42)",
+                "mod@9.0/com.example.Original/void foo()(Original.java:42)",
+                "app/mod@9.0/com.example.Original/void foo()(Original.java:42)",
+                "app//com.example.Original/void foo()(Original.java:42)");
+          }
+
+          @Override
+          public int expectedWarnings() {
+            return 0;
+          }
+        });
+    runRetraceTest(
+        "%c-%m\\(%S\\)",
+        new StackTraceForTest() {
+          @Override
+          public List<String> obfuscatedStackTrace() {
+            return ImmutableList.of(
+                "c-m(SourceFile:1)",
+                "mod@9.0/c-m(SourceFile:1)",
+                "a.b-m(SourceFile:1)",
+                "mod@9.0/a.b-m(SourceFile:1)",
+                "app/mod@9.0/a.b-m(SourceFile:1)",
+                "app//a.b-m(SourceFile:1)");
+          }
+
+          @Override
+          public String mapping() {
+            return StringUtils.lines(
+                "com.example.Original -> a.b:",
+                "  1:1:void foo():42:42 -> m",
+                "com.example.TopLevel -> c:",
+                "  1:1:void bar():43:43 -> m");
+          }
+
+          @Override
+          public List<String> retracedStackTrace() {
+            return ImmutableList.of(
+                "com.example.TopLevel-bar(TopLevel.java:43)",
+                "mod@9.0/com.example.TopLevel-bar(TopLevel.java:43)",
+                "com.example.Original-foo(Original.java:42)",
+                "mod@9.0/com.example.Original-foo(Original.java:42)",
+                "app/mod@9.0/com.example.Original-foo(Original.java:42)",
+                "app//com.example.Original-foo(Original.java:42)");
+          }
+
+          @Override
+          public List<String> retraceVerboseStackTrace() {
+            return ImmutableList.of(
+                "com.example.TopLevel-void bar()(TopLevel.java:43)",
+                "mod@9.0/com.example.TopLevel-void bar()(TopLevel.java:43)",
+                "com.example.Original-void foo()(Original.java:42)",
+                "mod@9.0/com.example.Original-void foo()(Original.java:42)",
+                "app/mod@9.0/com.example.Original-void foo()(Original.java:42)",
+                "app//com.example.Original-void foo()(Original.java:42)");
+          }
+
+          @Override
+          public int expectedWarnings() {
+            return 0;
+          }
+        });
+  }
+
+  @Test
+  public void testCommaAllowedOutsideMethodArguments() {
+    runRetraceTest(
+        DEFAULT_REGULAR_EXPRESSION,
+        new StackTraceForTest() {
+          @Override
+          public List<String> obfuscatedStackTrace() {
+            return ImmutableList.of(
+                "\tat a.b.foo,bar(SourceFile:1)", "\tat loader,1/a.b.m(SourceFile:1)");
+          }
+
+          @Override
+          public String mapping() {
+            return StringUtils.lines("com.example.Original -> a.b:", "  1:1:void foo():42:42 -> m");
+          }
+
+          @Override
+          public List<String> retracedStackTrace() {
+            return ImmutableList.of(
+                "\tat com.example.Original.foo,bar(Original.java:1)",
+                "\tat loader,1/com.example.Original.foo(Original.java:42)");
+          }
+
+          @Override
+          public List<String> retraceVerboseStackTrace() {
+            return ImmutableList.of(
+                "\tat com.example.Original.foo,bar(Original.java:1)",
+                "\tat loader,1/com.example.Original.void foo()(Original.java:42)");
+          }
+
+          @Override
+          public int expectedWarnings() {
+            return 0;
+          }
+        });
+    runRetraceTest(
+        "%t %c\\.%f",
+        new StackTraceForTest() {
+          @Override
+          public List<String> obfuscatedStackTrace() {
+            return ImmutableList.of("T,1 a.b.field,1");
+          }
+
+          @Override
+          public String mapping() {
+            return StringUtils.lines("com.example.Original -> a.b:");
+          }
+
+          @Override
+          public List<String> retracedStackTrace() {
+            return ImmutableList.of("T,1 com.example.Original.field,1");
+          }
+
+          @Override
+          public List<String> retraceVerboseStackTrace() {
+            return ImmutableList.of("T,1 com.example.Original.field,1");
+          }
+
+          @Override
+          public int expectedWarnings() {
+            return 0;
+          }
+        });
+    StackTraceElementStringProxy typeNameProxy =
+        new StackTraceRegularExpressionParser("%c\\.%m").parse("a,1.b.foo,bar");
+    assertEquals("a,1.b", typeNameProxy.getClassReference().getTypeName());
+    assertEquals("foo,bar", typeNameProxy.getMethodName());
+    StackTraceElementStringProxy binaryNameProxy =
+        new StackTraceRegularExpressionParser("%C\\.%m").parse("a,1/b.foo,bar");
+    assertEquals("a,1.b", binaryNameProxy.getClassReference().getTypeName());
+    assertEquals("foo,bar", binaryNameProxy.getMethodName());
+  }
+
+  @Test
+  public void testDigitsStartingInnerSegments() {
+    runRetraceTest(
+        DEFAULT_REGULAR_EXPRESSION,
+        new StackTraceForTest() {
+          @Override
+          public List<String> obfuscatedStackTrace() {
+            return ImmutableList.of(
+                "\tat X.000.m(SourceFile:1)",
+                "\tat a.0.b.m(SourceFile:1)",
+                "\tat com.example.Foo$$Lambda/0x00000008000c0440.run(Unknown Source)");
+          }
+
+          @Override
+          public String mapping() {
+            return StringUtils.lines(
+                "com.example.First -> X.000:",
+                "  1:1:void foo():42:42 -> m",
+                "com.example.Second -> a.0.b:",
+                "  1:1:void bar():43:43 -> m");
+          }
+
+          @Override
+          public List<String> retracedStackTrace() {
+            return ImmutableList.of(
+                "\tat com.example.First.foo(First.java:42)",
+                "\tat com.example.Second.bar(Second.java:43)",
+                "\tat com.example.Foo$$Lambda/0x00000008000c0440.run(Unknown Source)");
+          }
+
+          @Override
+          public List<String> retraceVerboseStackTrace() {
+            return ImmutableList.of(
+                "\tat com.example.First.void foo()(First.java:42)",
+                "\tat com.example.Second.void bar()(Second.java:43)",
+                "\tat com.example.Foo$$Lambda/0x00000008000c0440.run(Unknown Source)");
+          }
+
+          @Override
+          public int expectedWarnings() {
+            return 0;
+          }
+        });
+    runRetraceTest(
+        "%C\\.%m\\(%S\\)",
+        new StackTraceForTest() {
+          @Override
+          public List<String> obfuscatedStackTrace() {
+            return ImmutableList.of("X/000.m(SourceFile:1)");
+          }
+
+          @Override
+          public String mapping() {
+            return StringUtils.lines("com.example.First -> X.000:", "  1:1:void foo():42:42 -> m");
+          }
+
+          @Override
+          public List<String> retracedStackTrace() {
+            return ImmutableList.of("com/example/First.foo(First.java:42)");
+          }
+
+          @Override
+          public List<String> retraceVerboseStackTrace() {
+            return ImmutableList.of("com/example/First.void foo()(First.java:42)");
+          }
+
+          @Override
+          public int expectedWarnings() {
+            return 0;
+          }
+        });
+    runRetraceTest(
+        "%t %c\\.%m\\(%a\\)",
+        new StackTraceForTest() {
+          @Override
+          public List<String> obfuscatedStackTrace() {
+            return ImmutableList.of("X.000[] a.0.b.m(int, X.000[], a.0.b)");
+          }
+
+          @Override
+          public String mapping() {
+            return StringUtils.lines(
+                "com.example.First -> X.000:",
+                "com.example.Second -> a.0.b:",
+                "  com.example.First[] bar(int,com.example.First[],com.example.Second) -> m");
+          }
+
+          @Override
+          public List<String> retracedStackTrace() {
+            return ImmutableList.of(
+                "com.example.First[] com.example.Second.bar"
+                    + "(int, com.example.First[], com.example.Second)");
+          }
+
+          @Override
+          public List<String> retraceVerboseStackTrace() {
+            return ImmutableList.of(
+                "com.example.First[] com.example.Second.com.example.First[]"
+                    + " bar(int,com.example.First[],com.example.Second)"
+                    + "(int, com.example.First[], com.example.Second)");
+          }
+
+          @Override
+          public int expectedWarnings() {
+            return 0;
+          }
+        });
+    StackTraceElementStringProxy hiddenClassProxy =
+        new StackTraceRegularExpressionParser()
+            .parse("\tat com.example.Foo$$Lambda/0x00000008000c0440.run(Unknown Source)");
+    assertEquals("0x00000008000c0440", hiddenClassProxy.getClassReference().getTypeName());
+    assertEquals("run", hiddenClassProxy.getMethodName());
+    StackTraceElementStringProxy hiddenBinaryProxy =
+        new StackTraceRegularExpressionParser("%C\\.%m")
+            .parse("com/example/Foo$$Lambda/0x00000008000c0440.run");
+    assertEquals(
+        "com.example.Foo$$Lambda.0x00000008000c0440",
+        hiddenBinaryProxy.getClassReference().getTypeName());
+    assertEquals("run", hiddenBinaryProxy.getMethodName());
+    assertFalse(new StackTraceRegularExpressionParser("%c").parse("0.057").hasClassName());
+  }
+
+  @Test
+  public void testClassLoaderOrModulePrefixEdgeCases() {
+    runRetraceTest(
+        DEFAULT_REGULAR_EXPRESSION,
+        new StackTraceForTest() {
+          @Override
+          public List<String> obfuscatedStackTrace() {
+            return ImmutableList.of(
+                "\tat //a.b.m(SourceFile:1)",
+                "\tat /app/a.b.m(SourceFile:1)",
+                "\tat .app/a.b.m(SourceFile:1)",
+                "\tat app//a.b.m(SourceFile:1)",
+                "\tat app/mod@9.0/a.b.m(SourceFile:1)");
+          }
+
+          @Override
+          public String mapping() {
+            return StringUtils.lines("com.example.Original -> a.b:", "  1:1:void foo():42:42 -> m");
+          }
+
+          @Override
+          public List<String> retracedStackTrace() {
+            return ImmutableList.of(
+                "\tat //com.example.Original.foo(Original.java:42)",
+                "\tat /app/com.example.Original.foo(Original.java:42)",
+                "\tat .app/com.example.Original.foo(Original.java:42)",
+                "\tat app//com.example.Original.foo(Original.java:42)",
+                "\tat app/mod@9.0/com.example.Original.foo(Original.java:42)");
+          }
+
+          @Override
+          public List<String> retraceVerboseStackTrace() {
+            return ImmutableList.of(
+                "\tat //com.example.Original.void foo()(Original.java:42)",
+                "\tat /app/com.example.Original.void foo()(Original.java:42)",
+                "\tat .app/com.example.Original.void foo()(Original.java:42)",
+                "\tat app//com.example.Original.void foo()(Original.java:42)",
+                "\tat app/mod@9.0/com.example.Original.void foo()(Original.java:42)");
+          }
+
+          @Override
+          public int expectedWarnings() {
+            return 0;
+          }
+        });
+    String slashHeavyUnmatched = Strings.repeat("a/", 5000) + "a bar(PG: 1";
+    runRetraceTest(
+        "(?:.*?%c %m\\(%s\\s*:\\s*%l\\s*\\))",
+        new StackTraceForTest() {
+          @Override
+          public List<String> obfuscatedStackTrace() {
+            return ImmutableList.of(slashHeavyUnmatched);
+          }
+
+          @Override
+          public String mapping() {
+            return StringUtils.lines("com.example.Original -> a.b:", "  1:1:void foo():42:42 -> m");
+          }
+
+          @Override
+          public List<String> retracedStackTrace() {
+            return ImmutableList.of(slashHeavyUnmatched);
+          }
+
+          @Override
+          public List<String> retraceVerboseStackTrace() {
+            return ImmutableList.of(slashHeavyUnmatched);
+          }
+
+          @Override
+          public int expectedWarnings() {
+            return 0;
+          }
+        });
+    StackTraceRegularExpressionParser parser = new StackTraceRegularExpressionParser("%c");
+    assertFalse(parser.parse("08/19/2026").hasClassName());
+    assertFalse(parser.parse("a/b/c/d.e").hasClassName());
+  }
+
+  @Test
+  public void testCommaDelimiterAfterMethodArguments() {
+    runRetraceTest(
+        "%c\\.%m %a, %l",
+        new StackTraceForTest() {
+          @Override
+          public List<String> obfuscatedStackTrace() {
+            return ImmutableList.of("a.b.m int, a.a, 1");
+          }
+
+          @Override
+          public String mapping() {
+            return StringUtils.lines(
+                "com.example.Arg -> a.a:",
+                "com.example.Original -> a.b:",
+                "  1:1:void foo(int,com.example.Arg):42:42 -> m");
+          }
+
+          @Override
+          public List<String> retracedStackTrace() {
+            return ImmutableList.of("com.example.Original.foo int, com.example.Arg, 42");
+          }
+
+          @Override
+          public List<String> retraceVerboseStackTrace() {
+            return ImmutableList.of(
+                "com.example.Original.void foo(int,com.example.Arg) int, com.example.Arg, 42");
           }
 
           @Override
