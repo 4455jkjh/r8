@@ -3,6 +3,7 @@
 // BSD-style license that can be found in the LICENSE file.
 package com.android.tools.r8.libanalyzer;
 
+import com.android.tools.r8.BaseCompilerCommandUtils;
 import com.android.tools.r8.ByteArrayConsumer;
 import com.android.tools.r8.DiagnosticsHandler;
 import com.android.tools.r8.keepanno.annotations.KeepForApi;
@@ -15,6 +16,7 @@ import com.android.tools.r8.utils.AndroidApp;
 import com.android.tools.r8.utils.ArchiveResourceProvider;
 import com.android.tools.r8.utils.Reporter;
 import com.android.tools.r8.utils.ThreadUtils;
+import com.android.tools.r8.utils.UncheckedApiLevel;
 import java.io.IOException;
 import java.io.OutputStream;
 import java.io.UncheckedIOException;
@@ -26,7 +28,7 @@ public final class LibraryAnalyzerCommand {
 
   private final AndroidApp app;
   private final Path keepRadiusDataOutputPath;
-  private final AndroidApiLevel minApiLevel;
+  private final UncheckedApiLevel minApiLevel;
   private final Consumer<LibraryAnalyzerResult> outputConsumer;
   private final Reporter reporter;
   private final int threadCount;
@@ -36,7 +38,7 @@ public final class LibraryAnalyzerCommand {
   private LibraryAnalyzerCommand(
       AndroidApp app,
       Path keepRadiusDataOutputPath,
-      AndroidApiLevel minApiLevel,
+      UncheckedApiLevel minApiLevel,
       Consumer<LibraryAnalyzerResult> outputConsumer,
       Reporter reporter,
       int threadCount) {
@@ -91,7 +93,7 @@ public final class LibraryAnalyzerCommand {
 
     private final AndroidApp.Builder appBuilder;
     private Path keepRadiusDataOutputPath;
-    private AndroidApiLevel minApiLevel = AndroidApiLevel.getDefault();
+    private UncheckedApiLevel minApiLevel = AndroidApiLevel.getDefault().asUnchecked();
     private Consumer<LibraryAnalyzerResult> outputConsumer;
     private final Reporter reporter;
     private int threadCount = ThreadUtils.NOT_SPECIFIED;
@@ -111,6 +113,10 @@ public final class LibraryAnalyzerCommand {
 
     AndroidApp.Builder getAppBuilder() {
       return appBuilder;
+    }
+
+    Reporter getReporter() {
+      return reporter;
     }
 
     public Builder addAarPath(Path aarPath) {
@@ -174,11 +180,17 @@ public final class LibraryAnalyzerCommand {
     }
 
     public Builder setMinApiLevel(int minMajorApiLevel, int minMinorApiLevel) {
-      return setMinApiLevel(AndroidApiLevel.getAndroidApiLevel(minMajorApiLevel, minMinorApiLevel));
+      if (minMajorApiLevel <= 0 || minMinorApiLevel < 0) {
+        reporter.error("Invalid minApiLevel: " + minMajorApiLevel + "." + minMinorApiLevel);
+      } else {
+        setMinApiLevel(new UncheckedApiLevel(minMajorApiLevel, minMinorApiLevel));
+      }
+      return this;
     }
 
-    Builder setMinApiLevel(AndroidApiLevel minApiLevel) {
-      this.minApiLevel = minApiLevel;
+    Builder setMinApiLevel(UncheckedApiLevel minApiLevel) {
+      BaseCompilerCommandUtils.validateMinApiLevel(
+          minApiLevel, reporter, level -> this.minApiLevel = level);
       return this;
     }
 

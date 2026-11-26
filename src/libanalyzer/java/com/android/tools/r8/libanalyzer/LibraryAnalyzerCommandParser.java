@@ -4,10 +4,10 @@
 package com.android.tools.r8.libanalyzer;
 
 import com.android.tools.r8.ByteArrayConsumer;
+import com.android.tools.r8.DiagnosticsHandler;
 import com.android.tools.r8.keepanno.annotations.KeepForApi;
 import com.android.tools.r8.origin.Origin;
 import com.android.tools.r8.origin.PathBasedMavenOrigin;
-import com.android.tools.r8.utils.AndroidApiLevel;
 import com.android.tools.r8.utils.CliParserUtils;
 import com.android.tools.r8.utils.FlagFile;
 import com.android.tools.r8.utils.Reporter;
@@ -34,8 +34,17 @@ public class LibraryAnalyzerCommandParser {
   }
 
   public static LibraryAnalyzerCommand.Builder parse(String[] args, Origin origin) {
-    Reporter reporter = new Reporter();
-    LibraryAnalyzerCommand.Builder builder = LibraryAnalyzerCommand.builder();
+    return parse(args, origin, LibraryAnalyzerCommand.builder());
+  }
+
+  static LibraryAnalyzerCommand.Builder parse(
+      String[] args, Origin origin, DiagnosticsHandler handler) {
+    return parse(args, origin, LibraryAnalyzerCommand.builder(handler));
+  }
+
+  private static LibraryAnalyzerCommand.Builder parse(
+      String[] args, Origin origin, LibraryAnalyzerCommand.Builder builder) {
+    Reporter reporter = builder.getReporter();
     String[] expandedArgs = FlagFile.expandFlagFiles(args, reporter::error);
     ParserState parserState = new ParserState(builder, origin, reporter);
     createParser()
@@ -54,6 +63,7 @@ public class LibraryAnalyzerCommandParser {
 
   private static class ParserState {
     private Pair<Path, PathType> pendingPath = null;
+    private boolean hasDefinedApiLevel = false;
     private final LibraryAnalyzerCommand.Builder builder;
     private final Origin origin;
     private final Reporter reporter;
@@ -151,11 +161,14 @@ public class LibraryAnalyzerCommandParser {
                 state.pendingPath = null;
               }
             })
-        .option1(
-            "--min-api",
-            "<major|major.minor>",
-            "Minimum API level to use for analysis.",
-            (state, arg) -> state.builder.setMinApiLevel(AndroidApiLevel.parseAndroidApiLevel(arg)))
+        .apply(
+            CliParserUtils.addMinApiOption(
+                state -> state.hasDefinedApiLevel,
+                (state, apiLevel) -> {
+                  state.builder.setMinApiLevel(apiLevel);
+                  state.hasDefinedApiLevel = true;
+                },
+                (state, error) -> state.reporter.error(new StringDiagnostic(error, state.origin))))
         .option1(
             "--output",
             "<path>",

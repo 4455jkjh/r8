@@ -3,16 +3,23 @@
 // BSD-style license that can be found in the LICENSE file.
 package com.android.tools.r8.libanalyzer;
 
+import static com.android.tools.r8.DiagnosticsMatcher.diagnosticType;
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertThrows;
 import static org.junit.Assert.assertTrue;
 
 import com.android.tools.r8.ProgramResourceProvider;
 import com.android.tools.r8.TestBase;
+import com.android.tools.r8.TestDiagnosticMessagesImpl;
 import com.android.tools.r8.TestParameters;
 import com.android.tools.r8.TestParametersCollection;
+import com.android.tools.r8.errors.UnsupportedMinApiMinorLevelDiagnostic;
 import com.android.tools.r8.origin.CommandLineOrigin;
 import com.android.tools.r8.utils.AarArchiveResourceProvider;
+import com.android.tools.r8.utils.AbortException;
 import com.android.tools.r8.utils.ArchiveResourceProvider;
+import com.android.tools.r8.utils.InternalOptions;
+import com.android.tools.r8.utils.UncheckedApiLevel;
 import com.android.tools.r8.utils.internal.StringUtils;
 import java.nio.file.Path;
 import java.util.List;
@@ -47,8 +54,8 @@ public class LibraryAnalyzerCommandParserTest extends TestBase {
                 + " jar/zip file or a JDK",
             "                          # home directory.",
             "  --maven-coord <x:y:z>   # Set the Maven coordinate of the previous --aar/--jar.",
-            "  --min-api <major|major.minor>",
-            "                          # Minimum API level to use for analysis.",
+            "  --min-api <number>[.<number>]",
+            "                          # Minimum Android API level compatibility (default: 1).",
             "  --output <path>         # Path where to write analysis result (protobuf).",
             "  --repo <path>           # Path to local Maven repository.",
             "  --thread-count <number> # Use <number> of threads. If not specified the number will"
@@ -111,6 +118,39 @@ public class LibraryAnalyzerCommandParserTest extends TestBase {
     List<ProgramResourceProvider> providers = command.getApp().getProgramResourceProviders();
     assertEquals(1, providers.size());
     assertTrue(providers.get(0) instanceof ArchiveResourceProvider);
+    assertEquals(new UncheckedApiLevel(30, 0), command.getInternalOptions().minApiLevel);
+  }
+
+  @Test
+  public void testParseMinApiMinorLevel() throws Exception {
+    Path jar = temp.newFile("test.jar").toPath();
+    LibraryAnalyzerCommand command =
+        LibraryAnalyzerCommandParser.parse(
+                new String[] {"--jar", jar.toString(), "--min-api", "36.1"},
+                CommandLineOrigin.INSTANCE)
+            .build();
+    assertEquals(new UncheckedApiLevel(36, 1), command.getInternalOptions().minApiLevel);
+
+    boolean originalAllowMinApiMinorLevels = InternalOptions.allowMinApiMinorLevels;
+    try {
+      InternalOptions.allowMinApiMinorLevels = false;
+      TestDiagnosticMessagesImpl diagnostics = new TestDiagnosticMessagesImpl();
+      RuntimeException exception =
+          assertThrows(
+              RuntimeException.class,
+              () ->
+                  LibraryAnalyzerCommandParser.parse(
+                          new String[] {"--jar", jar.toString(), "--min-api", "36.1"},
+                          CommandLineOrigin.INSTANCE,
+                          diagnostics)
+                      .build());
+      assertTrue(exception.getCause() instanceof AbortException);
+      diagnostics
+          .assertOnlyErrors()
+          .assertErrorsMatch(diagnosticType(UnsupportedMinApiMinorLevelDiagnostic.class));
+    } finally {
+      InternalOptions.allowMinApiMinorLevels = originalAllowMinApiMinorLevels;
+    }
   }
 
   @Test
