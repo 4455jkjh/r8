@@ -55,8 +55,11 @@ public class PrivateInterfaceMethodStaticizer {
 
   public static void run(AppView<?> appView, ExecutorService executorService, Timing timing)
       throws ExecutionException {
+    // Pure DEX-to-DEX compilations, such as D8 merge, are skipped (b/590363685). The FileWriter
+    // reports the private instance interface methods of their DEX inputs.
     if (!appView.options().isDexVersion35UpToApi30Enabled()
-        || appView.options().getR8PartialD8SubCompilationOptions() != null) {
+        || appView.options().getR8PartialD8SubCompilationOptions() != null
+        || !appView.app().getFlags().hasReadProgramClassFromCf()) {
       return;
     }
     try (Timing ignored = timing.begin("Staticize private interface methods")) {

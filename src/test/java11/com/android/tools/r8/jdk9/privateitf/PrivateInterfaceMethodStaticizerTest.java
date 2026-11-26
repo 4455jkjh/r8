@@ -16,10 +16,10 @@ import com.android.tools.r8.NeverInline;
 import com.android.tools.r8.NoVerticalClassMerging;
 import com.android.tools.r8.R8PartialTestBuilder;
 import com.android.tools.r8.TestCompileResult;
+import com.android.tools.r8.TestCompilerBuilder;
 import com.android.tools.r8.TestParameters;
 import com.android.tools.r8.TestParametersCollection;
 import com.android.tools.r8.utils.AndroidApiLevel;
-import com.android.tools.r8.utils.DexVersion;
 import com.android.tools.r8.utils.codeinspector.ClassSubject;
 import com.android.tools.r8.utils.codeinspector.FoundMethodSubject;
 import com.android.tools.r8.utils.codeinspector.MethodSubject;
@@ -83,24 +83,43 @@ public class PrivateInterfaceMethodStaticizerTest extends PrivateInterfaceMethod
 
   @Test
   public void testD8DexInput() throws Exception {
-    TestCompileResult<?, ?> dexInputCompileResult =
+    testD8DexInput(false);
+  }
+
+  @Test
+  public void testD8StaticizedDexInput() throws Exception {
+    testD8DexInput(true);
+  }
+
+  private void testD8DexInput(boolean staticizeDexInput) throws Exception {
+    Path dexInput =
         testForD8(parameters)
             .addInnerClassesAndStrippedOuter(getClass())
             .addOptionsModification(
-                options -> options.getTestingOptions().enableDexVersion35UpToApi30 = false)
-            .compile();
-    DexVersion expectedInputDexVersion = getDefaultDexVersion(parameters);
-    assertTrue(expectedInputDexVersion.isGreaterThanOrEqualTo(DexVersion.V37));
-    assertDexVersion(expectedInputDexVersion, dexInputCompileResult);
-    Path dexInput = dexInputCompileResult.writeToZip();
-    TestCompileResult<?, ?> compileResult =
+                options ->
+                    options.getTestingOptions().enableDexVersion35UpToApi30 = staticizeDexInput)
+            .compile()
+            .writeToZip();
+    // The private instance interface methods of DEX inputs are not staticized.
+    TestCompilerBuilder<?, ?, ?, ?, ?> builder =
         testForD8(parameters)
             .addProgramFiles(dexInput)
             .addOptionsModification(
-                options -> options.getTestingOptions().enableDexVersion35UpToApi30 = true)
-            .compile();
+                options -> options.getTestingOptions().enableDexVersion35UpToApi30 = true);
+    if (!staticizeDexInput && isStaticized(parameters)) {
+      assertCompilationError(builder, "Cannot encode private instance interface method");
+      return;
+    }
+    TestCompileResult<?, ?> compileResult = builder.compile();
     assertExpectedDexVersion(parameters, compileResult);
     compileResult
+        .inspect(
+            inspector -> {
+              List<FoundMethodSubject> privateMethods =
+                  inspector.clazz(I.class).allMethods(FoundMethodSubject::isPrivate);
+              assertEquals(5, privateMethods.size());
+              privateMethods.forEach(m -> assertEquals(isStaticized(parameters), m.isStatic()));
+            })
         .run(parameters.getRuntime(), TestClass.class)
         .assertSuccessWithOutput(EXPECTED_OUTPUT);
     compileResult
@@ -199,9 +218,7 @@ public class PrivateInterfaceMethodStaticizerTest extends PrivateInterfaceMethod
                   iface.allMethods(FoundMethodSubject::isPrivate);
               // I declares 5 private methods.
               assertEquals(5, privateMethods.size());
-              assertEquals(
-                  isStaticized(parameters),
-                  privateMethods.stream().allMatch(FoundMethodSubject::isStatic));
+              privateMethods.forEach(m -> assertEquals(isStaticized(parameters), m.isStatic()));
             })
         .run(parameters.getRuntime(), TestClass.class)
         .assertSuccessWithOutput(EXPECTED_OUTPUT);

@@ -3,14 +3,13 @@
 // BSD-style license that can be found in the LICENSE file.
 package com.android.tools.r8.jdk9.privateitf;
 
-import static com.android.tools.r8.DiagnosticsMatcher.diagnosticMessage;
-import static org.hamcrest.CoreMatchers.containsString;
+import static com.android.tools.r8.utils.codeinspector.Matchers.isPresent;
+import static org.hamcrest.MatcherAssert.assertThat;
 import static org.junit.Assert.assertEquals;
-import static org.junit.Assert.assertThrows;
+import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertTrue;
 import static org.junit.Assume.assumeTrue;
 
-import com.android.tools.r8.CompilationFailedException;
 import com.android.tools.r8.NeverInline;
 import com.android.tools.r8.NoVerticalClassMerging;
 import com.android.tools.r8.R8TestBuilder;
@@ -50,13 +49,14 @@ import com.android.tools.r8.transformers.ClassFileTransformer.MethodPredicate;
 import com.android.tools.r8.transformers.ClassTransformer;
 import com.android.tools.r8.transformers.MethodTransformer;
 import com.android.tools.r8.utils.AndroidApiLevel;
-import com.android.tools.r8.utils.DexVersion;
 import com.android.tools.r8.utils.ZipUtils;
 import com.android.tools.r8.utils.codeinspector.CodeInspector;
 import com.android.tools.r8.utils.codeinspector.FoundClassSubject;
 import com.android.tools.r8.utils.codeinspector.FoundMethodSubject;
 import com.android.tools.r8.utils.codeinspector.InstructionSubject;
+import com.android.tools.r8.utils.codeinspector.MethodSubject;
 import com.android.tools.r8.utils.internal.Box;
+import com.google.common.collect.ImmutableList;
 import java.lang.annotation.ElementType;
 import java.lang.annotation.Retention;
 import java.lang.annotation.RetentionPolicy;
@@ -178,8 +178,15 @@ public class PrivateInterfaceMethodStaticizerRegressionTest
 
   @Test
   public void testStartupProfile() throws Exception {
+    // The DEX input of D8_DEX_INPUT is already staticized.
     MethodReference syncCheck =
-        Reference.methodFromMethod(SyncItf.class.getDeclaredMethod("syncCheck"));
+        compiler == Compiler.D8_DEX_INPUT && isStaticized(parameters)
+            ? Reference.method(
+                Reference.classFromClass(SyncItf.class),
+                "syncCheck$staticized",
+                ImmutableList.of(Reference.classFromClass(SyncItf.class)),
+                Reference.BOOL)
+            : Reference.methodFromMethod(SyncItf.class.getDeclaredMethod("syncCheck"));
     StartupProfileProvider startupProfileProvider =
         new StartupProfileProvider() {
           @Override
@@ -309,10 +316,7 @@ public class PrivateInterfaceMethodStaticizerRegressionTest
 
   @Test
   public void testR8DexInput() throws Exception {
-    // On API > 30, private interface methods are not staticized and R8 DEX input does not set
-    // isInterface on invoke-direct (IRBuilder.addInvokeRegisters).
-    assumeTrue(compiler == Compiler.R8 && isStaticized(parameters));
-    // The invoke-direct of the private interface method in the DEX input has no interface bit.
+    assumeTrue(compiler == Compiler.R8);
     Path dexInput =
         testForD8(parameters)
             .addProgramClassFileData(
@@ -321,8 +325,9 @@ public class PrivateInterfaceMethodStaticizerRegressionTest
                 options -> options.getTestingOptions().enableDexVersion35UpToApi30 = false)
             .compile()
             .writeToZip();
-    // R8 ignores DEX in program archives, so pass the DEX file data directly.
-    TestCompileResult<?, ?> compileResult =
+    // R8 ignores DEX in program archives, so pass the DEX file data directly. The kept private
+    // instance interface method of the DEX input is not staticized.
+    TestCompilerBuilder<?, ?, ?, ?, ?> builder =
         testForR8(parameters)
             .addProgramDexFileData(ZipUtils.readSingleEntry(dexInput, "classes.dex"))
             .addKeepMainRule(SyncMain.class)
@@ -331,23 +336,27 @@ public class PrivateInterfaceMethodStaticizerRegressionTest
                 "  private boolean syncCheck();",
                 "}")
             .addOptionsModification(
-                options -> options.getTestingOptions().enableDexVersion35UpToApi30 = true)
+                options -> {
+                  options.getTestingOptions().enableDexVersion35UpToApi30 = true;
+                  // TODO(b/331852939): R8 DEX input does not set isInterface on invoke-direct
+                  //  (IRBuilder.addInvokeRegisters).
+                  options.getTestingOptions().allowInvokeErrors = true;
+                });
+    if (isStaticized(parameters)) {
+      assertCompilationError(builder, "Cannot encode private instance interface method");
+      return;
+    }
+    TestCompileResult<?, ?> compileResult =
+        builder
             .compile()
             .inspect(
-                inspector ->
-                    findUniqueMethod(
-                        inspector,
-                        method ->
-                            method
-                                .streamInstructions()
-                                .anyMatch(
-                                    instruction ->
-                                        instruction.isInvokeStatic()
-                                            && instruction
-                                                .getMethod()
-                                                .getName()
-                                                .isEqualTo("syncCheck$staticized"))));
-    assertDexVersion(DexVersion.V35, compileResult);
+                inspector -> {
+                  MethodSubject syncCheck =
+                      inspector.clazz(SyncItf.class).uniqueMethodWithFinalName("syncCheck");
+                  assertThat(syncCheck, isPresent());
+                  assertFalse(syncCheck.isStatic());
+                });
+    assertDexVersion(getDefaultDexVersion(parameters), compileResult);
     compileResult
         .run(parameters.getRuntime(), SyncMain.class)
         .assertSuccessWithOutputLines("false");
@@ -397,8 +406,9 @@ public class PrivateInterfaceMethodStaticizerRegressionTest
   @Test
   public void testD8ReleaseDexInput() throws Exception {
     assumeTrue(compiler == Compiler.D8_DEX_INPUT);
-    // Use R8 with forced pc based encoding to have PcBasedDebugInfo for annotated(int, int) in the
-    // DEX input.
+    // R8 compiles the DEX input with forced pc based encoding, so that annotated(int, int), which
+    // is staticized up to API 30, has PcBasedDebugInfo. D8 release does not staticize the DEX
+    // input again.
     Path dexInput =
         testForR8(parameters.getBackend())
             .setMinApi(AndroidApiLevel.N)
@@ -412,7 +422,7 @@ public class PrivateInterfaceMethodStaticizerRegressionTest
                 "}")
             .addOptionsModification(
                 options -> {
-                  options.getTestingOptions().enableDexVersion35UpToApi30 = false;
+                  options.getTestingOptions().enableDexVersion35UpToApi30 = true;
                   options.getTestingOptions().forcePcBasedEncoding = true;
                 })
             .enableInliningAnnotations()
@@ -508,18 +518,12 @@ public class PrivateInterfaceMethodStaticizerRegressionTest
             : testForR8(parameters)
                 .addKeepRules(
                     "-keep interface ConstructorInterface { <init>(); private void m(); }");
-    assertThrows(
-        CompilationFailedException.class,
-        () ->
-            builder
-                .addProgramClassFileData(createInterfaceWithConstructor())
-                .addOptionsModification(
-                    options -> options.getTestingOptions().enableDexVersion35UpToApi30 = true)
-                .compileWithExpectedDiagnostics(
-                    diagnostics ->
-                        diagnostics.assertErrorsMatch(
-                            diagnosticMessage(
-                                containsString("Interface must not have constructors")))));
+    assertCompilationError(
+        builder
+            .addProgramClassFileData(createInterfaceWithConstructor())
+            .addOptionsModification(
+                options -> options.getTestingOptions().enableDexVersion35UpToApi30 = true),
+        "Interface must not have constructors");
   }
 
   private TestCompileResult<?, ?> compile(
@@ -548,11 +552,13 @@ public class PrivateInterfaceMethodStaticizerRegressionTest
                 .compile();
         break;
       case D8_DEX_INPUT:
+        // The private interface methods of DEX inputs are not staticized, so staticize them when
+        // compiling the DEX input.
         Path dexInput =
             testForD8(parameters)
                 .addProgramClassFileData(programClassFileData)
                 .addOptionsModification(
-                    options -> options.getTestingOptions().enableDexVersion35UpToApi30 = false)
+                    options -> options.getTestingOptions().enableDexVersion35UpToApi30 = true)
                 .compile()
                 .writeToZip();
         compileResult =
