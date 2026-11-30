@@ -7,12 +7,13 @@ package com.android.tools.r8.dex;
 import com.android.tools.r8.ProgramResource;
 import com.android.tools.r8.ProgramResource.ByteResource;
 import com.android.tools.r8.ResourceException;
+import com.android.tools.r8.graph.DexItemFactory;
+import com.android.tools.r8.graph.DexString;
 import com.android.tools.r8.origin.Origin;
 import com.android.tools.r8.utils.LebUtils;
 import com.android.tools.r8.utils.OneShotByteResource;
 import com.android.tools.r8.utils.internal.StreamUtils;
 import java.io.IOException;
-import java.util.Arrays;
 
 /** Base class for reading binary content. */
 public abstract class BinaryReader {
@@ -49,19 +50,23 @@ public abstract class BinaryReader {
     return result;
   }
 
-  // Reads a NUL-terminated byte sequence (including the NUL). The buffer always wraps a whole
-  // byte[] (see constructor), so scan the array directly rather than calling get() per byte.
-  byte[] getNullTerminatedBytes() {
+  // Reads a NUL-terminated byte sequence (including the NUL) directly into DexItemFactory
+  // without copying to an intermediate byte[] on hits.
+  DexString readNullTerminatedString(DexItemFactory factory, int size) {
     assert buffer.arrayOffset() == 0;
     byte[] array = buffer.array();
     int start = buffer.position();
     int end = start;
-    while (array[end] != 0) {
-      end++;
+    int hash = 1;
+    while (true) {
+      byte b = array[end++];
+      hash = 31 * hash + b;
+      if (b == 0) {
+        break;
+      }
     }
-    end++;
     buffer.position(end);
-    return Arrays.copyOfRange(array, start, end);
+    return factory.createStringFromDexSlice(size, array, start, end, hash);
   }
 
   int getUleb128() {

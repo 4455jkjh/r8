@@ -4593,6 +4593,20 @@ public class DexItemFactory {
     return strings.getOrCreate(size, content);
   }
 
+  /**
+   * Looks up or creates a canonical {@link DexString} from the NUL-terminated MUTF-8 slice {@code
+   * buffer[start..end)}, where {@code hash} must equal {@code
+   * Arrays.hashCode(Arrays.copyOfRange(buffer, start, end))} (i.e., {@code h = 31 * h + b} starting
+   * from {@code 1} over all bytes in {@code [start, end)}, including the trailing NUL).
+   */
+  public DexString createStringFromDexSlice(int size, byte[] buffer, int start, int end, int hash) {
+    DexString result = strings.getOrCreateSlice(size, buffer, start, end, hash);
+    if (Marker.hasMarkerPrefix(result.content)) {
+      markers.put(result, result);
+    }
+    return result;
+  }
+
   public DexString createString(String source) {
     assert source != null;
     return strings.getOrCreate(source);
