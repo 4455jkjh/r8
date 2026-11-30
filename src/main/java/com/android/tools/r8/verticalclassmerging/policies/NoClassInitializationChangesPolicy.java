@@ -11,7 +11,7 @@ import com.android.tools.r8.graph.DexProgramClass;
 import com.android.tools.r8.graph.ObjectAllocationInfoCollection;
 import com.android.tools.r8.shaking.AppInfoWithLiveness;
 import com.android.tools.r8.verticalclassmerging.VerticalMergeGroup;
-import com.google.common.collect.Sets;
+import it.unimi.dsi.fastutil.objects.ReferenceOpenHashSet;
 import java.util.Collection;
 import java.util.IdentityHashMap;
 import java.util.Map;
@@ -77,7 +77,7 @@ public class NoClassInitializationChangesPolicy
     for (VerticalMergeGroup group : groups) {
       if (group.getSource().hasClassInitializer()) {
         sourcesWithClassInitializers
-            .computeIfAbsent(group.getTarget(), ignoreKey(Sets::newIdentityHashSet))
+            .computeIfAbsent(group.getTarget(), ignoreKey(ReferenceOpenHashSet::new))
             .add(group.getSource());
       }
     }

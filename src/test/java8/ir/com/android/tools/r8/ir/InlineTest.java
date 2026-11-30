@@ -40,7 +40,7 @@ import com.android.tools.r8.utils.ThreadUtils;
 import com.android.tools.r8.utils.codeinspector.MethodSubject;
 import com.android.tools.r8.utils.timing.Timing;
 import com.google.common.collect.ImmutableList;
-import com.google.common.collect.Sets;
+import it.unimi.dsi.fastutil.objects.ReferenceOpenHashSet;
 import java.io.IOException;
 import java.util.ArrayList;
 import java.util.Iterator;
@@ -346,7 +346,7 @@ public class InlineTest extends IrInjectionTestBase {
     test = codeForMultipleMethodReplaceTest(a, b);
     ListIterator<BasicBlock> blocksIterator = test.code.listIterator();
     Iterator<IRCode> inlinee = test.additionalCode.listIterator(); // IR code for a's
-    Set<BasicBlock> blocksToRemove = Sets.newIdentityHashSet();
+    Set<BasicBlock> blocksToRemove = new ReferenceOpenHashSet<>();
     while (blocksIterator.hasNext()) {
       BasicBlock block = blocksIterator.next();
       iterator = block.listIterator();
@@ -827,7 +827,7 @@ public class InlineTest extends IrInjectionTestBase {
       TestApplication test = codeForInlineAlwaysThrowsMultiple(twoGuards);
       ListIterator<BasicBlock> blocksIterator = test.code.listIterator();
       Iterator<IRCode> inlinee = test.additionalCode.listIterator(); // IR code for a's.
-      Set<BasicBlock> blocksToRemove = Sets.newIdentityHashSet();
+      Set<BasicBlock> blocksToRemove = new ReferenceOpenHashSet<>();
       InstructionListIterator iterator;
       while (blocksIterator.hasNext()) {
         BasicBlock block = blocksIterator.next();
@@ -851,7 +851,7 @@ public class InlineTest extends IrInjectionTestBase {
       TestApplication test = codeForInlineAlwaysThrowsMultiple(twoGuards);
       ListIterator<BasicBlock> blocksIterator = test.code.listIterator();
       Iterator<IRCode> inlinee = test.additionalCode.listIterator(3); // IR code for b's.
-      Set<BasicBlock> blocksToRemove = Sets.newIdentityHashSet();
+      Set<BasicBlock> blocksToRemove = new ReferenceOpenHashSet<>();
       InstructionListIterator iterator;
       while (blocksIterator.hasNext()) {
         BasicBlock block = blocksIterator.next();
@@ -982,7 +982,7 @@ public class InlineTest extends IrInjectionTestBase {
       TestApplication test = codeForInlineAlwaysThrowsMultipleWithControlFlow(a, twoGuards);
       ListIterator<BasicBlock> blocksIterator = test.code.listIterator();
       Iterator<IRCode> inlinee = test.additionalCode.listIterator(); // IR code for a's.
-      Set<BasicBlock> blocksToRemove = Sets.newIdentityHashSet();
+      Set<BasicBlock> blocksToRemove = new ReferenceOpenHashSet<>();
       InstructionListIterator iterator;
       while (blocksIterator.hasNext()) {
         BasicBlock block = blocksIterator.next();
@@ -1006,7 +1006,7 @@ public class InlineTest extends IrInjectionTestBase {
       TestApplication test = codeForInlineAlwaysThrowsMultipleWithControlFlow(a, twoGuards);
       ListIterator<BasicBlock> blocksIterator = test.code.listIterator();
       Iterator<IRCode> inlinee = test.additionalCode.listIterator(3); // IR code for b's.
-      Set<BasicBlock> blocksToRemove = Sets.newIdentityHashSet();
+      Set<BasicBlock> blocksToRemove = new ReferenceOpenHashSet<>();
       InstructionListIterator iterator;
       while (blocksIterator.hasNext()) {
         BasicBlock block = blocksIterator.next();

@@ -37,8 +37,8 @@ import com.android.tools.r8.utils.internal.ThrowingCharIterator;
 import com.android.tools.r8.utils.internal.exceptions.Unreachable;
 import com.android.tools.r8.utils.timing.Timing;
 import com.google.common.collect.ImmutableList;
-import com.google.common.collect.Sets;
 import it.unimi.dsi.fastutil.objects.Reference2BooleanOpenHashMap;
+import it.unimi.dsi.fastutil.objects.ReferenceOpenHashSet;
 import java.io.UTFDataFormatException;
 import java.util.IdentityHashMap;
 import java.util.List;
@@ -377,7 +377,7 @@ public class AssertionsRewriter extends CodeRewriterPass<AppInfo> {
     // the assertion handling is on the true or false branch.
     Map<If, Boolean> assertionEntryIfs = new Reference2BooleanOpenHashMap<>();
     Map<Throw, BasicBlock> throwSuccessorAfterHandler = new IdentityHashMap<>();
-    Set<BasicBlock> assertionBlocks = Sets.newIdentityHashSet();
+    Set<BasicBlock> assertionBlocks = new ReferenceOpenHashSet<>();
     Map<If, Boolean> additionalAssertionsEnabledIfs = new Reference2BooleanOpenHashMap<>();
     if (configuration.isAssertionHandler()) {
       LazyBox<DominatorTree> dominatorTree = new LazyBox<>(() -> new DominatorTree(code));

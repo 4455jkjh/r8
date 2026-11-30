@@ -14,7 +14,7 @@ import com.android.tools.r8.shaking.Enqueuer;
 import com.android.tools.r8.shaking.Enqueuer.EnqueuerDefinitionSupplier;
 import com.android.tools.r8.shaking.EnqueuerWorklist;
 import com.android.tools.r8.utils.InternalOptions;
-import com.google.common.collect.Sets;
+import it.unimi.dsi.fastutil.objects.ReferenceOpenHashSet;
 import java.util.Set;
 
 public class GenericSignatureEnqueuerAnalysis
@@ -25,7 +25,7 @@ public class GenericSignatureEnqueuerAnalysis
         NewlyTargetedMethodEnqueuerAnalysis {
 
   private final EnqueuerDefinitionSupplier enqueuerDefinitionSupplier;
-  private final Set<DexReference> processedSignatures = Sets.newIdentityHashSet();
+  private final Set<DexReference> processedSignatures = new ReferenceOpenHashSet<>();
 
   public GenericSignatureEnqueuerAnalysis(EnqueuerDefinitionSupplier enqueuerDefinitionSupplier) {
     this.enqueuerDefinitionSupplier = enqueuerDefinitionSupplier;

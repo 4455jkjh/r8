@@ -28,7 +28,7 @@ import com.android.tools.r8.ir.optimize.CustomLensCodeRewriter;
 import com.android.tools.r8.shaking.AppInfoWithLiveness;
 import com.android.tools.r8.utils.internal.IteratorUtils;
 import com.google.common.collect.ImmutableList;
-import com.google.common.collect.Sets;
+import it.unimi.dsi.fastutil.objects.ReferenceOpenHashSet;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Set;
@@ -49,7 +49,7 @@ public class NumberUnboxerRewriter implements CustomLensCodeRewriter {
       AffectedValues affectedValues,
       NonIdentityGraphLens graphLens) {
     assert graphLens.isNumberUnboxerLens();
-    Set<Phi> affectedPhis = Sets.newIdentityHashSet();
+    Set<Phi> affectedPhis = new ReferenceOpenHashSet<>();
     rewriteArgs(code, prototypeChanges, affectedPhis);
     BasicBlockIterator blocks = code.listIterator();
     while (blocks.hasNext()) {

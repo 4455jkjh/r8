@@ -15,7 +15,7 @@ import com.android.tools.r8.ir.conversion.passes.result.CodeRewriterResult;
 import com.android.tools.r8.ir.regalloc.RegisterAllocator;
 import com.android.tools.r8.utils.internal.IterableUtils;
 import com.google.common.collect.Iterables;
-import com.google.common.collect.Sets;
+import it.unimi.dsi.fastutil.objects.ReferenceOpenHashSet;
 import java.util.ArrayList;
 import java.util.Iterator;
 import java.util.List;
@@ -45,7 +45,7 @@ public class IdenticalBlockPrefixSharer extends FinalizerRewriterPass<AppInfo> {
   protected CodeRewriterResult rewriteCode(IRCode code, RegisterAllocator allocator) {
     boolean hasChanged = false;
     InstructionEquivalence equivalence = new InstructionEquivalence(allocator, code);
-    Set<BasicBlock> blocksToBeRemoved = Sets.newIdentityHashSet();
+    Set<BasicBlock> blocksToBeRemoved = new ReferenceOpenHashSet<>();
     Iterator<BasicBlock> iterator = code.blocks.descendingIterator();
     while (iterator.hasNext()) {
       BasicBlock block = iterator.next();

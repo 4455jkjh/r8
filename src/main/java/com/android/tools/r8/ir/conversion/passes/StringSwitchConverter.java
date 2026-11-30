@@ -30,12 +30,12 @@ import com.android.tools.r8.ir.code.Value;
 import com.android.tools.r8.ir.conversion.MethodProcessor;
 import com.android.tools.r8.ir.conversion.passes.result.CodeRewriterResult;
 import com.android.tools.r8.utils.internal.exceptions.Unreachable;
-import com.google.common.collect.Sets;
 import it.unimi.dsi.fastutil.ints.Int2ReferenceMap;
 import it.unimi.dsi.fastutil.ints.Int2ReferenceOpenHashMap;
 import it.unimi.dsi.fastutil.objects.Reference2IntLinkedOpenHashMap;
 import it.unimi.dsi.fastutil.objects.Reference2IntMap;
 import it.unimi.dsi.fastutil.objects.Reference2IntOpenHashMap;
+import it.unimi.dsi.fastutil.objects.ReferenceOpenHashSet;
 import java.io.UTFDataFormatException;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
@@ -567,7 +567,7 @@ public class StringSwitchConverter extends CodeRewriterPass<AppInfo> {
 
       private boolean addMappingsForStringsWithHash(
           BasicBlock block, int hash, Reference2IntMap<DexString> extension) {
-        return addMappingsForStringsWithHash(block, hash, extension, Sets.newIdentityHashSet());
+        return addMappingsForStringsWithHash(block, hash, extension, new ReferenceOpenHashSet<>());
       }
 
       @SuppressWarnings("ReferenceEquality")

@@ -147,7 +147,7 @@ Also: `hasUniqueNormalPredecessor()` when exceptional predecessors should be ign
 // Bad
 Value out = new Value(code.valueNumberGenerator.next(), type, null);
 InvokeStatic invoke = new InvokeStatic(method, out, ImmutableList.of(value));
-Set<Value> affected = Sets.newIdentityHashSet();
+Set<Value> affected = new ReferenceOpenHashSet<>();
 // Good
 InvokeStatic invoke =
     InvokeStatic.builder()
@@ -184,7 +184,7 @@ Set<DexType> seen = new HashSet<>();
 Reference2IntMap<DexMethod> sizes = new Reference2IntOpenHashMap<>();
 sizes.defaultReturnValue(0);
 return sizes.getInt(method);
-Set<DexType> seen = SetUtils.newIdentityHashSet();
+Set<DexType> seen = new ReferenceOpenHashSet<>();
 ```
 **Say:** "Nit: Use `Reference2IntOpenHashMap` with `defaultReturnValue(0)` to avoid boxing `Integer`s on this hot path."
 

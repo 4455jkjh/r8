@@ -37,7 +37,7 @@ import com.android.tools.r8.ir.optimize.info.MethodOptimizationInfo;
 import com.android.tools.r8.ir.optimize.phis.EffectivelyTrivialPhiOptimization;
 import com.android.tools.r8.utils.internal.exceptions.Unreachable;
 import com.google.common.collect.ImmutableList;
-import com.google.common.collect.Sets;
+import it.unimi.dsi.fastutil.objects.ReferenceOpenHashSet;
 import java.util.BitSet;
 import java.util.List;
 import java.util.ListIterator;
@@ -225,7 +225,7 @@ public class ThrowCatchOptimizer extends CodeRewriterPass<AppInfo> {
     boolean hasChanged =
         new EffectivelyTrivialPhiOptimization(appView, code).removeEffectivelyTrivialPhis();
     AffectedValues affectedValues = new AffectedValues();
-    Set<BasicBlock> blocksToRemove = Sets.newIdentityHashSet();
+    Set<BasicBlock> blocksToRemove = new ReferenceOpenHashSet<>();
     ListIterator<BasicBlock> blockIterator = code.listIterator();
     ProgramMethod context = code.context();
     boolean hasUnlinkedCatchHandlers = false;

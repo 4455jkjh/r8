@@ -31,9 +31,8 @@ import com.android.tools.r8.shaking.Enqueuer.Mode;
 import com.android.tools.r8.utils.InternalOptions;
 import com.android.tools.r8.utils.ThreadUtils;
 import com.android.tools.r8.utils.internal.ArrayUtils;
-import com.android.tools.r8.utils.internal.SetUtils;
 import com.android.tools.r8.utils.internal.exceptions.Unreachable;
-import com.google.common.collect.Sets;
+import it.unimi.dsi.fastutil.objects.ReferenceOpenHashSet;
 import java.util.Collections;
 import java.util.Set;
 import java.util.concurrent.ExecutionException;
@@ -244,7 +243,7 @@ public class AnnotationRemover {
       // Kotlin metadata for classes are removed in the KotlinMetadataEnqueuerExtension. Kotlin
       // properties are split over fields and methods. Check if any is pinned before pruning the
       // information.
-      Set<KotlinPropertyInfo> pinnedKotlinProperties = Sets.newIdentityHashSet();
+      Set<KotlinPropertyInfo> pinnedKotlinProperties = new ReferenceOpenHashSet<>();
       clazz.forEachProgramMember(member -> processMember(member, clazz, pinnedKotlinProperties));
       clazz.forEachProgramMember(
           member -> {
@@ -519,7 +518,7 @@ public class AnnotationRemover {
      * interpretation of if rules in the second round of tree shaking.
      */
     private Set<DexAnnotation> annotationsToRetain =
-        Collections.synchronizedSet(Sets.newIdentityHashSet());
+        Collections.synchronizedSet(new ReferenceOpenHashSet<>());
 
     private final Mode mode;
 
@@ -537,7 +536,7 @@ public class AnnotationRemover {
 
     public AnnotationRemover build(AppView<AppInfoWithLiveness> appView) {
       AnnotationRemover result =
-          new AnnotationRemover(appView, SetUtils.newIdentityHashSet(annotationsToRetain), mode);
+          new AnnotationRemover(appView, new ReferenceOpenHashSet<>(annotationsToRetain), mode);
       annotationsToRetain = null;
       return result;
     }

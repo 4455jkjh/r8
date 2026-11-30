@@ -63,7 +63,7 @@ public class GenerateAvailableApiExceptions {
     StringBuilder builder = new StringBuilder();
     builder.append("public class DoNotCommit {");
     builder.append("public static Set<DexType> build(DexItemFactory factory, int minApiLevel) {");
-    builder.append("  Set<DexType> types = SetUtils.newIdentityHashSet(" + totalCount + ");");
+    builder.append("  Set<DexType> types = new ReferenceOpenHashSet<>(" + totalCount + ");");
     for (int api = 1; api < fixedApiLevel.getMajor(); api++) {
       Set<String> names = exceptionsMap.get(api);
       if (names == null || names.isEmpty()) {

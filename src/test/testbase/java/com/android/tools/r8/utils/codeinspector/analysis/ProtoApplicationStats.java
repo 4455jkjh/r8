@@ -17,6 +17,7 @@ import com.android.tools.r8.utils.codeinspector.FoundMethodSubject;
 import com.android.tools.r8.utils.codeinspector.InstructionSubject;
 import com.android.tools.r8.utils.internal.StringUtils;
 import com.google.common.collect.Sets;
+import it.unimi.dsi.fastutil.objects.ReferenceOpenHashSet;
 import java.util.Set;
 import java.util.function.Function;
 
@@ -59,7 +60,7 @@ public class ProtoApplicationStats {
 
   class EnumStats extends Stats {
 
-    final Set<DexType> enums = Sets.newIdentityHashSet();
+    final Set<DexType> enums = new ReferenceOpenHashSet<>();
 
     String getStats(EnumStats baseline, EnumStats original) {
       return StringUtils.lines(
@@ -69,7 +70,7 @@ public class ProtoApplicationStats {
 
   class ProtoBuilderStats extends Stats {
 
-    final Set<DexType> builders = Sets.newIdentityHashSet();
+    final Set<DexType> builders = new ReferenceOpenHashSet<>();
 
     String getStats(ProtoBuilderStats baseline, ProtoBuilderStats original) {
       return StringUtils.lines(
@@ -86,9 +87,9 @@ public class ProtoApplicationStats {
       this.extendable = extendable;
     }
 
-    final Set<DexType> messages = Sets.newIdentityHashSet();
-    final Set<DexField> bitFields = Sets.newIdentityHashSet();
-    final Set<DexField> nonBitFields = Sets.newIdentityHashSet();
+    final Set<DexType> messages = new ReferenceOpenHashSet<>();
+    final Set<DexField> bitFields = new ReferenceOpenHashSet<>();
+    final Set<DexField> nonBitFields = new ReferenceOpenHashSet<>();
 
     String getStats(ProtoMessageStats baseline, ProtoMessageStats original) {
       return StringUtils.lines(
@@ -101,9 +102,9 @@ public class ProtoApplicationStats {
 
   public class GeneratedExtensionRegistryStats extends Stats {
 
-    final Set<DexMethod> findLiteExtensionByNumberMethods = Sets.newIdentityHashSet();
-    final Set<DexField> retainedExtensionFields = Sets.newIdentityHashSet();
-    final Set<DexField> spuriouslyRetainedExtensionFields = Sets.newIdentityHashSet();
+    final Set<DexMethod> findLiteExtensionByNumberMethods = new ReferenceOpenHashSet<>();
+    final Set<DexField> retainedExtensionFields = new ReferenceOpenHashSet<>();
+    final Set<DexField> spuriouslyRetainedExtensionFields = new ReferenceOpenHashSet<>();
 
     public Set<DexField> getSpuriouslyRetainedExtensionFields() {
       return spuriouslyRetainedExtensionFields;

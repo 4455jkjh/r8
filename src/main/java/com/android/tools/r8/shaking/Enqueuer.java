@@ -170,7 +170,7 @@ import com.android.tools.r8.utils.internal.exceptions.Unreachable;
 import com.android.tools.r8.utils.timing.Timing;
 import com.google.common.collect.ImmutableSet;
 import com.google.common.collect.Maps;
-import com.google.common.collect.Sets;
+import it.unimi.dsi.fastutil.objects.ReferenceOpenHashSet;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Collection;
@@ -309,11 +309,11 @@ public class Enqueuer {
 
   /** Set of effectively live items from the original program. */
   // TODO(b/323816623): Add reason tracking.
-  private final Set<DexReference> effectivelyLiveOriginalReferences = SetUtils.newIdentityHashSet();
+  private final Set<DexReference> effectivelyLiveOriginalReferences = new ReferenceOpenHashSet<>();
 
   /** Set of interfaces that have been transitioned to being instantiated indirectly. */
   private final Set<DexProgramClass> interfacesTransitionedToInstantiated =
-      Sets.newIdentityHashSet();
+      new ReferenceOpenHashSet<>();
 
   /** Set of classes whose initializer may execute. */
   private final SetWithReportedReason<DexProgramClass> initializedClasses =
@@ -338,18 +338,19 @@ public class Enqueuer {
    *
    * <p>Used to build a new app of just referenced types and avoid duplicate tracing.
    */
-  private final Set<ClasspathOrLibraryClass> liveNonProgramTypes = Sets.newIdentityHashSet();
+  private final Set<ClasspathOrLibraryClass> liveNonProgramTypes = new ReferenceOpenHashSet<>();
 
-  private final Set<ClasspathOrLibraryClass> referencedNonProgramTypes = Sets.newIdentityHashSet();
+  private final Set<ClasspathOrLibraryClass> referencedNonProgramTypes =
+      new ReferenceOpenHashSet<>();
 
   /** Set of reachable proto types that will be dead code eliminated. */
-  private final Set<DexProgramClass> deadProtoTypeCandidates = Sets.newIdentityHashSet();
+  private final Set<DexProgramClass> deadProtoTypeCandidates = new ReferenceOpenHashSet<>();
 
   /** Set of missing types. */
   private final MissingClasses.Builder missingClassesBuilder;
 
   /** Set of proto types that were found to be dead during the first round of tree shaking. */
-  private Set<DexType> initialDeadProtoTypes = Sets.newIdentityHashSet();
+  private Set<DexType> initialDeadProtoTypes = new ReferenceOpenHashSet<>();
 
   /** Set of types that was pruned during the first round of tree shaking. */
   private final Set<DexType> initialPrunedTypes;
@@ -357,7 +358,7 @@ public class Enqueuer {
   /** List of classpath types that was pruned during the first round of tree shaking. */
   private final Set<DexType> prunedClasspathTypes;
 
-  private final Set<DexType> noClassMerging = Sets.newIdentityHashSet();
+  private final Set<DexType> noClassMerging = new ReferenceOpenHashSet<>();
 
   /** Mapping from each unused interface to the set of live types that implements the interface. */
   private final Map<DexProgramClass, Set<DexProgramClass>> unusedInterfaceTypes =
@@ -382,10 +383,10 @@ public class Enqueuer {
   /**
    * Set of program methods that are used as the bootstrap method for an invoke-dynamic instruction.
    */
-  private final Set<DexMethod> bootstrapMethods = Sets.newIdentityHashSet();
+  private final Set<DexMethod> bootstrapMethods = new ReferenceOpenHashSet<>();
 
   /** Set of virtual methods that are the immediate target of an invoke-direct. */
-  private final Set<DexMethod> virtualMethodsTargetedByInvokeDirect = Sets.newIdentityHashSet();
+  private final Set<DexMethod> virtualMethodsTargetedByInvokeDirect = new ReferenceOpenHashSet<>();
 
   /**
    * Set of methods that belong to live classes and can be reached by invokes. These need to be
@@ -424,7 +425,7 @@ public class Enqueuer {
    * A set of seen const-class references that serve as an initial lock-candidate set and will
    * prevent class merging.
    */
-  private final Set<DexType> lockCandidates = Sets.newIdentityHashSet();
+  private final Set<DexType> lockCandidates = new ReferenceOpenHashSet<>();
 
   /**
    * A map from seen init-class references to the minimum required visibility of the corresponding
@@ -436,7 +437,7 @@ public class Enqueuer {
    * A map from seen init-class references to the minimum required visibility of the corresponding
    * static field.
    */
-  private final Set<DexMethod> recordFieldValuesReferences = Sets.newIdentityHashSet();
+  private final Set<DexMethod> recordFieldValuesReferences = new ReferenceOpenHashSet<>();
 
   /**
    * A cache of ScopedDexMethodSet for each live type used for determining that virtual methods that
@@ -563,12 +564,12 @@ public class Enqueuer {
     analyses = analysesBuilder.build();
 
     targetedMethods = new LiveMethodsSet(graphReporter::registerMethod);
-    failedClassResolutionTargets = SetUtils.newIdentityHashSet(0);
+    failedClassResolutionTargets = new ReferenceOpenHashSet<>(0);
     // This set is only populated in edge cases due to multiple default interface methods.
     // The set is generally expected to be empty and in the unlikely chance it is not, it will
     // likely contain two methods. Thus the default capacity of 2.
-    failedMethodResolutionTargets = SetUtils.newIdentityHashSet(2);
-    failedFieldResolutionTargets = SetUtils.newIdentityHashSet(0);
+    failedMethodResolutionTargets = new ReferenceOpenHashSet<>(2);
+    failedFieldResolutionTargets = new ReferenceOpenHashSet<>(0);
     liveMethods = new LiveMethodsSet(graphReporter::registerMethod);
     liveFields = new LiveFieldsSet(graphReporter::registerField);
     if (mode.isInitialTreeShaking()) {
@@ -2476,7 +2477,7 @@ public class Enqueuer {
         continue;
       }
       Set<DexProgramClass> implementors =
-          unusedInterfaceTypes.computeIfAbsent(current, ignore -> Sets.newIdentityHashSet());
+          unusedInterfaceTypes.computeIfAbsent(current, ignore -> new ReferenceOpenHashSet<>());
       if (implementors.add(implementer)) {
         for (DexType iface : current.getInterfaces()) {
           DexClass definition = definitionFor(iface, current);
@@ -4628,7 +4629,7 @@ public class Enqueuer {
     // Compute the set of dead proto types.
     deadProtoTypeCandidates.removeIf(this::isTypeLive);
     Set<DexType> deadProtoTypes =
-        SetUtils.newIdentityHashSet(deadProtoTypeCandidates.size() + initialDeadProtoTypes.size());
+        new ReferenceOpenHashSet<>(deadProtoTypeCandidates.size() + initialDeadProtoTypes.size());
     deadProtoTypeCandidates.forEach(deadProtoType -> deadProtoTypes.add(deadProtoType.type));
     deadProtoTypes.addAll(initialDeadProtoTypes);
     timing.end();
@@ -4679,8 +4680,8 @@ public class Enqueuer {
 
     // Rebuild a new app only containing referenced types.
     timing.begin("Rebuild application");
-    Set<DexLibraryClass> libraryClasses = Sets.newIdentityHashSet();
-    Set<DexClasspathClass> classpathClasses = Sets.newIdentityHashSet();
+    Set<DexLibraryClass> libraryClasses = new ReferenceOpenHashSet<>();
+    Set<DexClasspathClass> classpathClasses = new ReferenceOpenHashSet<>();
     // Mark all D8 classes in R8 partial as referenced.
     if (options.partialSubCompilationConfiguration != null) {
       for (DexProgramClass programClass :
@@ -4761,7 +4762,7 @@ public class Enqueuer {
                     appView, lambdaSynthesizingContextOracle)
                 : missingClassesBuilder.assertNoMissingClasses(appView),
             deadProtoTypes,
-            SetUtils.mapIdentityHashSet(liveTypes.getItems(), DexProgramClass::getType),
+            SetUtils.mapReferenceOpenHashSet(liveTypes.getItems(), DexProgramClass::getType),
             Enqueuer.toDescriptorSet(targetedMethods.getItems()),
             failedClassResolutionTargets,
             failedMethodResolutionTargets,
@@ -4779,7 +4780,7 @@ public class Enqueuer {
             amendWithCompanionMethods(rootSet.reprocess),
             rootSet.alwaysClassInline,
             new IdentifierNameStringCollection(
-                SetUtils.newIdentityHashSet(rootSet.identifierNameStrings),
+                new ReferenceOpenHashSet<>(rootSet.identifierNameStrings),
                 reflectiveIdentification.getIdentifierNameStringAdditions()),
             emptySet(),
             prunedClasspathTypesBuilder.build(),
@@ -4840,7 +4841,7 @@ public class Enqueuer {
     if (methods.isEmpty() || interfaceProcessor == null) {
       return methods;
     }
-    Set<DexMethod> companionMethods = Sets.newIdentityHashSet();
+    Set<DexMethod> companionMethods = new ReferenceOpenHashSet<>();
     interfaceProcessor.forEachMethodToMove(
         (method, companion) -> {
           if (methods.contains(method)) {
@@ -4919,7 +4920,7 @@ public class Enqueuer {
 
   private static <D extends DexEncodedMember<D, R>, R extends DexMember<D, R>>
       Set<R> toDescriptorSet(Set<D> set) {
-    Set<R> result = Sets.newIdentityHashSet();
+    Set<R> result = new ReferenceOpenHashSet<>();
     for (D item : set) {
       result.add(item.getReference());
     }
@@ -5209,7 +5210,7 @@ public class Enqueuer {
       return false;
     }
     Deque<DexProgramClass> worklist = new ArrayDeque<>(immediateSubtypes);
-    Set<DexProgramClass> visited = SetUtils.newIdentityHashSet(immediateSubtypes);
+    Set<DexProgramClass> visited = new ReferenceOpenHashSet<>(immediateSubtypes);
 
     while (!worklist.isEmpty()) {
       DexProgramClass current = worklist.removeFirst();
@@ -5239,7 +5240,7 @@ public class Enqueuer {
     if (subtypes == null) {
       return emptySet();
     }
-    Set<DexProgramClass> programClasses = SetUtils.newIdentityHashSet(subtypes.size());
+    Set<DexProgramClass> programClasses = new ReferenceOpenHashSet<>(subtypes.size());
     for (DexClass subtype : subtypes) {
       if (subtype.isProgramClass()) {
         programClasses.add(subtype.asProgramClass());
@@ -5471,7 +5472,7 @@ public class Enqueuer {
 
   private class LiveFieldsSet {
 
-    private final Set<DexEncodedField> fields = Sets.newIdentityHashSet();
+    private final Set<DexEncodedField> fields = new ReferenceOpenHashSet<>();
 
     private final BiConsumer<DexEncodedField, KeepReason> register;
 
@@ -5497,7 +5498,7 @@ public class Enqueuer {
 
   private class LiveMethodsSet {
 
-    private final Set<DexEncodedMethod> items = Sets.newIdentityHashSet();
+    private final Set<DexEncodedMethod> items = new ReferenceOpenHashSet<>();
 
     private final BiConsumer<DexEncodedMethod, KeepReason> register;
 

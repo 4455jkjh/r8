@@ -294,7 +294,7 @@ public class LibraryDesugaringSpecification {
   }
 
   public Set<ClassFileResourceProvider> getLibraryClassFileResourceProviders() {
-    return SetUtils.mapIdentityHashSet(
+    return SetUtils.mapReferenceOpenHashSet(
         libraryFiles,
         path -> {
           try {

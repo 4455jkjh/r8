@@ -24,7 +24,7 @@ import com.android.tools.r8.utils.ValueUtils;
 import com.android.tools.r8.utils.ValueUtils.ArrayValues;
 import com.android.tools.r8.utils.internal.ArrayUtils;
 import com.android.tools.r8.utils.internal.collections.WorkList;
-import com.google.common.collect.Sets;
+import it.unimi.dsi.fastutil.objects.ReferenceOpenHashSet;
 import java.util.ArrayList;
 import java.util.IdentityHashMap;
 import java.util.List;
@@ -218,7 +218,7 @@ public class ArrayConstructionSimplifier extends CodeRewriterPass<AppInfo> {
   private static boolean checkDominance(ArrayValues arrayValues) {
     Value arrayValue = arrayValues.getArrayValue();
 
-    Set<BasicBlock> usageBlocks = Sets.newIdentityHashSet();
+    Set<BasicBlock> usageBlocks = new ReferenceOpenHashSet<>();
     Set<Instruction> uniqueUsers = arrayValue.uniqueUsers();
     for (Instruction user : uniqueUsers) {
       ArrayPut arrayPut = user.asArrayPut();
@@ -301,7 +301,7 @@ public class ArrayConstructionSimplifier extends CodeRewriterPass<AppInfo> {
   }
 
   private void applyChanges(IRCode code, List<ArrayValues> candidates) {
-    Set<BasicBlock> relevantBlocks = Sets.newIdentityHashSet();
+    Set<BasicBlock> relevantBlocks = new ReferenceOpenHashSet<>();
     // All keys instructionsToChange are removed, and also maps lastArrayPut -> newArrayFilled.
     Map<Instruction, Instruction> instructionsToChange = new IdentityHashMap<>();
     boolean needToRemoveUnreachableBlocks = false;

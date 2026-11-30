@@ -126,12 +126,12 @@ import com.google.common.collect.HashMultiset;
 import com.google.common.collect.ImmutableMap;
 import com.google.common.collect.ImmutableSet;
 import com.google.common.collect.Iterables;
-import com.google.common.collect.Sets;
 import it.unimi.dsi.fastutil.ints.Int2ReferenceArrayMap;
 import it.unimi.dsi.fastutil.ints.Int2ReferenceMap;
 import it.unimi.dsi.fastutil.ints.Int2ReferenceMaps;
 import it.unimi.dsi.fastutil.objects.Object2IntMap;
 import it.unimi.dsi.fastutil.objects.Object2IntOpenHashMap;
+import it.unimi.dsi.fastutil.objects.ReferenceOpenHashSet;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
@@ -260,7 +260,7 @@ public class EnumUnboxer implements ReprocessingOptimization {
     if (!methodProcessor.isPrimaryMethodProcessor()) {
       return;
     }
-    Set<DexType> eligibleEnums = Sets.newIdentityHashSet();
+    Set<DexType> eligibleEnums = new ReferenceOpenHashSet<>();
     for (BasicBlock block : code.blocks) {
       for (Instruction instruction : block.getInstructions()) {
         Value outValue = instruction.outValue();

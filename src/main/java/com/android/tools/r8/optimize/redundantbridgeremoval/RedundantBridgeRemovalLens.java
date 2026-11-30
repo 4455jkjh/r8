@@ -13,7 +13,7 @@ import com.android.tools.r8.graph.lens.DefaultNonIdentityGraphLens;
 import com.android.tools.r8.graph.lens.GraphLens;
 import com.android.tools.r8.graph.lens.MethodLookupResult;
 import com.android.tools.r8.ir.code.InvokeType;
-import com.google.common.collect.Sets;
+import it.unimi.dsi.fastutil.objects.ReferenceOpenHashSet;
 import java.util.IdentityHashMap;
 import java.util.Map;
 import java.util.Set;
@@ -69,7 +69,7 @@ public class RedundantBridgeRemovalLens extends DefaultNonIdentityGraphLens {
 
   public static class Builder {
 
-    private final Set<DexType> interfaces = Sets.newIdentityHashSet();
+    private final Set<DexType> interfaces = new ReferenceOpenHashSet<>();
     private final Map<DexMethod, DexMethod> methodMap = new IdentityHashMap<>();
 
     public synchronized Builder map(ProgramMethod from, DexMethod to, DexClass toHolder) {

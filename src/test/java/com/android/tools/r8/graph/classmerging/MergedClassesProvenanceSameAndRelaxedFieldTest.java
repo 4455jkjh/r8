@@ -28,7 +28,7 @@ import com.android.tools.r8.graph.lens.GraphLens;
 import com.android.tools.r8.utils.internal.BooleanBox;
 import com.android.tools.r8.utils.internal.exceptions.Unreachable;
 import com.google.common.collect.ImmutableMap;
-import com.google.common.collect.Sets;
+import it.unimi.dsi.fastutil.objects.ReferenceOpenHashSet;
 import java.util.Set;
 import org.junit.Test;
 import org.junit.runner.RunWith;
@@ -95,7 +95,7 @@ public class MergedClassesProvenanceSameAndRelaxedFieldTest
                             appView.contextIndependentDefinitionFor(
                                 appView.graphLens().lookupType(typeA)));
                     assertNotNull(finalA);
-                    Set<DexField> survivingOriginals = Sets.newIdentityHashSet();
+                    Set<DexField> survivingOriginals = new ReferenceOpenHashSet<>();
                     for (DexEncodedField field : finalA.instanceFields()) {
                       survivingOriginals.add(
                           appView

@@ -16,9 +16,9 @@ import com.android.tools.r8.ir.conversion.MethodProcessor;
 import com.android.tools.r8.ir.conversion.passes.result.CodeRewriterResult;
 import com.android.tools.r8.ir.optimize.AffectedValues;
 import com.android.tools.r8.utils.internal.collections.WorkList;
-import com.google.common.collect.Sets;
 import it.unimi.dsi.fastutil.ints.IntArrayList;
 import it.unimi.dsi.fastutil.ints.IntList;
+import it.unimi.dsi.fastutil.objects.ReferenceOpenHashSet;
 import java.util.ArrayDeque;
 import java.util.Deque;
 import java.util.Set;
@@ -47,7 +47,7 @@ public class SplitReturnRewriter extends CodeRewriterPass<AppInfo> {
     AffectedValues affectedValues = new AffectedValues();
     boolean changed = false;
     boolean hasUnreachableBlocks = false;
-    Set<BasicBlock> blocksToRemove = Sets.newIdentityHashSet();
+    Set<BasicBlock> blocksToRemove = new ReferenceOpenHashSet<>();
     Deque<BasicBlock> worklist = new ArrayDeque<>(code.computeNormalExitBlocks());
     while (!worklist.isEmpty()) {
       BasicBlock block = worklist.removeFirst();

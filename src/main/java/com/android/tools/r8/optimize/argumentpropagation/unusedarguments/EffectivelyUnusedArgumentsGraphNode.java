@@ -8,7 +8,7 @@ import static com.android.tools.r8.ir.optimize.info.OptimizationFeedback.getSimp
 
 import com.android.tools.r8.graph.ProgramMethod;
 import com.android.tools.r8.ir.analysis.type.DynamicType;
-import com.google.common.collect.Sets;
+import it.unimi.dsi.fastutil.objects.ReferenceOpenHashSet;
 import java.util.BitSet;
 import java.util.Set;
 
@@ -17,8 +17,9 @@ class EffectivelyUnusedArgumentsGraphNode {
   private final ProgramMethod method;
   private final int argumentIndex;
 
-  private final Set<EffectivelyUnusedArgumentsGraphNode> predecessors = Sets.newIdentityHashSet();
-  private final Set<EffectivelyUnusedArgumentsGraphNode> successors = Sets.newIdentityHashSet();
+  private final Set<EffectivelyUnusedArgumentsGraphNode> predecessors =
+      new ReferenceOpenHashSet<>();
+  private final Set<EffectivelyUnusedArgumentsGraphNode> successors = new ReferenceOpenHashSet<>();
 
   private boolean nullable = true;
   private boolean unoptimizable;

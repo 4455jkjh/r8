@@ -16,7 +16,6 @@ import com.android.tools.r8.ir.code.Move;
 import com.android.tools.r8.ir.code.Value;
 import com.android.tools.r8.ir.conversion.passes.result.CodeRewriterResult;
 import com.android.tools.r8.ir.regalloc.RegisterAllocator;
-import com.google.common.collect.Sets;
 import it.unimi.dsi.fastutil.ints.Int2IntMap;
 import it.unimi.dsi.fastutil.ints.Int2IntOpenHashMap;
 import it.unimi.dsi.fastutil.ints.Int2ReferenceMap;
@@ -24,6 +23,7 @@ import it.unimi.dsi.fastutil.ints.Int2ReferenceMap.Entry;
 import it.unimi.dsi.fastutil.ints.Int2ReferenceOpenHashMap;
 import it.unimi.dsi.fastutil.ints.IntOpenHashSet;
 import it.unimi.dsi.fastutil.ints.IntSet;
+import it.unimi.dsi.fastutil.objects.ReferenceOpenHashSet;
 import java.util.Set;
 
 /**
@@ -118,7 +118,7 @@ public class DebugLocalUpdater extends FinalizerRewriterPass<AppInfo> {
   @SuppressWarnings("ReferenceEquality")
   private Set<Move> computeUnneededMoves(
       BasicBlock block, DebugLocalsChange postSpillLocalsChange, RegisterAllocator allocator) {
-    Set<Move> unneededMoves = Sets.newIdentityHashSet();
+    Set<Move> unneededMoves = new ReferenceOpenHashSet<>();
     IntSet usedRegisters = new IntOpenHashSet();
     IntSet clobberedRegisters = new IntOpenHashSet();
     // Backwards instruction scan collecting the registers used by actual instructions.

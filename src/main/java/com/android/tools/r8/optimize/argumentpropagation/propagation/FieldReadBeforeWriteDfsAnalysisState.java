@@ -9,7 +9,7 @@ import com.android.tools.r8.ir.code.Instruction;
 import com.android.tools.r8.ir.code.NewInstance;
 import com.android.tools.r8.ir.code.Value;
 import com.android.tools.r8.utils.collections.ProgramFieldSet;
-import com.google.common.collect.Sets;
+import it.unimi.dsi.fastutil.objects.ReferenceOpenHashSet;
 import java.util.Set;
 
 /**
@@ -26,10 +26,10 @@ public class FieldReadBeforeWriteDfsAnalysisState {
   private Instruction escape = null;
 
   // The set of values that *may* be aliases of the `newInstance` value.
-  private final Set<Value> instanceAliases = Sets.newIdentityHashSet();
+  private final Set<Value> instanceAliases = new ReferenceOpenHashSet<>();
 
   // The set of blocks on the current program path.
-  private final Set<BasicBlock> stack = Sets.newIdentityHashSet();
+  private final Set<BasicBlock> stack = new ReferenceOpenHashSet<>();
 
   // The set of fields that are guaranteed to be written before they are read on the current program
   // path.

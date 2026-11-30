@@ -8,9 +8,9 @@ import com.android.tools.r8.errors.CompilationError;
 import com.android.tools.r8.graph.DexEncodedMethod;
 import com.android.tools.r8.utils.collections.ProgramMethodSet;
 import com.google.common.collect.Iterators;
-import com.google.common.collect.Sets;
 import it.unimi.dsi.fastutil.ints.IntArrayList;
 import it.unimi.dsi.fastutil.ints.IntList;
+import it.unimi.dsi.fastutil.objects.ReferenceOpenHashSet;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Collection;
@@ -143,11 +143,11 @@ public class CycleEliminator<N extends CycleEliminatorNode<N>> {
 
   // Set of nodes that have been visited entirely in the current traversal and may still reach a
   // cycle.
-  private Set<N> marked = Sets.newIdentityHashSet();
+  private Set<N> marked = new ReferenceOpenHashSet<>();
 
   // Set of nodes that have been visited entirely from which no cycle can be reached. Kept across
   // traversals so that these nodes are not visited again.
-  private final Set<N> acyclic = Sets.newIdentityHashSet();
+  private final Set<N> acyclic = new ReferenceOpenHashSet<>();
 
   // The nodes on the DFS stack below this depth may still be able to reach a cycle after they have
   // been visited entirely, and must therefore be added to `marked` rather than `acyclic`. This is
@@ -436,11 +436,11 @@ public class CycleEliminator<N extends CycleEliminatorNode<N>> {
   }
 
   private void removeCallEdge(N caller, N callee) {
-    calleesToBeRemoved.computeIfAbsent(caller, ignore -> Sets.newIdentityHashSet()).add(callee);
+    calleesToBeRemoved.computeIfAbsent(caller, ignore -> new ReferenceOpenHashSet<>()).add(callee);
   }
 
   private void removeFieldReadEdge(N reader, N writer) {
-    writersToBeRemoved.computeIfAbsent(reader, ignore -> Sets.newIdentityHashSet()).add(writer);
+    writersToBeRemoved.computeIfAbsent(reader, ignore -> new ReferenceOpenHashSet<>()).add(writer);
   }
 
   private boolean removeIncomingEdgeOnStack(

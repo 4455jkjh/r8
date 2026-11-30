@@ -7,13 +7,13 @@ package com.android.tools.r8.horizontalclassmerging;
 import com.android.tools.r8.graph.DexEncodedMethod;
 import com.android.tools.r8.graph.DexMethod;
 import com.android.tools.r8.graph.DexProgramClass;
-import com.google.common.collect.Sets;
+import it.unimi.dsi.fastutil.objects.ReferenceOpenHashSet;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Set;
 
 public class ClassMethodsBuilder {
-  private Set<DexMethod> reservedMethods = Sets.newIdentityHashSet();
+  private Set<DexMethod> reservedMethods = new ReferenceOpenHashSet<>();
   private List<DexEncodedMethod> virtualMethods = new ArrayList<>();
   private List<DexEncodedMethod> directMethods = new ArrayList<>();
 

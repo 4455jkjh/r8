@@ -28,6 +28,7 @@ import com.android.tools.r8.utils.timing.Timing;
 import com.google.common.base.Equivalence.Wrapper;
 import com.google.common.collect.Iterables;
 import com.google.common.collect.Sets;
+import it.unimi.dsi.fastutil.objects.ReferenceOpenHashSet;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.List;
@@ -298,7 +299,7 @@ public class IfRuleEvaluator {
     assert !memberKeepRules.isEmpty();
 
     List<DexClassAndField> fieldsInlinedByJavaC = new ArrayList<>();
-    Set<DexDefinition> filteredMembers = Sets.newIdentityHashSet();
+    Set<DexDefinition> filteredMembers = new ReferenceOpenHashSet<>();
     if (!clazz.isProgramClass()) {
       // All classpath or library members are live.
       Iterables.addAll(filteredMembers, clazz.members());

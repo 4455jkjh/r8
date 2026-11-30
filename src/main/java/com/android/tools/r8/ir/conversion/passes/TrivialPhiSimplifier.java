@@ -18,7 +18,7 @@ import com.android.tools.r8.ir.code.Value;
 import com.android.tools.r8.ir.conversion.MethodProcessor;
 import com.android.tools.r8.ir.conversion.passes.result.CodeRewriterResult;
 import com.android.tools.r8.utils.internal.SCC;
-import com.google.common.collect.Sets;
+import it.unimi.dsi.fastutil.objects.ReferenceOpenHashSet;
 import java.util.List;
 import java.util.Set;
 
@@ -61,8 +61,8 @@ public class TrivialPhiSimplifier extends CodeRewriterPass<AppInfo> {
   }
 
   private static NewInstance findNewInstance(Phi phi) {
-    Set<Phi> seen = Sets.newIdentityHashSet();
-    Set<Value> values = Sets.newIdentityHashSet();
+    Set<Phi> seen = new ReferenceOpenHashSet<>();
+    Set<Value> values = new ReferenceOpenHashSet<>();
     recursiveAddOperands(phi, seen, values);
     if (values.size() != 1) {
       throw new CompilationError("Failed to identify unique new-instance for <init>");
@@ -99,7 +99,7 @@ public class TrivialPhiSimplifier extends CodeRewriterPass<AppInfo> {
       if (component.size() == 1 && component.iterator().next() == outValue) {
         continue;
       }
-      Set<Phi> trivialPhis = Sets.newIdentityHashSet();
+      Set<Phi> trivialPhis = new ReferenceOpenHashSet<>();
       for (Value value : component) {
         boolean isTrivial = true;
         Phi p = value.asPhi();

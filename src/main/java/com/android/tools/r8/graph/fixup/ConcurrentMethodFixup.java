@@ -25,7 +25,7 @@ import com.android.tools.r8.utils.collections.DexMethodSignatureBiMap;
 import com.android.tools.r8.utils.timing.Timing;
 import com.google.common.collect.BiMap;
 import com.google.common.collect.HashBiMap;
-import com.google.common.collect.Sets;
+import it.unimi.dsi.fastutil.objects.ReferenceOpenHashSet;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
@@ -87,7 +87,7 @@ public class ConcurrentMethodFixup {
     reserveComponentPinnedAndInterfaceMethodSignatures(sorted, componentSignatures);
 
     // 2) Map all interfaces top-down updating the componentSignatures.
-    Set<DexProgramClass> processedInterfaces = Sets.newIdentityHashSet();
+    Set<DexProgramClass> processedInterfaces = new ReferenceOpenHashSet<>();
     for (DexProgramClass clazz : sorted) {
       if (clazz.isInterface()) {
         processInterface(clazz, processedInterfaces, componentSignatures);
@@ -98,7 +98,7 @@ public class ConcurrentMethodFixup {
     // The componentSignatures are already fully computed and should not be updated anymore.
     // TODO(b/279707790): Consider changing the processing to have a different componentSignatures
     //  per subtree.
-    Set<DexProgramClass> processedClasses = Sets.newIdentityHashSet();
+    Set<DexProgramClass> processedClasses = new ReferenceOpenHashSet<>();
     for (DexProgramClass clazz : sorted) {
       if (!clazz.isInterface()) {
         processClass(clazz, processedClasses, componentSignatures);
@@ -166,7 +166,7 @@ public class ConcurrentMethodFixup {
   private void reserveComponentPinnedAndInterfaceMethodSignatures(
       List<DexProgramClass> stronglyConnectedProgramClasses,
       DexMethodSignatureBiMap<DexMethodSignature> componentSignatures) {
-    Set<ClasspathOrLibraryClass> seenNonProgramClasses = Sets.newIdentityHashSet();
+    Set<ClasspathOrLibraryClass> seenNonProgramClasses = new ReferenceOpenHashSet<>();
     for (DexProgramClass clazz : stronglyConnectedProgramClasses) {
       // If a private or static method is pinned, we need to reserve the mapping to avoid creating
       // a collision with a changed virtual method.

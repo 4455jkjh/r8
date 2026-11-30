@@ -14,7 +14,7 @@ import com.android.tools.r8.ir.desugar.desugaredlibrary.machinespecification.Mac
 import com.android.tools.r8.utils.DescriptorUtils;
 import com.google.common.collect.ImmutableMap;
 import com.google.common.collect.ImmutableSet;
-import com.google.common.collect.Sets;
+import it.unimi.dsi.fastutil.objects.ReferenceOpenHashSet;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
@@ -31,7 +31,7 @@ public class HumanToMachinePrefixConverter {
   private final Set<DexString> descriptorMaintainPrefix;
   private final Set<DexString> descriptorDontRewritePrefix;
   private final Map<DexString, Map<DexString, DexString>> descriptorDifferentPrefix;
-  private final Set<DexString> usedPrefix = Sets.newIdentityHashSet();
+  private final Set<DexString> usedPrefix = new ReferenceOpenHashSet<>();
   private final boolean jdk11Legacy;
 
   public HumanToMachinePrefixConverter(
@@ -69,7 +69,7 @@ public class HumanToMachinePrefixConverter {
   }
 
   private void warnIfUnusedPrefix(BiConsumer<String, Set<DexString>> warnConsumer) {
-    Set<DexString> unused = Sets.newIdentityHashSet();
+    Set<DexString> unused = new ReferenceOpenHashSet<>();
     unused.addAll(descriptorPrefix.keySet());
     unused.addAll(descriptorMaintainPrefix);
     unused.addAll(descriptorDifferentPrefix.keySet());

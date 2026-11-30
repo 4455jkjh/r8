@@ -78,7 +78,7 @@ import com.android.tools.r8.utils.internal.ListUtils;
 import com.android.tools.r8.utils.timing.Timing;
 import com.google.common.collect.ImmutableList;
 import com.google.common.collect.ImmutableMap;
-import com.google.common.collect.Sets;
+import it.unimi.dsi.fastutil.objects.ReferenceOpenHashSet;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Collections;
@@ -119,7 +119,7 @@ public class Inliner {
   private final Map<DexProgramClass, ProgramMethodMap<ProgramMethod>>
       singleCallerInlinedMethodsInWave = new ConcurrentHashMap<>();
   private final Set<DexMethod> singleCallerInlinedPrunedMethodsForTesting =
-      Sets.newIdentityHashSet();
+      new ReferenceOpenHashSet<>();
 
   private final AvailableApiExceptions availableApiExceptions;
 
@@ -1169,7 +1169,7 @@ public class Inliner {
       MethodProcessor methodProcessor,
       Timing timing) {
     AffectedValues affectedValues = new AffectedValues();
-    Set<BasicBlock> blocksToRemove = Sets.newIdentityHashSet();
+    Set<BasicBlock> blocksToRemove = new ReferenceOpenHashSet<>();
     BasicBlockIterator blockIterator = code.listIterator();
     ClassInitializationAnalysis classInitializationAnalysis =
         new ClassInitializationAnalysis(appView, code);
@@ -1464,7 +1464,7 @@ public class Inliner {
     BasicBlock state = IteratorUtils.peekNext(blockIterator);
 
     // Run member value propagation on the inlinee blocks.
-    Set<BasicBlock> inlineeBlocks = Sets.newIdentityHashSet();
+    Set<BasicBlock> inlineeBlocks = new ReferenceOpenHashSet<>();
     rewindBlockIterator(
         blockIterator,
         block,

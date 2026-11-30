@@ -90,7 +90,7 @@ import com.android.tools.r8.utils.internal.ListUtils;
 import com.android.tools.r8.utils.internal.ThrowingAction;
 import com.android.tools.r8.utils.internal.TriConsumer;
 import com.android.tools.r8.utils.timing.Timing;
-import com.google.common.collect.Sets;
+import it.unimi.dsi.fastutil.objects.ReferenceOpenHashSet;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.Comparator;
@@ -226,7 +226,7 @@ public class VirtualMethodHoister {
     }
 
     Set<DexMethod> removeAndGetHoistedMethods() {
-      Set<DexMethod> hoistedMethodReferences = Sets.newIdentityHashSet();
+      Set<DexMethod> hoistedMethodReferences = new ReferenceOpenHashSet<>();
       hoistedMethods.forEach(
           (sourceClass, sourceMethods) -> {
             sourceClass.getMethodCollection().removeMethods(sourceMethods);
@@ -590,7 +590,7 @@ public class VirtualMethodHoister {
           sourceMethod.getReference(), targetMethod.getReference(), Boolean.TRUE);
 
       hoistedMethods
-          .computeIfAbsent(sourceMethod.getHolder(), ignoreKey(Sets::newIdentityHashSet))
+          .computeIfAbsent(sourceMethod.getHolder(), ignoreKey(ReferenceOpenHashSet::new))
           .add(sourceMethod.getDefinition());
     }
 

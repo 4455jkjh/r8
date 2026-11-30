@@ -38,9 +38,9 @@ import com.android.tools.r8.ir.optimize.library.StringBuilderMethodOptimizer.Sta
 import com.android.tools.r8.utils.InternalOptions;
 import com.android.tools.r8.utils.ValueUtils;
 import com.android.tools.r8.utils.internal.collections.WorkList;
-import com.google.common.collect.Sets;
 import it.unimi.dsi.fastutil.objects.Reference2BooleanMap;
 import it.unimi.dsi.fastutil.objects.Reference2BooleanOpenHashMap;
+import it.unimi.dsi.fastutil.objects.ReferenceOpenHashSet;
 import java.util.Set;
 
 public class StringBuilderMethodOptimizer implements LibraryMethodModelCollection<State> {
@@ -189,7 +189,7 @@ public class StringBuilderMethodOptimizer implements LibraryMethodModelCollectio
     private void computeIsUnusedBuilder(Value value) {
       assert !unusedBuilders.containsKey(value);
 
-      Set<Value> aliases = Sets.newIdentityHashSet();
+      Set<Value> aliases = new ReferenceOpenHashSet<>();
       boolean isUnused = computeAllAliasesIfUnusedStringBuilder(value, aliases);
       aliases.forEach(alias -> unusedBuilders.put(alias, isUnused));
     }

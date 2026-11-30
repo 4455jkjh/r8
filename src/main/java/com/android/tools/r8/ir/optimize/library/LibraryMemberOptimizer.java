@@ -19,7 +19,7 @@ import com.android.tools.r8.ir.optimize.AffectedValues;
 import com.android.tools.r8.ir.optimize.info.OptimizationFeedback;
 import com.android.tools.r8.ir.optimize.library.primitive.PrimitiveMethodOptimizer;
 import com.android.tools.r8.utils.timing.Timing;
-import com.google.common.collect.Sets;
+import it.unimi.dsi.fastutil.objects.ReferenceOpenHashSet;
 import java.util.IdentityHashMap;
 import java.util.Map;
 import java.util.Set;
@@ -29,10 +29,10 @@ public class LibraryMemberOptimizer implements CodeOptimization {
   private final AppView<?> appView;
 
   /** Library fields that are assumed to be final. */
-  private final Set<DexField> finalLibraryFields = Sets.newIdentityHashSet();
+  private final Set<DexField> finalLibraryFields = new ReferenceOpenHashSet<>();
 
   /** The library types that are modeled. */
-  private final Set<DexType> modeledLibraryTypes = Sets.newIdentityHashSet();
+  private final Set<DexType> modeledLibraryTypes = new ReferenceOpenHashSet<>();
 
   private final Map<DexType, LibraryMethodModelCollection<?>> libraryMethodModelCollections =
       new IdentityHashMap<>();
@@ -142,7 +142,7 @@ public class LibraryMemberOptimizer implements CodeOptimization {
       MethodProcessingContext methodProcessingContext) {
     AffectedValues affectedValues = new AffectedValues();
     BasicBlockIterator blockIterator = code.listIterator();
-    Set<BasicBlock> blocksToRemove = Sets.newIdentityHashSet();
+    Set<BasicBlock> blocksToRemove = new ReferenceOpenHashSet<>();
     while (blockIterator.hasNext()) {
       BasicBlock block = blockIterator.next();
       if (blocksToRemove.contains(block)) {

@@ -48,10 +48,10 @@ import com.android.tools.r8.utils.internal.SetUtils;
 import com.android.tools.r8.utils.timing.Timing;
 import com.google.common.collect.ImmutableList;
 import com.google.common.collect.Iterables;
-import com.google.common.collect.Sets;
 import it.unimi.dsi.fastutil.ints.IntArrayList;
 import it.unimi.dsi.fastutil.ints.IntList;
 import it.unimi.dsi.fastutil.ints.IntListIterator;
+import it.unimi.dsi.fastutil.objects.ReferenceOpenHashSet;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Comparator;
@@ -431,7 +431,7 @@ public class BridgeHoistingToSharedSyntheticSuperClass {
         appView.createProcessorContext().createMainThreadContext();
     for (Group group : groups) {
       DexProgramClass representative = ListUtils.first(group.getClasses());
-      Set<DexType> interfaces = SetUtils.newIdentityHashSet(representative.getInterfaces());
+      Set<DexType> interfaces = SetUtils.newReferenceOpenHashSet(representative.getInterfaces());
       for (DexProgramClass clazz : Iterables.skip(group.getClasses(), 1)) {
         interfaces.removeIf(type -> !clazz.getInterfaces().contains(type));
       }
@@ -484,7 +484,8 @@ public class BridgeHoistingToSharedSyntheticSuperClass {
           if (instantiatedSubclasses != null && instantiatedSubclasses.remove(clazz)) {
             instantiatedSubclasses.add(syntheticSuperclass);
             instantiatedHierarchy
-                .computeIfAbsent(syntheticSuperclass.getType(), ignoreKey(Sets::newIdentityHashSet))
+                .computeIfAbsent(
+                    syntheticSuperclass.getType(), ignoreKey(ReferenceOpenHashSet::new))
                 .add(clazz);
           }
         }

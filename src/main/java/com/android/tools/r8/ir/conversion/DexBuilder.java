@@ -78,9 +78,9 @@ import com.android.tools.r8.utils.InternalOutputMode;
 import com.android.tools.r8.utils.internal.exceptions.Unreachable;
 import com.google.common.collect.BiMap;
 import com.google.common.collect.HashBiMap;
-import com.google.common.collect.Sets;
 import it.unimi.dsi.fastutil.ints.Int2ReferenceMap;
 import it.unimi.dsi.fastutil.ints.Int2ReferenceOpenHashMap;
+import it.unimi.dsi.fastutil.objects.ReferenceOpenHashSet;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
@@ -117,7 +117,7 @@ public class DexBuilder {
 
   // Set of if instructions that have offsets that are so large that they cannot be encoded in
   // the if instruction format.
-  private final Set<BasicBlock> ifsNeedingRewrite = Sets.newIdentityHashSet();
+  private final Set<BasicBlock> ifsNeedingRewrite = new ReferenceOpenHashSet<>();
 
   // Running bounds on offsets.
   private int maxOffset = 0;

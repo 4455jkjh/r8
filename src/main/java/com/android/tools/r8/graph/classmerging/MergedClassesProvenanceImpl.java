@@ -9,9 +9,9 @@ import com.android.tools.r8.graph.DexType;
 import com.android.tools.r8.graph.lens.GraphLens;
 import com.android.tools.r8.utils.internal.AssertionUtils;
 import com.android.tools.r8.utils.internal.ListUtils;
-import com.android.tools.r8.utils.internal.SetUtils;
 import it.unimi.dsi.fastutil.ints.IntOpenHashSet;
 import it.unimi.dsi.fastutil.ints.IntSet;
+import it.unimi.dsi.fastutil.objects.ReferenceOpenHashSet;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Collections;
@@ -204,7 +204,7 @@ public class MergedClassesProvenanceImpl extends MergedClassesProvenance {
     }
     Set<DexField> seenOriginalTargets =
         AssertionUtils.assertionsEnabled() && mergedFields.size() > 1
-            ? SetUtils.newIdentityHashSet(mergedFields.size())
+            ? new ReferenceOpenHashSet<>(mergedFields.size())
             : null;
     Map<DexType, Map<DexField, DexField>> result = new IdentityHashMap<>();
     for (Map.Entry<DexField, ? extends Iterable<DexField>> entry : mergedFields.entrySet()) {
@@ -231,7 +231,7 @@ public class MergedClassesProvenanceImpl extends MergedClassesProvenance {
   }
 
   private static boolean assertNoDuplicateTypes(Collection<? extends Participant> participants) {
-    Set<DexType> seen = SetUtils.newIdentityHashSet(participants.size());
+    Set<DexType> seen = new ReferenceOpenHashSet<>(participants.size());
     for (Participant participant : participants) {
       boolean firstOccurrence = seen.add(participant.getType());
       assert firstOccurrence : "Duplicate participant type " + participant.getType().getTypeName();

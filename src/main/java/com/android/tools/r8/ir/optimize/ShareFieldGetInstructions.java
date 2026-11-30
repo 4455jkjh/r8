@@ -23,7 +23,7 @@ import com.android.tools.r8.ir.conversion.passes.result.CodeRewriterResult;
 import com.android.tools.r8.utils.internal.IterableUtils;
 import com.google.common.collect.ImmutableList;
 import com.google.common.collect.Iterables;
-import com.google.common.collect.Sets;
+import it.unimi.dsi.fastutil.objects.ReferenceOpenHashSet;
 import java.util.List;
 import java.util.Set;
 
@@ -294,7 +294,7 @@ public class ShareFieldGetInstructions extends CodeRewriterPass<AppInfo> {
   }
 
   private FieldGet getLastFieldGetInstruction(IRCode code, BasicBlock block) {
-    Set<Value> seenValues = Sets.newIdentityHashSet();
+    Set<Value> seenValues = new ReferenceOpenHashSet<>();
     for (Instruction instruction = block.getLastInstruction();
         instruction != null;
         instruction = instruction.getPrev()) {

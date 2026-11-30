@@ -237,7 +237,7 @@ FQNs, or `@Override` in Error-Prone-enabled modules (`main`, `utils`, `tools`,
 ### J. Collections & Hot-Path Idioms
 
 - **J.1\* Identity collections & fastutil**: key `DexType`/`DexMethod`/`DexString`/
-  `DexProgramClass`/`Value` with `IdentityHashMap`, `SetUtils.newIdentityHashSet`,
+  `DexProgramClass`/`Value` with `IdentityHashMap`, `new ReferenceOpenHashSet<>()` / `SetUtils.newReferenceOpenHashSet`,
   or `WorkList.newIdentityWorkList()`. Use fastutil primitives (`IntOpenHashSet`,
   `Reference2IntOpenHashMap` + `defaultReturnValue(0)`/`getInt`) over boxed maps/sets.
 - **J.2 Hot-path allocation & caching**: on hot paths (per instruction/method/class

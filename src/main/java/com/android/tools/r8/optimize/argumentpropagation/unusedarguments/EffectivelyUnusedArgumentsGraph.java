@@ -20,7 +20,7 @@ import com.android.tools.r8.utils.internal.dfs.DFSStack;
 import com.android.tools.r8.utils.internal.dfs.DFSWorklistItem;
 import com.android.tools.r8.utils.internal.dfs.DFSWorklistItem.NewlyVisitedDFSWorklistItem;
 import com.google.common.collect.Iterables;
-import com.google.common.collect.Sets;
+import it.unimi.dsi.fastutil.objects.ReferenceOpenHashSet;
 import java.util.ArrayDeque;
 import java.util.Collection;
 import java.util.Deque;
@@ -162,7 +162,7 @@ class EffectivelyUnusedArgumentsGraph {
   }
 
   void removeClosedCycles(Consumer<EffectivelyUnusedArgumentsGraphNode> reprocess) {
-    Set<EffectivelyUnusedArgumentsGraphNode> seen = Sets.newIdentityHashSet();
+    Set<EffectivelyUnusedArgumentsGraphNode> seen = new ReferenceOpenHashSet<>();
     for (EffectivelyUnusedArgumentsGraphNode root : getNodes()) {
       if (seen.contains(root)) {
         continue;

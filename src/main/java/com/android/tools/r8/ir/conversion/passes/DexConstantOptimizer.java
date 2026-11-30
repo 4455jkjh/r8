@@ -38,9 +38,9 @@ import com.android.tools.r8.ir.optimize.ConstantCanonicalizer;
 import com.android.tools.r8.utils.internal.LazyBox;
 import com.android.tools.r8.utils.internal.exceptions.Unreachable;
 import com.google.common.collect.Iterables;
-import com.google.common.collect.Sets;
 import it.unimi.dsi.fastutil.objects.Reference2IntMap;
 import it.unimi.dsi.fastutil.objects.Reference2IntOpenHashMap;
+import it.unimi.dsi.fastutil.objects.ReferenceOpenHashSet;
 import java.util.IdentityHashMap;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
@@ -93,7 +93,7 @@ public class DexConstantOptimizer extends CodeRewriterPass<AppInfo> {
     for (BasicBlock block : code.blocks) {
       InstructionListIterator instructionIterator = block.listIterator();
       // Collect all the non constant in values for binop/lit8 or binop/lit16 instructions.
-      Set<Value> binopsWithLit8OrLit16NonConstantValues = Sets.newIdentityHashSet();
+      Set<Value> binopsWithLit8OrLit16NonConstantValues = new ReferenceOpenHashSet<>();
       while (instructionIterator.hasNext()) {
         Instruction currentInstruction = instructionIterator.next();
         if (!isBinopWithLit8OrLit16(currentInstruction)) {
@@ -210,7 +210,7 @@ public class DexConstantOptimizer extends CodeRewriterPass<AppInfo> {
       return false;
     }
 
-    Set<BasicBlock> noPathTo = Sets.newIdentityHashSet();
+    Set<BasicBlock> noPathTo = new ReferenceOpenHashSet<>();
     BasicBlock binopBlock = binop.getBlock();
     Iterable<InstructionOrPhi> users =
         value.debugUsers() != null

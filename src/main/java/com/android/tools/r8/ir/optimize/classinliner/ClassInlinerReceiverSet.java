@@ -6,7 +6,7 @@ package com.android.tools.r8.ir.optimize.classinliner;
 
 import com.android.tools.r8.ir.code.Value;
 import com.android.tools.r8.utils.internal.SetUtils;
-import com.google.common.collect.Sets;
+import it.unimi.dsi.fastutil.objects.ReferenceOpenHashSet;
 import java.util.ArrayList;
 import java.util.IdentityHashMap;
 import java.util.List;
@@ -21,14 +21,14 @@ class ClassInlinerReceiverSet {
   private final Set<Value> receiverAliases;
 
   // Set of values that are not allowed to become an alias of the receiver.
-  private final Set<Value> illegalReceiverAliases = Sets.newIdentityHashSet();
+  private final Set<Value> illegalReceiverAliases = new ReferenceOpenHashSet<>();
 
   // Set of values that are allowed to become an alias of the receiver under certain circumstances.
   private final Map<Value, List<BooleanSupplier>> deferredAliasValidityChecks =
       new IdentityHashMap<>();
 
   ClassInlinerReceiverSet(Value root) {
-    this.receiverAliases = SetUtils.newIdentityHashSet(root);
+    this.receiverAliases = SetUtils.newReferenceOpenHashSet(root);
     this.root = root;
   }
 

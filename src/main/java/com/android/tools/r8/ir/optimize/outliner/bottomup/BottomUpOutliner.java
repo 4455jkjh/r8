@@ -30,9 +30,9 @@ import com.android.tools.r8.utils.internal.ListUtils;
 import com.android.tools.r8.utils.timing.Timing;
 import com.google.common.collect.Iterables;
 import com.google.common.collect.Multiset;
-import com.google.common.collect.Sets;
 import it.unimi.dsi.fastutil.objects.Reference2IntMap;
 import it.unimi.dsi.fastutil.objects.Reference2IntOpenHashMap;
+import it.unimi.dsi.fastutil.objects.ReferenceOpenHashSet;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Collections;
@@ -306,7 +306,7 @@ public class BottomUpOutliner {
 
   private ProgramMethodMap<Outline> getMethodsToReprocess(Collection<Outline> outlines) {
     ProgramMethodMap<Outline> methodsToReprocess = ProgramMethodMap.create();
-    Set<DexMethod> seenUsers = Sets.newIdentityHashSet();
+    Set<DexMethod> seenUsers = new ReferenceOpenHashSet<>();
     for (Outline outline : outlines) {
       for (Outline outlineOrMergedOutline : outline.getAllOutlines()) {
         for (DexMethod user : outlineOrMergedOutline.getUsers().elementSet()) {

@@ -23,7 +23,7 @@ import com.android.tools.r8.utils.ExceptionDiagnostic;
 import com.android.tools.r8.utils.InternalOptions;
 import com.android.tools.r8.utils.InternalOptions.PackageObfuscationMode;
 import com.android.tools.r8.utils.internal.MapUtils;
-import com.google.common.collect.Sets;
+import it.unimi.dsi.fastutil.objects.ReferenceOpenHashSet;
 import java.util.Collection;
 import java.util.Collections;
 import java.util.HashMap;
@@ -36,7 +36,7 @@ public class RepackagingResourceCollisionResolver {
   // Map from each package to the set of packages it collides with.
   private final Map<ProgramPackage, Set<ProgramPackage>> collisions = new HashMap<>();
 
-  private final Set<ProgramPackage> blocked = Sets.newIdentityHashSet();
+  private final Set<ProgramPackage> blocked = new ReferenceOpenHashSet<>();
 
   private RepackagingResourceCollisionResolver() {}
 
@@ -45,7 +45,7 @@ public class RepackagingResourceCollisionResolver {
       if (collision.size() > 1) {
         for (ProgramPackage pkg : collision.packages) {
           this.collisions
-              .computeIfAbsent(pkg, ignoreKey(Sets::newIdentityHashSet))
+              .computeIfAbsent(pkg, ignoreKey(ReferenceOpenHashSet::new))
               .addAll(collision.packages);
         }
       }
@@ -157,7 +157,7 @@ public class RepackagingResourceCollisionResolver {
 
     private final SortedProgramPackageCollection packages;
 
-    private final Set<ProgramPackage> interceptedPackages = Sets.newIdentityHashSet();
+    private final Set<ProgramPackage> interceptedPackages = new ReferenceOpenHashSet<>();
 
     InterceptingResourceAdapter(
         AppView<AppInfoWithLiveness> appView, SortedProgramPackageCollection packages) {
@@ -190,7 +190,7 @@ public class RepackagingResourceCollisionResolver {
 
   private static class RepackagingCollision {
 
-    private final Set<ProgramPackage> packages = Sets.newIdentityHashSet();
+    private final Set<ProgramPackage> packages = new ReferenceOpenHashSet<>();
 
     void addInterceptedPackagesFrom(InterceptingResourceAdapter adapter) {
       packages.addAll(adapter.interceptedPackages);

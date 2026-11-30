@@ -50,10 +50,10 @@ import com.android.tools.r8.utils.internal.TraversalContinuation;
 import com.android.tools.r8.utils.internal.collections.WorkList;
 import com.android.tools.r8.utils.internal.dfs.DepthFirstSearchWorkListBase.DepthFirstSearchWorkList;
 import com.android.tools.r8.utils.internal.dfs.DepthFirstSearchWorkListBase.StatefulDepthFirstSearchWorkList;
-import com.google.common.collect.Sets;
 import it.unimi.dsi.fastutil.objects.Reference2IntLinkedOpenHashMap;
 import it.unimi.dsi.fastutil.objects.Reference2IntMap;
 import it.unimi.dsi.fastutil.objects.Reference2IntMap.Entry;
+import it.unimi.dsi.fastutil.objects.ReferenceOpenHashSet;
 import java.util.Collection;
 import java.util.Collections;
 import java.util.IdentityHashMap;
@@ -604,10 +604,10 @@ public class StringBuilderAppendOptimizer extends CodeRewriterPass<AppInfo> {
     Map<Instruction, StringBuilderAction> actions = new IdentityHashMap<>();
     // Build state to allow munching over the string builder graphs.
     Map<StringBuilderNode, NewInstanceNode> newInstances = new IdentityHashMap<>();
-    Set<StringBuilderNode> inspectingCapacity = Sets.newIdentityHashSet();
-    Set<StringBuilderNode> looping = Sets.newIdentityHashSet();
+    Set<StringBuilderNode> inspectingCapacity = new ReferenceOpenHashSet<>();
+    Set<StringBuilderNode> looping = new ReferenceOpenHashSet<>();
     Map<StringBuilderNode, Set<StringBuilderNode>> materializing = new IdentityHashMap<>();
-    Set<StringBuilderNode> escaping = Sets.newIdentityHashSet();
+    Set<StringBuilderNode> escaping = new ReferenceOpenHashSet<>();
 
     Map<StringBuilderNode, StringBuilderNode> nodeToRoots = new IdentityHashMap<>();
     Map<StringBuilderNode, Set<StringBuilderNode>> stringBuilderDependencies =
@@ -616,7 +616,7 @@ public class StringBuilderAppendOptimizer extends CodeRewriterPass<AppInfo> {
     stringBuilderGraphs.forEach(
         (value, root) -> {
           WorkList<StringBuilderNode> workList = WorkList.newIdentityWorkList(root);
-          Set<StringBuilderNode> materializingInstructions = Sets.newIdentityHashSet();
+          Set<StringBuilderNode> materializingInstructions = new ReferenceOpenHashSet<>();
           materializing.put(root, materializingInstructions);
           while (workList.hasNext()) {
             StringBuilderNode next = workList.next();
@@ -629,7 +629,7 @@ public class StringBuilderAppendOptimizer extends CodeRewriterPass<AppInfo> {
               ImplicitToStringNode dependency = next.asInitOrAppend().getImplicitToStringNode();
               if (dependency != null) {
                 stringBuilderDependencies
-                    .computeIfAbsent(root, ignoreArgument(Sets::newIdentityHashSet))
+                    .computeIfAbsent(root, ignoreArgument(ReferenceOpenHashSet::new))
                     .add(dependency);
               }
             }

@@ -78,9 +78,9 @@ import com.android.tools.r8.utils.internal.SetUtils;
 import com.android.tools.r8.utils.timing.Timing;
 import com.google.common.collect.BiMap;
 import com.google.common.collect.HashBiMap;
-import com.google.common.collect.Sets;
 import it.unimi.dsi.fastutil.ints.Int2ReferenceLinkedOpenHashMap;
 import it.unimi.dsi.fastutil.ints.Int2ReferenceSortedMap;
+import it.unimi.dsi.fastutil.objects.ReferenceOpenHashSet;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Comparator;
@@ -134,7 +134,7 @@ class EnumUnboxingTreeFixer implements ProgramClassFixer {
   }
 
   private Set<DexProgramClass> computeUnboxedEnumClasses() {
-    Set<DexProgramClass> unboxedEnumClasses = Sets.newIdentityHashSet();
+    Set<DexProgramClass> unboxedEnumClasses = new ReferenceOpenHashSet<>();
     unboxedEnumHierarchy.forEach(
         (superEnum, subEnums) -> {
           unboxedEnumClasses.add(superEnum);

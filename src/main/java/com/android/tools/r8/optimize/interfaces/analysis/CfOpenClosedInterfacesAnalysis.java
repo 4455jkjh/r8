@@ -41,6 +41,7 @@ import com.android.tools.r8.utils.collections.ProgramMethodMap;
 import com.android.tools.r8.utils.internal.SetUtils;
 import com.android.tools.r8.utils.internal.collections.Pair;
 import com.android.tools.r8.utils.internal.collections.WorkList;
+import it.unimi.dsi.fastutil.objects.ReferenceOpenHashSet;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
@@ -272,7 +273,7 @@ public class CfOpenClosedInterfacesAnalysis
                 .map(DexClass::getType)
                 .collect(
                     Collectors.toCollection(
-                        () -> SetUtils.newIdentityHashSet(openInterfaces.size())))));
+                        () -> new ReferenceOpenHashSet<>(openInterfaces.size())))));
   }
 
   private void includeParentOpenInterfaces() {

@@ -32,7 +32,7 @@ import com.android.tools.r8.graph.ProgramMethod;
 import com.android.tools.r8.ir.code.InvokeType;
 import com.android.tools.r8.ir.code.Position;
 import com.android.tools.r8.ir.optimize.unsafe.SyntheticUnsafeClass;
-import com.google.common.collect.Sets;
+import it.unimi.dsi.fastutil.objects.ReferenceOpenHashSet;
 import java.util.IdentityHashMap;
 import java.util.ListIterator;
 import java.util.Map;
@@ -71,7 +71,7 @@ public class DefaultEnqueuerUseRegistry extends ComputeApiLevelUseRegistry {
   boolean markInvokeDirectAsSeen(DexMethod invokedMethod) {
     if (seenInvokeDirects == null) {
       seenInvokeDirects =
-          seenInvokes.computeIfAbsent(InvokeType.DIRECT, ignoreKey(Sets::newIdentityHashSet));
+          seenInvokes.computeIfAbsent(InvokeType.DIRECT, ignoreKey(ReferenceOpenHashSet::new));
     }
     return seenInvokeDirects.add(invokedMethod);
   }
@@ -79,7 +79,7 @@ public class DefaultEnqueuerUseRegistry extends ComputeApiLevelUseRegistry {
   boolean markInvokeInterfaceAsSeen(DexMethod invokedMethod) {
     if (seenInvokeInterfaces == null) {
       seenInvokeInterfaces =
-          seenInvokes.computeIfAbsent(InvokeType.INTERFACE, ignoreKey(Sets::newIdentityHashSet));
+          seenInvokes.computeIfAbsent(InvokeType.INTERFACE, ignoreKey(ReferenceOpenHashSet::new));
     }
     return seenInvokeInterfaces.add(invokedMethod);
   }
@@ -87,7 +87,7 @@ public class DefaultEnqueuerUseRegistry extends ComputeApiLevelUseRegistry {
   boolean markInvokeStaticAsSeen(DexMethod invokedMethod) {
     if (seenInvokeStatics == null) {
       seenInvokeStatics =
-          seenInvokes.computeIfAbsent(InvokeType.STATIC, ignoreKey(Sets::newIdentityHashSet));
+          seenInvokes.computeIfAbsent(InvokeType.STATIC, ignoreKey(ReferenceOpenHashSet::new));
     }
     return seenInvokeStatics.add(invokedMethod);
   }
@@ -95,7 +95,7 @@ public class DefaultEnqueuerUseRegistry extends ComputeApiLevelUseRegistry {
   boolean markInvokeSuperAsSeen(DexMethod invokedMethod) {
     if (seenInvokeSupers == null) {
       seenInvokeSupers =
-          seenInvokes.computeIfAbsent(InvokeType.SUPER, ignoreKey(Sets::newIdentityHashSet));
+          seenInvokes.computeIfAbsent(InvokeType.SUPER, ignoreKey(ReferenceOpenHashSet::new));
     }
     return seenInvokeSupers.add(invokedMethod);
   }
@@ -103,7 +103,7 @@ public class DefaultEnqueuerUseRegistry extends ComputeApiLevelUseRegistry {
   boolean markInvokeVirtualAsSeen(DexMethod invokedMethod) {
     if (seenInvokeVirtuals == null) {
       seenInvokeVirtuals =
-          seenInvokes.computeIfAbsent(InvokeType.VIRTUAL, ignoreKey(Sets::newIdentityHashSet));
+          seenInvokes.computeIfAbsent(InvokeType.VIRTUAL, ignoreKey(ReferenceOpenHashSet::new));
     }
     return seenInvokeVirtuals.add(invokedMethod);
   }

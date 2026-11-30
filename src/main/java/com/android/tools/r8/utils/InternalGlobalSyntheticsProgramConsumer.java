@@ -19,9 +19,9 @@ import com.android.tools.r8.graph.AppView;
 import com.android.tools.r8.graph.DexType;
 import com.android.tools.r8.references.Reference;
 import com.android.tools.r8.utils.internal.ListUtils;
-import com.android.tools.r8.utils.internal.SetUtils;
 import com.android.tools.r8.utils.internal.collections.Pair;
 import com.android.tools.r8.utils.internal.exceptions.Unreachable;
+import it.unimi.dsi.fastutil.objects.ReferenceOpenHashSet;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
@@ -233,7 +233,7 @@ public abstract class InternalGlobalSyntheticsProgramConsumer
         assert !contexts.isEmpty();
         for (DexType contextType : contexts) {
           contextToGlobals
-              .computeIfAbsent(contextType, k -> SetUtils.newIdentityHashSet())
+              .computeIfAbsent(contextType, k -> new ReferenceOpenHashSet<>())
               .add(globalType);
         }
       }

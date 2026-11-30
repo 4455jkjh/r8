@@ -52,11 +52,11 @@ import com.android.tools.r8.utils.internal.ListUtils;
 import com.android.tools.r8.utils.internal.OptionalBool;
 import com.android.tools.r8.utils.internal.collections.WorkList;
 import com.android.tools.r8.utils.internal.exceptions.Unreachable;
-import com.google.common.collect.Sets;
 import it.unimi.dsi.fastutil.Hash.Strategy;
 import it.unimi.dsi.fastutil.objects.Object2ObjectLinkedOpenCustomHashMap;
 import it.unimi.dsi.fastutil.objects.Object2ObjectMap;
 import it.unimi.dsi.fastutil.objects.Object2ObjectSortedMap.FastSortedEntrySet;
+import it.unimi.dsi.fastutil.objects.ReferenceOpenHashSet;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.IdentityHashMap;
@@ -126,7 +126,7 @@ public class ConstantCanonicalizer {
   }
 
   private Set<InstanceGet> computeIneligibleInstanceGetInstructions() {
-    Set<InstanceGet> ineligibleInstanceGetInstructions = Sets.newIdentityHashSet();
+    Set<InstanceGet> ineligibleInstanceGetInstructions = new ReferenceOpenHashSet<>();
     for (BasicBlock catchHandlerBlock : computeDirectAndIndirectCatchHandlerBlocks()) {
       for (InstanceGet instanceGet :
           catchHandlerBlock.<InstanceGet>getInstructions(Instruction::isInstanceGet)) {

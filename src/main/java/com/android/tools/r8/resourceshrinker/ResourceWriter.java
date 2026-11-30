@@ -19,7 +19,7 @@ import com.android.tools.r8.utils.InternalOptions;
 import com.android.tools.r8.utils.Reporter;
 import com.android.tools.r8.utils.ResourceShrinkerUtils;
 import com.android.tools.r8.utils.timing.Timing;
-import com.google.common.collect.Sets;
+import it.unimi.dsi.fastutil.objects.ReferenceOpenHashSet;
 import java.io.IOException;
 import java.util.Collections;
 import java.util.Set;
@@ -207,7 +207,7 @@ public class ResourceWriter {
       return Collections.emptySet();
     }
     ClassToFeatureSplitMap classToFeatureSplitMap = appView.appInfo().getClassToFeatureSplitMap();
-    Set<FeatureSplit> splitsWithCode = Sets.newIdentityHashSet();
+    Set<FeatureSplit> splitsWithCode = new ReferenceOpenHashSet<>();
     for (DexProgramClass clazz : appView.appInfo().classes()) {
       FeatureSplit split = classToFeatureSplitMap.getFeatureSplit(clazz, appView);
       if (split != null && !split.isBase() && !splitsWithCode.contains(split)) {

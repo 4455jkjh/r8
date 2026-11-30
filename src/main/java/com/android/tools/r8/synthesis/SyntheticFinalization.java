@@ -50,8 +50,8 @@ import com.google.common.collect.ImmutableList;
 import com.google.common.collect.ImmutableMap;
 import com.google.common.collect.ImmutableSet;
 import com.google.common.collect.Iterables;
-import com.google.common.collect.Sets;
 import com.google.common.hash.HashCode;
+import it.unimi.dsi.fastutil.objects.ReferenceOpenHashSet;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Collections;
@@ -245,7 +245,7 @@ public class SyntheticFinalization {
         ImmutableMap.builder();
     ImmutableMap.Builder<DexType, List<SyntheticProgramClassReference>> finalClassesBuilder =
         ImmutableMap.builder();
-    Set<DexType> derivedMainDexTypes = Sets.newIdentityHashSet();
+    Set<DexType> derivedMainDexTypes = new ReferenceOpenHashSet<>();
     {
       Map<String, NumberGenerator> generators = new HashMap<>();
       application =
@@ -274,7 +274,7 @@ public class SyntheticFinalization {
     ImmutableMap<DexType, List<SyntheticProgramClassReference>> finalClasses =
         finalClassesBuilder.build();
 
-    Set<DexType> prunedSynthetics = Sets.newIdentityHashSet();
+    Set<DexType> prunedSynthetics = new ReferenceOpenHashSet<>();
     committed.forEachItem(
         reference -> {
           DexType type = reference.getHolder();
@@ -357,7 +357,7 @@ public class SyntheticFinalization {
   }
 
   private boolean verifyOneSyntheticPerSyntheticClass() {
-    Set<DexType> seen = Sets.newIdentityHashSet();
+    Set<DexType> seen = new ReferenceOpenHashSet<>();
     committed
         .getClasses()
         .forEach(
@@ -393,7 +393,7 @@ public class SyntheticFinalization {
       Set<DexType> derivedMainDexSynthetics) {
     DexApplication application = appView.appInfo().app();
     MainDexInfo mainDexInfo = appView.appInfo().getMainDexInfo();
-    Set<DexProgramClass> pruned = Sets.newIdentityHashSet();
+    Set<DexProgramClass> pruned = new ReferenceOpenHashSet<>();
 
     TreeFixerBase treeFixer =
         new TreeFixerBase(appView) {
@@ -961,7 +961,7 @@ public class SyntheticFinalization {
       syntheticTypes = definitions.keySet();
     } else {
       // If the synthetics are renamed include their original names in the equivalence too.
-      syntheticTypes = SetUtils.newIdentityHashSet(definitions.size() * 2);
+      syntheticTypes = new ReferenceOpenHashSet<>(definitions.size() * 2);
       for (DexType t : definitions.keySet()) {
         syntheticTypes.add(t);
         syntheticTypes.add(appView.graphLens().getOriginalType(t));

@@ -19,7 +19,7 @@ import com.android.tools.r8.ir.desugar.desugaredlibrary.machinespecification.Emu
 import com.android.tools.r8.ir.desugar.desugaredlibrary.machinespecification.MachineRewritingFlags;
 import com.android.tools.r8.ir.desugar.desugaredlibrary.machinespecification.MachineSyntheticKind;
 import com.android.tools.r8.utils.internal.collections.WorkList;
-import com.google.common.collect.Sets;
+import it.unimi.dsi.fastutil.objects.ReferenceOpenHashSet;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.IdentityHashMap;
@@ -33,7 +33,7 @@ public class HumanToMachineEmulatedInterfaceConverter {
 
   private final AppInfoWithClassHierarchy appInfo;
   private final Map<DexType, List<DexType>> emulatedInterfaceHierarchy = new IdentityHashMap<>();
-  private final Set<DexType> missingEmulatedInterface = Sets.newIdentityHashSet();
+  private final Set<DexType> missingEmulatedInterface = new ReferenceOpenHashSet<>();
 
   public HumanToMachineEmulatedInterfaceConverter(AppInfoWithClassHierarchy appInfo) {
     this.appInfo = appInfo;
@@ -159,7 +159,7 @@ public class HumanToMachineEmulatedInterfaceConverter {
 
   private void processEmulatedInterfaceHierarchy(
       AppInfoWithClassHierarchy appInfo, Set<DexType> emulateInterfaces) {
-    Set<DexType> processed = Sets.newIdentityHashSet();
+    Set<DexType> processed = new ReferenceOpenHashSet<>();
     ArrayList<DexType> emulatedInterfacesSorted = new ArrayList<>(emulateInterfaces);
     emulatedInterfacesSorted.sort(DexType::compareTo);
     for (DexType interfaceType : emulatedInterfacesSorted) {

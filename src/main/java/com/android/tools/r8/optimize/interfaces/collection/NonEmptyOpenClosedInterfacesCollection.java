@@ -8,8 +8,8 @@ import com.android.tools.r8.graph.DexClass;
 import com.android.tools.r8.graph.DexType;
 import com.android.tools.r8.graph.PrunedItems;
 import com.android.tools.r8.graph.lens.GraphLens;
-import com.android.tools.r8.utils.internal.SetUtils;
 import com.android.tools.r8.utils.timing.Timing;
+import it.unimi.dsi.fastutil.objects.ReferenceOpenHashSet;
 import java.util.Set;
 
 public class NonEmptyOpenClosedInterfacesCollection extends OpenClosedInterfacesCollection {
@@ -39,7 +39,7 @@ public class NonEmptyOpenClosedInterfacesCollection extends OpenClosedInterfaces
 
   private OpenClosedInterfacesCollection rewrittenWithLens(GraphLens graphLens) {
     Set<DexType> rewrittenOpenInterfaceTypes =
-        SetUtils.newIdentityHashSet(openInterfaceTypes.size());
+        new ReferenceOpenHashSet<>(openInterfaceTypes.size());
     for (DexType openInterfaceType : openInterfaceTypes) {
       rewrittenOpenInterfaceTypes.add(graphLens.lookupType(openInterfaceType));
     }
@@ -52,7 +52,7 @@ public class NonEmptyOpenClosedInterfacesCollection extends OpenClosedInterfaces
       return this;
     }
     timing.begin("Prune NonEmptyOpenClosedInterfacesCollection");
-    Set<DexType> prunedOpenInterfaceTypes = SetUtils.newIdentityHashSet(openInterfaceTypes.size());
+    Set<DexType> prunedOpenInterfaceTypes = new ReferenceOpenHashSet<>(openInterfaceTypes.size());
     for (DexType openInterfaceType : openInterfaceTypes) {
       if (!prunedItems.isRemoved(openInterfaceType)) {
         prunedOpenInterfaceTypes.add(openInterfaceType);

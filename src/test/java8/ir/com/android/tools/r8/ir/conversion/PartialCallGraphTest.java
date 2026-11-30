@@ -30,7 +30,7 @@ import com.android.tools.r8.utils.Reporter;
 import com.android.tools.r8.utils.ThreadUtils;
 import com.android.tools.r8.utils.collections.ProgramMethodSet;
 import com.android.tools.r8.utils.timing.Timing;
-import com.google.common.collect.Sets;
+import it.unimi.dsi.fastutil.objects.ReferenceOpenHashSet;
 import java.util.Set;
 import java.util.concurrent.ExecutorService;
 import org.junit.Test;
@@ -134,7 +134,7 @@ public class PartialCallGraphTest extends CallGraphTestBase {
     assertNotNull(m4);
     assertNotNull(m5);
 
-    Set<DexEncodedMethod> wave = Sets.newIdentityHashSet();
+    Set<DexEncodedMethod> wave = new ReferenceOpenHashSet<>();
 
     wave.addAll(pg.extractRoots().toDefinitionSet());
     assertEquals(2, wave.size());

@@ -27,7 +27,7 @@ import com.android.tools.r8.ir.code.InvokeMethod;
 import com.android.tools.r8.ir.code.Value;
 import com.android.tools.r8.shaking.KeepInfo.Joiner;
 import com.google.common.collect.Maps;
-import com.google.common.collect.Sets;
+import it.unimi.dsi.fastutil.objects.ReferenceOpenHashSet;
 import java.util.ArrayDeque;
 import java.util.Map;
 import java.util.Set;
@@ -43,7 +43,7 @@ class EnqueuerMockitoAnalysis
   private final DexString mockString;
   private final DexString spyString;
 
-  private final Set<DexProgramClass> mockedProgramClasses = Sets.newIdentityHashSet();
+  private final Set<DexProgramClass> mockedProgramClasses = new ReferenceOpenHashSet<>();
   private final Map<DexProgramClass, ProgramMethod> spiedInstanceTypes = Maps.newIdentityHashMap();
 
   public EnqueuerMockitoAnalysis(
@@ -155,7 +155,7 @@ class EnqueuerMockitoAnalysis
     // When Mockity.spy(instance) is used, all subtypes of the given type must be mockable.
     ImmediateAppSubtypingInfo subtypingInfo = enqueuer.getSubtypingInfo();
     ArrayDeque<DexClass> subclassDeque = new ArrayDeque<>();
-    Set<DexProgramClass> seen = Sets.newIdentityHashSet();
+    Set<DexProgramClass> seen = new ReferenceOpenHashSet<>();
     for (var entry : spiedInstanceTypes.entrySet()) {
       DexProgramClass spiedClass = entry.getKey();
       if (!seen.add(spiedClass)) {

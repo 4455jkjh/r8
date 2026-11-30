@@ -8,7 +8,7 @@ import com.android.tools.r8.graph.DexItemFactory;
 import com.android.tools.r8.graph.DexType;
 import com.android.tools.r8.utils.AndroidApiLevel;
 import com.android.tools.r8.utils.InternalOptions;
-import com.android.tools.r8.utils.internal.SetUtils;
+import it.unimi.dsi.fastutil.objects.ReferenceOpenHashSet;
 import java.util.Set;
 
 /**
@@ -36,7 +36,7 @@ public class AvailableApiExceptions {
 
   /** The content of this method can be regenerated with GenerateAvailableExceptions.main. */
   public static Set<DexType> build(DexItemFactory factory, AndroidApiLevel minApiLevel) {
-    Set<DexType> types = SetUtils.newIdentityHashSet(333);
+    Set<DexType> types = new ReferenceOpenHashSet<>(333);
     if (minApiLevel.isGreaterThanOrEqualTo(AndroidApiLevel.B)) {
       types.add(factory.createType("Landroid/app/PendingIntent$CanceledException;"));
       types.add(factory.createType("Landroid/content/ActivityNotFoundException;"));

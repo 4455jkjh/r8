@@ -69,8 +69,8 @@ import com.android.tools.r8.utils.internal.Box;
 import com.android.tools.r8.utils.internal.FileUtils;
 import com.android.tools.r8.utils.internal.ListUtils;
 import com.android.tools.r8.utils.internal.SemanticVersion;
-import com.android.tools.r8.utils.internal.SetUtils;
 import com.google.common.collect.ImmutableList;
+import it.unimi.dsi.fastutil.objects.ReferenceOpenHashSet;
 import java.nio.file.Path;
 import java.nio.file.Paths;
 import java.util.ArrayList;
@@ -1065,7 +1065,7 @@ public final class R8Command extends BaseCompilerCommand {
                   + " all rules with a '-upto-' qualifier will be excluded and all rules"
                   + " with a -from- qualifier will be included.",
               reporter);
-      Set<FilteredClassPath> seen = SetUtils.newIdentityHashSet();
+      Set<FilteredClassPath> seen = new ReferenceOpenHashSet<>();
       // Find resources in program providers. Both from API and added through legacy -injars in
       // configuration files.
       List<DataResourceProvider> providers =

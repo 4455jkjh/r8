@@ -14,9 +14,9 @@ import com.android.tools.r8.utils.internal.TraversalContinuation;
 import com.google.common.collect.ImmutableList;
 import com.google.common.collect.Iterables;
 import com.google.common.collect.Iterators;
-import com.google.common.collect.Sets;
 import it.unimi.dsi.fastutil.objects.Object2BooleanArrayMap;
 import it.unimi.dsi.fastutil.objects.Object2BooleanMap.Entry;
+import it.unimi.dsi.fastutil.objects.ReferenceOpenHashSet;
 import java.util.Collection;
 import java.util.Collections;
 import java.util.Objects;
@@ -377,7 +377,7 @@ public abstract class ProguardClassNameList {
       if (specificTypes == null) {
         if (Iterables.all(
             classNames, className -> className.hasSpecificType() || className.hasSpecificTypes())) {
-          specificTypes = Sets.newIdentityHashSet();
+          specificTypes = new ReferenceOpenHashSet<>();
           for (var className : classNames) {
             if (className.hasSpecificType()) {
               specificTypes.add(className.getSpecificType());

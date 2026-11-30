@@ -14,7 +14,7 @@ import com.android.tools.r8.utils.InternalOptions;
 import com.android.tools.r8.utils.MethodReferenceUtils;
 import com.google.common.base.Splitter;
 import com.google.common.collect.ImmutableSet;
-import com.google.common.collect.Sets;
+import it.unimi.dsi.fastutil.objects.ReferenceOpenHashSet;
 import java.util.Collection;
 import java.util.Collections;
 import java.util.Set;
@@ -101,7 +101,7 @@ public class InstrumentationOptions {
 
   public void addCallSitesToInstrument(Collection<DexMethod> callSitesToInstrument) {
     if (this.callSitesToInstrument.isEmpty()) {
-      this.callSitesToInstrument = Sets.newIdentityHashSet();
+      this.callSitesToInstrument = new ReferenceOpenHashSet<>();
     }
     this.callSitesToInstrument.addAll(callSitesToInstrument);
   }

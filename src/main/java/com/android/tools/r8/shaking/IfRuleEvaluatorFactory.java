@@ -31,7 +31,7 @@ import com.android.tools.r8.threading.TaskCollection;
 import com.android.tools.r8.utils.timing.Timing;
 import com.google.common.base.Equivalence.Wrapper;
 import com.google.common.collect.Iterables;
-import com.google.common.collect.Sets;
+import it.unimi.dsi.fastutil.objects.ReferenceOpenHashSet;
 import java.util.Collection;
 import java.util.Collections;
 import java.util.HashMap;
@@ -59,8 +59,8 @@ public class IfRuleEvaluatorFactory
   private final Map<Wrapper<ProguardIfRule>, Set<ProguardIfRule>> activeIfRulesWithoutMembers;
 
   private final Set<DexProgramClass> effectivelyFakeLiveClasses;
-  private final Set<DexProgramClass> newlyLiveClasses = Sets.newIdentityHashSet();
-  private final Set<DexProgramClass> classesWithNewlyLiveMembers = Sets.newIdentityHashSet();
+  private final Set<DexProgramClass> newlyLiveClasses = new ReferenceOpenHashSet<>();
+  private final Set<DexProgramClass> classesWithNewlyLiveMembers = new ReferenceOpenHashSet<>();
 
   private boolean seenFixpoint;
 
@@ -119,7 +119,7 @@ public class IfRuleEvaluatorFactory
     if (enqueuer.getMode().isInitialTreeShaking()) {
       return Collections.emptySet();
     }
-    Set<DexProgramClass> effectivelyFakeLiveClasses = Sets.newIdentityHashSet();
+    Set<DexProgramClass> effectivelyFakeLiveClasses = new ReferenceOpenHashSet<>();
     for (DexProgramClass clazz : appView.appInfo().classes()) {
       if (isFakeEffectiveLive(clazz)) {
         effectivelyFakeLiveClasses.add(clazz);

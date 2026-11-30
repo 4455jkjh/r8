@@ -53,12 +53,11 @@ import com.android.tools.r8.utils.ThreadUtils;
 import com.android.tools.r8.utils.collections.ProgramFieldMap;
 import com.android.tools.r8.utils.collections.ProgramMethodSet;
 import com.android.tools.r8.utils.internal.Reference2IntMapUtils;
-import com.android.tools.r8.utils.internal.SetUtils;
 import com.android.tools.r8.utils.internal.TraversalContinuation;
-import com.google.common.collect.Sets;
 import it.unimi.dsi.fastutil.objects.Reference2IntMap;
 import it.unimi.dsi.fastutil.objects.Reference2IntMap.Entry;
 import it.unimi.dsi.fastutil.objects.Reference2IntOpenHashMap;
+import it.unimi.dsi.fastutil.objects.ReferenceOpenHashSet;
 import java.util.ArrayList;
 import java.util.IdentityHashMap;
 import java.util.List;
@@ -504,8 +503,7 @@ public class FieldAssignmentTracker {
 
       // Find all write contexts for the fields of interest. First collect the fields of interest
       // for thread safe querying.
-      Set<DexEncodedField> fieldsOfInterest =
-          SetUtils.newIdentityHashSet(pendingFieldWrites.size());
+      Set<DexEncodedField> fieldsOfInterest = new ReferenceOpenHashSet<>(pendingFieldWrites.size());
       fieldsOfInterest.addAll(pendingFieldWrites.keySet());
 
       // Iterate all code objects.
@@ -519,7 +517,7 @@ public class FieldAssignmentTracker {
                 m -> m.hasCode() && m.getCode().isLirCode(),
                 method -> {
                   LirCode<?> code = method.getDefinition().getCode().asLirCode();
-                  Set<DexEncodedField> methodFieldWrites = Sets.newIdentityHashSet();
+                  Set<DexEncodedField> methodFieldWrites = new ReferenceOpenHashSet<>();
                   for (LirInstructionView instruction : code) {
                     if (instruction.getOpcode() == LirOpcodes.PUTFIELD
                         || instruction.getOpcode() == LirOpcodes.PUTSTATIC) {

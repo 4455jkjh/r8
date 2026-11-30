@@ -9,13 +9,14 @@ import com.android.tools.r8.graph.proto.RewrittenPrototypeDescription;
 import com.android.tools.r8.ir.code.IRCode;
 import com.android.tools.r8.ir.code.Phi;
 import com.android.tools.r8.ir.conversion.MethodProcessor;
-import com.google.common.collect.Sets;
+import it.unimi.dsi.fastutil.objects.ReferenceOpenHashSet;
 import java.util.Set;
 
 public interface CustomLensCodeRewriter {
 
   CustomLensCodeRewriter EMPTY =
-      (code, methodProcessor, prototypeChanges, affectedValues, lens) -> Sets.newIdentityHashSet();
+      (code, methodProcessor, prototypeChanges, affectedValues, lens) ->
+          new ReferenceOpenHashSet<>();
 
   Set<Phi> rewriteCode(
       IRCode code,

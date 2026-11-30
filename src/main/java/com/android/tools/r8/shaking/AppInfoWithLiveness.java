@@ -65,14 +65,13 @@ import com.android.tools.r8.utils.collections.DexClassAndMethodSet;
 import com.android.tools.r8.utils.collections.ProgramMethodSet;
 import com.android.tools.r8.utils.internal.CollectionUtils;
 import com.android.tools.r8.utils.internal.ListUtils;
-import com.android.tools.r8.utils.internal.SetUtils;
 import com.android.tools.r8.utils.internal.collections.PredicateSet;
 import com.android.tools.r8.utils.internal.collections.ThrowingSet;
 import com.android.tools.r8.utils.internal.structural.Ordered;
 import com.android.tools.r8.utils.timing.Timing;
 import com.google.common.collect.ImmutableSet;
-import com.google.common.collect.Sets;
 import it.unimi.dsi.fastutil.ints.Int2ReferenceMap;
+import it.unimi.dsi.fastutil.objects.ReferenceOpenHashSet;
 import java.util.ArrayDeque;
 import java.util.Collection;
 import java.util.Collections;
@@ -599,7 +598,7 @@ public class AppInfoWithLiveness extends AppInfoWithClassHierarchy
     // as InterfaceMethodNameMinifier.
     DexClassAndMethodSet result = DexClassAndMethodSet.createLinked();
     Deque<DexType> worklist = new ArrayDeque<>(callSiteInterfaces);
-    Set<DexType> visited = Sets.newIdentityHashSet();
+    Set<DexType> visited = new ReferenceOpenHashSet<>();
     while (!worklist.isEmpty()) {
       DexType iface = worklist.removeFirst();
       if (!visited.add(iface)) {
@@ -1047,7 +1046,7 @@ public class AppInfoWithLiveness extends AppInfoWithClassHierarchy
     assert checkIfObsolete();
     Collection<DexClasspathClass> classpathClasses = app().asDirect().classpathClasses();
     Set<DexType> classpath =
-        SetUtils.newIdentityHashSet(classpathClasses.size() + prunedClasspathTypes.size());
+        new ReferenceOpenHashSet<>(classpathClasses.size() + prunedClasspathTypes.size());
     for (DexClasspathClass cp : classpathClasses) {
       classpath.add(cp.getType());
     }

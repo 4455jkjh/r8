@@ -12,7 +12,7 @@ import com.android.tools.r8.ir.code.Instruction;
 import com.android.tools.r8.ir.code.Value;
 import com.android.tools.r8.utils.internal.Box;
 import com.google.common.collect.ImmutableSet;
-import com.google.common.collect.Sets;
+import it.unimi.dsi.fastutil.objects.ReferenceOpenHashSet;
 import java.util.ArrayDeque;
 import java.util.Deque;
 import java.util.List;
@@ -32,7 +32,7 @@ public class EscapeAnalysis {
   private final EscapeAnalysisConfiguration configuration;
 
   // Data structure to ensure termination in case of cycles in the data flow graph.
-  private final Set<Value> trackedValues = Sets.newIdentityHashSet();
+  private final Set<Value> trackedValues = new ReferenceOpenHashSet<>();
 
   // Worklist containing values that are alias of the value of interest.
   private final Deque<Value> valuesToTrack = new ArrayDeque<>();

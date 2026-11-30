@@ -14,7 +14,7 @@ import com.android.tools.r8.profile.rewriting.ProfileCollectionAdditions;
 import com.android.tools.r8.threading.SynchronizedTaskCollection;
 import com.android.tools.r8.utils.internal.exceptions.Unreachable;
 import com.android.tools.r8.utils.timing.Timing;
-import com.google.common.collect.Sets;
+import it.unimi.dsi.fastutil.objects.ReferenceOpenHashSet;
 import java.util.Set;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.ExecutorService;
@@ -24,7 +24,7 @@ public class D8MethodProcessor extends MethodProcessor {
   private final ProfileCollectionAdditions profileCollectionAdditions;
   private final PrimaryD8L8IRConverter converter;
   private final MethodProcessorEventConsumer eventConsumer;
-  private final Set<DexType> scheduled = Sets.newIdentityHashSet();
+  private final Set<DexType> scheduled = new ReferenceOpenHashSet<>();
 
   // Asynchronous method processing actions. These are "terminal" method processing actions in the
   // sense that the method processing is known not to fork any other futures.

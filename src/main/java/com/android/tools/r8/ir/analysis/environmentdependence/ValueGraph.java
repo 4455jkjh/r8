@@ -6,7 +6,7 @@ package com.android.tools.r8.ir.analysis.environmentdependence;
 import com.android.tools.r8.ir.code.Value;
 import com.android.tools.r8.utils.internal.SCC;
 import com.android.tools.r8.utils.internal.collections.WorkList;
-import com.google.common.collect.Sets;
+import it.unimi.dsi.fastutil.objects.ReferenceOpenHashSet;
 import java.util.Collection;
 import java.util.IdentityHashMap;
 import java.util.Iterator;
@@ -69,9 +69,9 @@ public class ValueGraph {
 
     private final Value value;
 
-    private final Set<Value> label = Sets.newIdentityHashSet();
-    private final Set<Node> predecessors = Sets.newIdentityHashSet();
-    private final Set<Node> successors = Sets.newIdentityHashSet();
+    private final Set<Value> label = new ReferenceOpenHashSet<>();
+    private final Set<Node> predecessors = new ReferenceOpenHashSet<>();
+    private final Set<Node> successors = new ReferenceOpenHashSet<>();
 
     public Node(Value value) {
       this.label.add(value);

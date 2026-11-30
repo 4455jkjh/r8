@@ -7,7 +7,7 @@ package com.android.tools.r8.ir.optimize.string;
 import com.android.tools.r8.TestBase;
 import com.android.tools.r8.TestParameters;
 import com.android.tools.r8.TestParametersCollection;
-import com.google.common.collect.Sets;
+import it.unimi.dsi.fastutil.objects.ReferenceOpenHashSet;
 import org.junit.Test;
 import org.junit.runner.RunWith;
 import org.junit.runners.Parameterized;
@@ -33,7 +33,7 @@ public class StringBuilderWithConstantsBeforeAndInOpenEndedIfTest extends TestBa
         .addKeepMainRule(TestClass.class)
         .addOptionsModification(
             options ->
-                options.itemFactory.libraryMethodsReturningReceiver = Sets.newIdentityHashSet())
+                options.itemFactory.libraryMethodsReturningReceiver = new ReferenceOpenHashSet<>())
         .setMinApi(parameters)
         .run(parameters.getRuntime(), TestClass.class)
         .assertSuccessWithOutputLines("foo");

@@ -154,7 +154,7 @@ public class BasicBlockBehavioralSubsumption {
         otherIterator.previous();
       }
       if (visited == null) {
-        visited = SetUtils.newIdentityHashSet(instruction.getBlock());
+        visited = SetUtils.newReferenceOpenHashSet(instruction.getBlock());
       }
       if (visited.add(targetBlock)) {
         return isSubsumedBy(
@@ -191,7 +191,7 @@ public class BasicBlockBehavioralSubsumption {
       // If following the first goto instruction leads to another goto instruction, then we need to
       // keep track of the set of visited blocks to guard against cycles in the control flow graph.
       if (otherInstruction.isGoto() && otherVisited == null) {
-        otherVisited = SetUtils.newIdentityHashSet(block);
+        otherVisited = SetUtils.newReferenceOpenHashSet(block);
       }
     }
 

@@ -83,7 +83,7 @@ import com.android.tools.r8.utils.internal.collections.WorkList;
 import com.android.tools.r8.utils.internal.exceptions.Unreachable;
 import com.android.tools.r8.utils.structural.StructuralItem;
 import com.android.tools.r8.utils.timing.Timing;
-import com.google.common.collect.Sets;
+import it.unimi.dsi.fastutil.objects.ReferenceOpenHashSet;
 import java.io.IOException;
 import java.util.ArrayList;
 import java.util.Collection;
@@ -113,7 +113,7 @@ public class ArgumentPropagatorCodeScanner {
 
   final MethodParameterFactory methodParameterFactory = new MethodParameterFactory();
 
-  private final Set<DexMethod> monomorphicVirtualMethods = Sets.newIdentityHashSet();
+  private final Set<DexMethod> monomorphicVirtualMethods = new ReferenceOpenHashSet<>();
 
   private final ArgumentPropagatorReprocessingCriteriaCollection reprocessingCriteriaCollection;
 
@@ -238,7 +238,7 @@ public class ArgumentPropagatorCodeScanner {
 
     // State used by internalComputeNonReceiverValueState.
     private Map<Value, NonEmptyValueState> cache = new IdentityHashMap<>();
-    private Set<Phi> seenPhis = Sets.newIdentityHashSet();
+    private Set<Phi> seenPhis = new ReferenceOpenHashSet<>();
     private DexType staticType;
     private ProgramMember<?, ?> target;
 

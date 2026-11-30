@@ -27,7 +27,7 @@ import com.android.tools.r8.utils.internal.DequeUtils;
 import com.android.tools.r8.utils.internal.ListUtils;
 import com.android.tools.r8.utils.internal.SetUtils;
 import com.android.tools.r8.utils.internal.StringUtils;
-import com.google.common.collect.Sets;
+import it.unimi.dsi.fastutil.objects.ReferenceOpenHashSet;
 import java.util.ArrayList;
 import java.util.Deque;
 import java.util.HashSet;
@@ -432,7 +432,7 @@ public class Phi extends Value implements InstructionOrPhi {
 
   @Override
   public boolean isValueOnStack() {
-    assert verifyIsStackPhi(Sets.newIdentityHashSet());
+    assert verifyIsStackPhi(new ReferenceOpenHashSet<>());
     return isStackPhi;
   }
 
@@ -486,7 +486,7 @@ public class Phi extends Value implements InstructionOrPhi {
   @Override
   public TypeElement getDynamicUpperBoundType(
       AppView<? extends AppInfoWithClassHierarchy> appView) {
-    Set<Phi> reachablePhis = SetUtils.newIdentityHashSet(this);
+    Set<Phi> reachablePhis = SetUtils.newReferenceOpenHashSet(this);
     Deque<Phi> worklist = DequeUtils.newArrayDeque(this);
     while (!worklist.isEmpty()) {
       Phi phi = worklist.removeFirst();
@@ -498,7 +498,7 @@ public class Phi extends Value implements InstructionOrPhi {
         }
       }
     }
-    Set<Value> visitedOperands = Sets.newIdentityHashSet();
+    Set<Value> visitedOperands = new ReferenceOpenHashSet<>();
     TypeElement result = TypeElement.getBottom();
     for (Phi phi : reachablePhis) {
       for (Value operand : phi.getOperands()) {

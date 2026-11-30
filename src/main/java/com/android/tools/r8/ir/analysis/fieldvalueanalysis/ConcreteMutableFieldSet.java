@@ -15,7 +15,7 @@ import com.android.tools.r8.graph.proto.ArgumentInfoCollection;
 import com.android.tools.r8.shaking.AppInfoWithLiveness;
 import com.android.tools.r8.utils.internal.AssertionUtils;
 import com.android.tools.r8.utils.internal.SetUtils;
-import com.google.common.collect.Sets;
+import it.unimi.dsi.fastutil.objects.ReferenceOpenHashSet;
 import java.util.Collections;
 import java.util.Set;
 
@@ -24,11 +24,11 @@ public class ConcreteMutableFieldSet extends AbstractFieldSet implements KnownFi
   private final Set<DexEncodedField> fields;
 
   public ConcreteMutableFieldSet() {
-    this(Sets.newIdentityHashSet());
+    this(new ReferenceOpenHashSet<>());
   }
 
   public ConcreteMutableFieldSet(DexEncodedField field) {
-    this(SetUtils.newIdentityHashSet(field));
+    this(SetUtils.newReferenceOpenHashSet(field));
   }
 
   public ConcreteMutableFieldSet(Set<DexEncodedField> fields) {

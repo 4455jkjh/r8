@@ -12,14 +12,14 @@ import com.android.tools.r8.horizontalclassmerging.SingleClassPolicy;
 import com.android.tools.r8.optimize.argumentpropagation.utils.DepthFirstTopDownClassHierarchyTraversal;
 import com.android.tools.r8.shaking.KeepClassInfo;
 import com.android.tools.r8.utils.InternalOptions;
-import com.google.common.collect.Sets;
+import it.unimi.dsi.fastutil.objects.ReferenceOpenHashSet;
 import java.util.IdentityHashMap;
 import java.util.Map;
 import java.util.Set;
 
 public class ProtectApiSurface extends SingleClassPolicy {
 
-  private final Set<DexProgramClass> apiClasses = Sets.newIdentityHashSet();
+  private final Set<DexProgramClass> apiClasses = new ReferenceOpenHashSet<>();
 
   public ProtectApiSurface(
       AppView<? extends AppInfoWithClassHierarchy> appView,

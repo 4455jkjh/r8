@@ -21,7 +21,7 @@ import com.android.tools.r8.ir.code.StackValue;
 import com.android.tools.r8.ir.code.Value;
 import com.android.tools.r8.utils.internal.exceptions.Unreachable;
 import com.google.common.collect.ImmutableSet;
-import com.google.common.collect.Sets;
+import it.unimi.dsi.fastutil.objects.ReferenceOpenHashSet;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.IdentityHashMap;
@@ -229,7 +229,7 @@ public class TypeVerificationHelper {
     types = new HashMap<>();
     List<ConstNumber> nullsUsedInPhis = new ArrayList<>();
     @SuppressWarnings("ReferenceEquality")
-    Set<Value> worklist = Sets.newIdentityHashSet();
+    Set<Value> worklist = new ReferenceOpenHashSet<>();
     {
       InstructionIterator it = code.instructionIterator();
       Instruction instruction = null;

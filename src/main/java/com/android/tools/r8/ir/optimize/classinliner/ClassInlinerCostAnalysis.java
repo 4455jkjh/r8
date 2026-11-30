@@ -21,7 +21,7 @@ import com.android.tools.r8.ir.code.InvokeMethod;
 import com.android.tools.r8.ir.code.Value;
 import com.android.tools.r8.ir.optimize.inliner.InliningIRProvider;
 import com.android.tools.r8.shaking.AppInfoWithLiveness;
-import com.google.common.collect.Sets;
+import it.unimi.dsi.fastutil.objects.ReferenceOpenHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -154,7 +154,7 @@ class ClassInlinerCostAnalysis {
 
   private Set<Value> getReceiverAliasesInInlinee(InvokeMethod invoke, IRCode inlinee) {
     List<Value> arguments = inlinee.collectArguments();
-    Set<Value> receiverAliasesInInlinee = Sets.newIdentityHashSet();
+    Set<Value> receiverAliasesInInlinee = new ReferenceOpenHashSet<>();
     for (int i = 0; i < invoke.inValues().size(); i++) {
       Value inValue = invoke.inValues().get(i);
       if (receivers.isReceiverAlias(inValue)) {

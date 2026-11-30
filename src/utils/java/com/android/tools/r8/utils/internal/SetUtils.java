@@ -7,10 +7,10 @@ package com.android.tools.r8.utils.internal;
 import com.google.common.collect.ImmutableSet;
 import com.google.common.collect.Iterables;
 import com.google.common.collect.Sets;
+import it.unimi.dsi.fastutil.objects.ReferenceOpenHashSet;
 import java.util.Collection;
 import java.util.Collections;
 import java.util.HashSet;
-import java.util.IdentityHashMap;
 import java.util.LinkedHashSet;
 import java.util.Set;
 import java.util.TreeSet;
@@ -50,8 +50,9 @@ public class SetUtils {
     return false;
   }
 
-  public static <S, T> Set<T> flatMapIdentitySet(Set<S> set, Function<S, Collection<T>> fn) {
-    Set<T> result = Sets.newIdentityHashSet();
+  public static <S, T> Set<T> flatMapReferenceOpenHashSet(
+      Set<S> set, Function<S, Collection<T>> fn) {
+    Set<T> result = new ReferenceOpenHashSet<>();
     set.forEach(element -> result.addAll(fn.apply(element)));
     return result;
   }
@@ -79,58 +80,51 @@ public class SetUtils {
     return result;
   }
 
-  public static <T> Set<T> newIdentityHashSet(T element) {
-    Set<T> result = Sets.newIdentityHashSet();
+  public static <T> Set<T> newReferenceOpenHashSet(T element) {
+    Set<T> result = new ReferenceOpenHashSet<>(1);
     result.add(element);
     return result;
   }
 
   @SafeVarargs
-  public static <T> Set<T> newIdentityHashSet(T... elements) {
-    Set<T> result = newIdentityHashSet(elements.length);
-    Collections.addAll(result, elements);
-    return result;
+  public static <T> Set<T> newReferenceOpenHashSet(T... elements) {
+    return new ReferenceOpenHashSet<>(elements);
   }
 
-  public static <T> Set<T> newIdentityHashSet(Collection<? extends T> c) {
-    Set<T> result = newIdentityHashSet(c.size());
-    result.addAll(c);
-    return result;
-  }
-
-  public static <T> Set<T> newIdentityHashSet(ForEachable<T> forEachable) {
-    Set<T> result = Sets.newIdentityHashSet();
+  public static <T> Set<T> newReferenceOpenHashSet(ForEachable<T> forEachable) {
+    Set<T> result = new ReferenceOpenHashSet<>();
     forEachable.forEach(result::add);
     return result;
   }
 
-  public static <T> Set<T> newIdentityHashSet(Iterable<? extends T> c) {
-    Set<T> result = Sets.newIdentityHashSet();
+  public static <T> Set<T> newReferenceOpenHashSet(Iterable<? extends T> c) {
+    if (c instanceof Collection<?>) {
+      @SuppressWarnings("unchecked")
+      Collection<? extends T> collection = (Collection<? extends T>) c;
+      return new ReferenceOpenHashSet<>(collection);
+    }
+    Set<T> result = new ReferenceOpenHashSet<>();
     c.forEach(result::add);
     return result;
   }
 
-  public static <T> Set<T> newIdentityHashSet(Iterable<T> c1, Iterable<T> c2) {
-    Set<T> result = Sets.newIdentityHashSet();
+  public static <T> Set<T> newReferenceOpenHashSet(Iterable<T> c1, Iterable<T> c2) {
+    Set<T> result = new ReferenceOpenHashSet<>();
     c1.forEach(result::add);
     c2.forEach(result::add);
     return result;
   }
 
-  public static <T> Set<T> newIdentityHashSet(Iterable<T> c1, Iterable<T> c2, Iterable<T> c3) {
-    Set<T> result = Sets.newIdentityHashSet();
+  public static <T> Set<T> newReferenceOpenHashSet(Iterable<T> c1, Iterable<T> c2, Iterable<T> c3) {
+    Set<T> result = new ReferenceOpenHashSet<>();
     c1.forEach(result::add);
     c2.forEach(result::add);
     c3.forEach(result::add);
     return result;
   }
 
-  public static <T> Set<T> newIdentityHashSet(int capacity) {
-    return Collections.newSetFromMap(new IdentityHashMap<>(capacity));
-  }
-
-  public static <T> Set<T> newIdentityHashSet(T element, int capacity) {
-    Set<T> result = newIdentityHashSet(capacity);
+  public static <T> Set<T> newReferenceOpenHashSet(T element, int capacity) {
+    Set<T> result = new ReferenceOpenHashSet<>(capacity);
     result.add(element);
     return result;
   }
@@ -159,8 +153,8 @@ public class SetUtils {
     return result;
   }
 
-  public static <T, S> Set<T> mapIdentityHashSet(Collection<S> set, Function<S, T> fn) {
-    Set<T> out = newIdentityHashSet(set.size());
+  public static <T, S> Set<T> mapReferenceOpenHashSet(Collection<S> set, Function<S, T> fn) {
+    Set<T> out = new ReferenceOpenHashSet<>(set.size());
     for (S element : set) {
       out.add(fn.apply(element));
     }
@@ -181,12 +175,11 @@ public class SetUtils {
     return element;
   }
 
-  public static <T> Set<T> trimCapacityOfIdentityHashSetIfSizeLessThan(
-      Set<T> set, int expectedSize) {
+  @SuppressWarnings("NonApiType")
+  public static <T> ReferenceOpenHashSet<T> trimCapacityOfReferenceOpenHashSetIfSizeLessThan(
+      ReferenceOpenHashSet<T> set, int expectedSize) {
     if (set.size() < expectedSize) {
-      Set<T> newSet = SetUtils.newIdentityHashSet(set.size());
-      newSet.addAll(set);
-      return newSet;
+      set.trim();
     }
     return set;
   }
@@ -197,8 +190,8 @@ public class SetUtils {
     return union;
   }
 
-  public static <T> Set<T> unionIdentityHashSet(Set<T> one, Set<T> other) {
-    Set<T> union = newIdentityHashSet(one.size() + other.size());
+  public static <T> Set<T> unionReferenceOpenHashSet(Set<T> one, Set<T> other) {
+    Set<T> union = new ReferenceOpenHashSet<>(one.size() + other.size());
     union.addAll(one);
     union.addAll(other);
     return union;

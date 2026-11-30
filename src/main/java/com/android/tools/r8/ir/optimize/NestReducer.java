@@ -14,7 +14,7 @@ import com.android.tools.r8.utils.ThreadUtils;
 import com.android.tools.r8.utils.internal.BooleanBox;
 import com.android.tools.r8.utils.internal.IterableUtils;
 import com.android.tools.r8.utils.timing.Timing;
-import com.google.common.collect.Sets;
+import it.unimi.dsi.fastutil.objects.ReferenceOpenHashSet;
 import java.util.Set;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.ExecutorService;
@@ -60,8 +60,8 @@ public class NestReducer {
   }
 
   private void reduceNests(ExecutorService executorService) throws ExecutionException {
-    Set<DexProgramClass> nestHosts = Sets.newIdentityHashSet();
-    Set<DexProgramClass> nestMembers = Sets.newIdentityHashSet();
+    Set<DexProgramClass> nestHosts = new ReferenceOpenHashSet<>();
+    Set<DexProgramClass> nestMembers = new ReferenceOpenHashSet<>();
     for (DexProgramClass clazz : appView.appInfo().classes()) {
       if (clazz.isInANest()) {
         if (clazz.isNestHost()) {

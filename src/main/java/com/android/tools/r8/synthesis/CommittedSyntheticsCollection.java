@@ -12,11 +12,11 @@ import com.android.tools.r8.graph.lens.NonIdentityGraphLens;
 import com.android.tools.r8.synthesis.SyntheticItems.ContextsForGlobalSynthetics;
 import com.android.tools.r8.synthesis.SyntheticNaming.SyntheticKind;
 import com.android.tools.r8.utils.internal.IterableUtils;
-import com.android.tools.r8.utils.internal.SetUtils;
 import com.android.tools.r8.utils.timing.Timing;
 import com.google.common.collect.ImmutableMap;
 import com.google.common.collect.ImmutableSet;
 import com.google.common.collect.Iterables;
+import it.unimi.dsi.fastutil.objects.ReferenceOpenHashSet;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.HashSet;
@@ -107,7 +107,7 @@ public class CommittedSyntheticsCollection {
         additionalGlobalContexts.forEach(
             (globalType, contexts) ->
                 globalContexts
-                    .computeIfAbsent(globalType, k -> SetUtils.newIdentityHashSet())
+                    .computeIfAbsent(globalType, k -> new ReferenceOpenHashSet<>())
                     .addAll(contexts));
       }
       return this;

@@ -23,7 +23,7 @@ import com.android.tools.r8.utils.internal.AssertionUtils;
 import com.android.tools.r8.utils.internal.BitUtils;
 import com.android.tools.r8.utils.internal.ListUtils;
 import com.android.tools.r8.utils.timing.Timing;
-import com.google.common.collect.Sets;
+import it.unimi.dsi.fastutil.objects.ReferenceOpenHashSet;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
@@ -154,7 +154,8 @@ class ApplicationWriterContainer extends ApplicationWriter {
     if (consumer instanceof DexFilePerClassFileConsumer) {
       assert false;
     } else {
-      ((DexIndexedConsumer) consumer).accept(0, data, Sets.newIdentityHashSet(), options.reporter);
+      ((DexIndexedConsumer) consumer)
+          .accept(0, data, new ReferenceOpenHashSet<>(), options.reporter);
     }
   }
 

@@ -48,7 +48,7 @@ import com.android.tools.r8.utils.InternalOptions;
 import com.android.tools.r8.utils.ThreadUtils;
 import com.android.tools.r8.utils.timing.Timing;
 import com.google.common.collect.ImmutableList;
-import com.google.common.collect.Sets;
+import it.unimi.dsi.fastutil.objects.ReferenceOpenHashSet;
 import java.util.List;
 import java.util.Set;
 import java.util.concurrent.ExecutionException;
@@ -63,7 +63,7 @@ public class StartupInstrumentation {
   private final StartupInstrumentationReferences references;
   private final InstrumentationOptions instrumentationOptions;
 
-  private final Set<DexType> valueClassesToInstrument = Sets.newIdentityHashSet();
+  private final Set<DexType> valueClassesToInstrument = new ReferenceOpenHashSet<>();
 
   private StartupInstrumentation(AppView<AppInfo> appView) {
     this.appView = appView;

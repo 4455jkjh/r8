@@ -34,7 +34,7 @@ import com.android.tools.r8.shaking.KeepMethodInfo.Joiner;
 import com.android.tools.r8.shaking.KeepReason;
 import com.android.tools.r8.utils.InternalOptions;
 import com.android.tools.r8.utils.timing.Timing;
-import com.google.common.collect.Sets;
+import it.unimi.dsi.fastutil.objects.ReferenceOpenHashSet;
 import java.util.Set;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.ExecutorService;
@@ -124,8 +124,8 @@ public class KotlinMetadataEnqueuerExtension
             appView.appInfo()::definitionForWithoutExistenceAssert);
     // In the first round of tree shaking build up all metadata such that it can be traced later.
     if (enqueuer.getMode().isInitialTreeShaking()) {
-      Set<DexMethod> keepByteCodeFunctions = Sets.newIdentityHashSet();
-      Set<DexProgramClass> localOrAnonymousClasses = Sets.newIdentityHashSet();
+      Set<DexMethod> keepByteCodeFunctions = new ReferenceOpenHashSet<>();
+      Set<DexProgramClass> localOrAnonymousClasses = new ReferenceOpenHashSet<>();
       enqueuer.forAllLiveClasses(
           clazz -> {
             assert clazz.getKotlinInfo().isNoKotlinInformation();

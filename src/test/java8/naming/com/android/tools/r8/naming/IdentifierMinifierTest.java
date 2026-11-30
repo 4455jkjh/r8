@@ -24,7 +24,7 @@ import com.android.tools.r8.utils.codeinspector.MethodSubject;
 import com.android.tools.r8.utils.internal.FileUtils;
 import com.android.tools.r8.utils.internal.ListUtils;
 import com.google.common.collect.ObjectArrays;
-import com.google.common.collect.Sets;
+import it.unimi.dsi.fastutil.objects.ReferenceOpenHashSet;
 import java.nio.file.Paths;
 import java.util.Arrays;
 import java.util.Collection;
@@ -297,7 +297,7 @@ public class IdentifierMinifierTest extends TestBase {
 
   private static Set<InstructionSubject> getRenamedMemberIdentifierConstStrings(
       ClassSubject clazz, MethodSubject method) {
-    Set<InstructionSubject> result = Sets.newIdentityHashSet();
+    Set<InstructionSubject> result = new ReferenceOpenHashSet<>();
     getConstStringInstructions(method)
         .forEach(
             instr -> {

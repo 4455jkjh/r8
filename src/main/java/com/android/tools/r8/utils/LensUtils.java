@@ -10,7 +10,7 @@ import com.android.tools.r8.graph.DexReference;
 import com.android.tools.r8.graph.lens.GraphLens;
 import com.android.tools.r8.utils.internal.MapUtils;
 import com.android.tools.r8.utils.internal.TriFunction;
-import com.google.common.collect.Sets;
+import it.unimi.dsi.fastutil.objects.ReferenceOpenHashSet;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Map;
@@ -103,7 +103,7 @@ public class LensUtils {
   public static Set<DexEncodedMethod> rewrittenWithRenamedSignature(
       Set<DexEncodedMethod> methods, DexDefinitionSupplier definitions, GraphLens lens) {
     GraphLens appliedLens = GraphLens.getIdentityLens();
-    Set<DexEncodedMethod> result = Sets.newIdentityHashSet();
+    Set<DexEncodedMethod> result = new ReferenceOpenHashSet<>();
     for (DexEncodedMethod method : methods) {
       result.add(method.rewrittenWithLens(lens, appliedLens, definitions));
     }

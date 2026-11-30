@@ -16,7 +16,7 @@ import com.android.tools.r8.graph.DexMethod;
 import com.android.tools.r8.graph.DexType;
 import com.android.tools.r8.utils.codeinspector.CodeInspector;
 import com.android.tools.r8.utils.internal.StringUtils;
-import com.google.common.collect.Sets;
+import it.unimi.dsi.fastutil.objects.ReferenceOpenHashSet;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Set;
@@ -53,8 +53,8 @@ public class ReverseBoxingOperationsTest extends TestBase {
   private void assertBoxOperationsRemoved(CodeInspector codeInspector) {
     DexItemFactory factory = codeInspector.getFactory();
 
-    Set<DexMethod> unboxMethods = Sets.newIdentityHashSet();
-    Set<DexMethod> boxMethods = Sets.newIdentityHashSet();
+    Set<DexMethod> unboxMethods = new ReferenceOpenHashSet<>();
+    Set<DexMethod> boxMethods = new ReferenceOpenHashSet<>();
     for (DexType primitiveType : factory.unboxPrimitiveMethod.keySet()) {
       unboxMethods.add(factory.getUnboxPrimitiveMethod(primitiveType));
       boxMethods.add(factory.getBoxPrimitiveMethod(primitiveType));

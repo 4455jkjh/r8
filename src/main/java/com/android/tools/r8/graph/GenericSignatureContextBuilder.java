@@ -11,7 +11,7 @@ import com.android.tools.r8.graph.GenericSignature.FormalTypeParameter;
 import com.android.tools.r8.graph.GenericSignature.MethodTypeSignature;
 import com.android.tools.r8.utils.internal.collections.WorkList;
 import com.google.common.collect.Iterables;
-import com.google.common.collect.Sets;
+import it.unimi.dsi.fastutil.objects.ReferenceOpenHashSet;
 import java.util.Collection;
 import java.util.Collections;
 import java.util.HashMap;
@@ -235,7 +235,7 @@ public class GenericSignatureContextBuilder {
         return empty();
       }
       DexReference tmp = (DexReference) seen;
-      seen = Sets.newIdentityHashSet();
+      seen = new ReferenceOpenHashSet<>();
       ((Set<DexReference>) seen).add(tmp);
     }
     assert seen != null;

@@ -15,7 +15,7 @@ import com.android.tools.r8.shaking.KeepInfo;
 import com.android.tools.r8.shaking.KeepInfoCollection;
 import com.android.tools.r8.utils.InternalOptions;
 import com.google.common.collect.Iterables;
-import com.google.common.collect.Sets;
+import it.unimi.dsi.fastutil.objects.ReferenceOpenHashSet;
 import java.util.Set;
 
 public class NoKeepRules extends SingleClassPolicy {
@@ -24,7 +24,7 @@ public class NoKeepRules extends SingleClassPolicy {
   private final KeepInfoCollection keepInfo;
   private final InternalOptions options;
 
-  private final Set<DexType> dontMergeTypes = Sets.newIdentityHashSet();
+  private final Set<DexType> dontMergeTypes = new ReferenceOpenHashSet<>();
 
   public NoKeepRules(AppView<? extends AppInfoWithClassHierarchy> appView) {
     this.appView = appView;

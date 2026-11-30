@@ -14,7 +14,7 @@ import com.android.tools.r8.horizontalclassmerging.HorizontalMergeGroup;
 import com.android.tools.r8.horizontalclassmerging.MultiClassPolicy;
 import com.android.tools.r8.optimize.argumentpropagation.utils.ProgramClassesBidirectedGraph;
 import com.android.tools.r8.utils.collections.DexMethodSignatureSet;
-import com.google.common.collect.Sets;
+import it.unimi.dsi.fastutil.objects.ReferenceOpenHashSet;
 import java.util.Collection;
 import java.util.IdentityHashMap;
 import java.util.LinkedList;
@@ -97,7 +97,7 @@ public class NoWeakerAccessPrivileges extends MultiClassPolicy {
     }
 
     // We need to ensure adding all classes in the group to the class is OK.
-    Set<Set<DexProgramClass>> components = Sets.newIdentityHashSet();
+    Set<Set<DexProgramClass>> components = new ReferenceOpenHashSet<>();
     for (DexProgramClass member : group) {
       components.add(getOrComputeStronglyConnectedComponent(member));
     }

@@ -29,6 +29,7 @@ import com.android.tools.r8.synthesis.SyntheticItems.GlobalSyntheticsStrategy;
 import com.android.tools.r8.utils.Reporter;
 import com.android.tools.r8.utils.timing.Timing;
 import com.google.common.collect.Sets;
+import it.unimi.dsi.fastutil.objects.ReferenceOpenHashSet;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.IdentityHashMap;
@@ -41,7 +42,7 @@ public class HumanToMachineSpecificationConverter {
 
   private AppInfoWithClassHierarchy appInfo;
   private Reporter reporter;
-  private final Set<DexType> missingCustomConversions = Sets.newIdentityHashSet();
+  private final Set<DexType> missingCustomConversions = new ReferenceOpenHashSet<>();
   private final Timing timing;
 
   public HumanToMachineSpecificationConverter(Timing timing) {
@@ -120,7 +121,7 @@ public class HumanToMachineSpecificationConverter {
   }
 
   private Set<DexType> emulatedInterfaceTypes(Map<ApiLevelRange, MachineRewritingFlags> flagMap) {
-    Set<DexType> types = Sets.newIdentityHashSet();
+    Set<DexType> types = new ReferenceOpenHashSet<>();
     flagMap.forEach((range, flags) -> types.addAll(flags.getEmulatedInterfaces().keySet()));
     return types;
   }

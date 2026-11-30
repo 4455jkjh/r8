@@ -25,10 +25,9 @@ import com.android.tools.r8.utils.collections.DexMethodSignatureSet;
 import com.android.tools.r8.utils.internal.IterableUtils;
 import com.android.tools.r8.utils.internal.ListUtils;
 import com.android.tools.r8.utils.internal.MapUtils;
-import com.android.tools.r8.utils.internal.SetUtils;
 import com.google.common.collect.ImmutableList;
 import com.google.common.collect.Iterables;
-import com.google.common.collect.Sets;
+import it.unimi.dsi.fastutil.objects.ReferenceOpenHashSet;
 import java.util.Collection;
 import java.util.Collections;
 import java.util.HashMap;
@@ -112,7 +111,7 @@ public class NoDefaultInterfaceMethodCollisions
       DexProgramClass clazz, HorizontalMergeGroup group, Map<DexType, InterfaceInfo> infos) {
     // Run through the other classes in the merge group, and add the default interface methods that
     // they declare (or inherit from a super interface) to a set.
-    Set<DexMethod> newDefaultMethodsAddedToClassByMerge = Sets.newIdentityHashSet();
+    Set<DexMethod> newDefaultMethodsAddedToClassByMerge = new ReferenceOpenHashSet<>();
     for (DexProgramClass other : group) {
       if (other != clazz) {
         Collection<Set<DexMethod>> inheritedDefaultMethodsFromOther =
@@ -236,7 +235,7 @@ public class NoDefaultInterfaceMethodCollisions
                 inheritedDefaultMethodsFromSuperType.forEach(
                     (signature, methods) ->
                         inheritedDefaultMethods
-                            .computeIfAbsent(signature, ignore -> Sets.newIdentityHashSet())
+                            .computeIfAbsent(signature, ignore -> new ReferenceOpenHashSet<>())
                             .addAll(methods));
               }
 
@@ -245,7 +244,8 @@ public class NoDefaultInterfaceMethodCollisions
                 for (DexEncodedMethod method :
                     clazz.virtualMethods(DexEncodedMethod::isDefaultMethod)) {
                   inheritedDefaultMethods
-                      .computeIfAbsent(method.getSignature(), ignore -> Sets.newIdentityHashSet())
+                      .computeIfAbsent(
+                          method.getSignature(), ignore -> new ReferenceOpenHashSet<>())
                       .add(method.getReference());
                 }
               }
@@ -293,7 +293,7 @@ public class NoDefaultInterfaceMethodCollisions
                 inheritedDefaultMethodsPerClass,
                 new HashMap<>(),
                 outerValue ->
-                    MapUtils.clone(outerValue, new HashMap<>(), SetUtils::newIdentityHashSet));
+                    MapUtils.clone(outerValue, new HashMap<>(), ReferenceOpenHashSet::new));
 
     // Propagate data upwards. If classes A and B are in a merge group, we need to push the state
     // for A to all of B's supertypes, and the state for B to all of A's supertypes.
@@ -303,7 +303,7 @@ public class NoDefaultInterfaceMethodCollisions
     // simulate that both A and B are subtypes of A's and B's supertypes.
     Function<DexProgramClass, Iterable<DexProgramClass>> immediateSubtypesProvider =
         clazz -> {
-          Set<DexProgramClass> immediateSubtypesAfterClassMerging = Sets.newIdentityHashSet();
+          Set<DexProgramClass> immediateSubtypesAfterClassMerging = new ReferenceOpenHashSet<>();
           for (DexProgramClass immediateSubclass : immediateSubtypingInfo.getSubclasses(clazz)) {
             Iterable<DexProgramClass> group = classGroupsByClass.get(immediateSubclass);
             if (group != null) {
@@ -334,7 +334,7 @@ public class NoDefaultInterfaceMethodCollisions
                   defaultMethodsToPropagate.forEach(
                       (signature, methods) ->
                           defaultMethodsInheritedBySubclassesForSupertype
-                              .computeIfAbsent(signature, ignore -> Sets.newIdentityHashSet())
+                              .computeIfAbsent(signature, ignore -> new ReferenceOpenHashSet<>())
                               .addAll(methods));
                 }
               }

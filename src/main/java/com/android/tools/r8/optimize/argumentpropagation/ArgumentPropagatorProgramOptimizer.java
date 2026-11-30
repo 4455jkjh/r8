@@ -59,7 +59,6 @@ import com.android.tools.r8.utils.internal.collections.Pair;
 import com.android.tools.r8.utils.timing.Timing;
 import com.google.common.collect.ImmutableList;
 import com.google.common.collect.Iterables;
-import com.google.common.collect.Sets;
 import it.unimi.dsi.fastutil.ints.Int2ReferenceMap;
 import it.unimi.dsi.fastutil.ints.Int2ReferenceMaps;
 import it.unimi.dsi.fastutil.ints.Int2ReferenceOpenHashMap;
@@ -67,6 +66,7 @@ import it.unimi.dsi.fastutil.ints.IntArraySet;
 import it.unimi.dsi.fastutil.ints.IntOpenHashSet;
 import it.unimi.dsi.fastutil.ints.IntSet;
 import it.unimi.dsi.fastutil.ints.IntSets;
+import it.unimi.dsi.fastutil.objects.ReferenceOpenHashSet;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Collections;
@@ -307,7 +307,7 @@ public class ArgumentPropagatorProgramOptimizer {
     private void reservePinnedMethodSignatures(
         Set<DexProgramClass> stronglyConnectedProgramClasses) {
       DexMethodSignatureSet pinnedMethodSignatures = DexMethodSignatureSet.create();
-      Set<DexClass> seenNonProgramClasses = Sets.newIdentityHashSet();
+      Set<DexClass> seenNonProgramClasses = new ReferenceOpenHashSet<>();
       for (DexProgramClass clazz : stronglyConnectedProgramClasses) {
         clazz.forEachProgramMethodMatching(
             method -> !method.isInstanceInitializer(),
@@ -609,7 +609,7 @@ public class ArgumentPropagatorProgramOptimizer {
         DexMethodSignatureSet interfaceDispatchOutsideProgram,
         ArgumentPropagatorGraphLens.Builder partialGraphLensBuilder) {
       BooleanBox affected = new BooleanBox();
-      Set<DexField> newFieldSignatures = Sets.newIdentityHashSet();
+      Set<DexField> newFieldSignatures = new ReferenceOpenHashSet<>();
       Map<DexField, DexType> newFieldTypes = new IdentityHashMap<>();
       clazz.forEachProgramFieldMatching(
           field -> field.getType().isClassType() || field.getType().isPrimitiveType(),

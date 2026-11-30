@@ -23,7 +23,7 @@ import com.android.tools.r8.ir.code.Value;
 import com.android.tools.r8.ir.optimize.AffectedValues;
 import com.android.tools.r8.utils.internal.ArrayUtils;
 import com.android.tools.r8.utils.internal.collections.WorkList;
-import com.google.common.collect.Sets;
+import it.unimi.dsi.fastutil.objects.ReferenceOpenHashSet;
 import java.util.IdentityHashMap;
 import java.util.Map;
 import java.util.Set;
@@ -196,7 +196,7 @@ public class EffectivelyTrivialPhiOptimization {
   }
 
   private void addPhiToRemove(Map<BasicBlock, Set<Phi>> phisToRemove, Phi phi) {
-    phisToRemove.computeIfAbsent(phi.getBlock(), ignoreKey(Sets::newIdentityHashSet)).add(phi);
+    phisToRemove.computeIfAbsent(phi.getBlock(), ignoreKey(ReferenceOpenHashSet::new)).add(phi);
   }
 
   private static class SingleValueOrValue {

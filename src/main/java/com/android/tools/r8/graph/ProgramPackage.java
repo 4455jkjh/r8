@@ -5,7 +5,7 @@
 package com.android.tools.r8.graph;
 
 import com.android.tools.r8.utils.DescriptorUtils;
-import com.google.common.collect.Sets;
+import it.unimi.dsi.fastutil.objects.ReferenceOpenHashSet;
 import java.util.Iterator;
 import java.util.Set;
 import java.util.function.Consumer;
@@ -17,7 +17,7 @@ public class ProgramPackage implements Iterable<DexProgramClass> {
   private final Set<DexProgramClass> classes;
 
   public ProgramPackage(String packageDescriptor) {
-    this(packageDescriptor, Sets::newIdentityHashSet);
+    this(packageDescriptor, ReferenceOpenHashSet::new);
   }
 
   protected ProgramPackage(

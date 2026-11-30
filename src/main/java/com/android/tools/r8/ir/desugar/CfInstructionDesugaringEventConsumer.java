@@ -48,7 +48,7 @@ import com.android.tools.r8.shaking.Enqueuer.SyntheticAdditions;
 import com.android.tools.r8.shaking.KeepMethodInfo.Joiner;
 import com.android.tools.r8.utils.collections.ProgramMethodSet.ConcurrentProgramMethodSet;
 import com.google.common.collect.Iterables;
-import com.google.common.collect.Sets;
+import it.unimi.dsi.fastutil.objects.ReferenceOpenHashSet;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.Comparator;
@@ -866,7 +866,7 @@ public abstract class CfInstructionDesugaringEventConsumer
           new ArrayList<>(synthesizedLambdaClasses.entrySet());
       sortedSynthesizedLambdaClasses.sort(Comparator.comparing(entry -> entry.getKey().getType()));
 
-      Set<DexProgramClass> classesWithSerializableLambdas = Sets.newIdentityHashSet();
+      Set<DexProgramClass> classesWithSerializableLambdas = new ReferenceOpenHashSet<>();
       sortedSynthesizedLambdaClasses.forEach(
           entry -> {
             LambdaClass lambdaClass = entry.getKey();

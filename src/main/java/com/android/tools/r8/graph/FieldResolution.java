@@ -6,7 +6,7 @@ package com.android.tools.r8.graph;
 
 import static com.android.tools.r8.graph.FieldResolutionResult.createSingleFieldResolutionResult;
 
-import com.android.tools.r8.utils.internal.SetUtils;
+import it.unimi.dsi.fastutil.objects.ReferenceOpenHashSet;
 import java.util.Set;
 
 /**
@@ -76,7 +76,7 @@ public class FieldResolution {
     // Step 2: Apply recursively to direct superinterfaces. First match succeeds.
     if (!holder.interfaces.isEmpty()) {
       if (visitedInterfaces == null) {
-        visitedInterfaces = SetUtils.newIdentityHashSet(8);
+        visitedInterfaces = new ReferenceOpenHashSet<>(8);
       }
       FieldResolutionResult result =
           resolveFieldOnDirectInterfaces(initialResolutionHolder, holder, field, visitedInterfaces);
@@ -92,7 +92,7 @@ public class FieldResolution {
       // Alternative superclass definitions share the set of visited interfaces.
       Set<DexType> finalVisitedInterfaces =
           visitedInterfaces == null && superClassResolutionResult.isMultipleClassResolutionResult()
-              ? SetUtils.newIdentityHashSet(8)
+              ? new ReferenceOpenHashSet<>(8)
               : visitedInterfaces;
       superClassResolutionResult.forEachClassResolutionResult(
           superClass -> {

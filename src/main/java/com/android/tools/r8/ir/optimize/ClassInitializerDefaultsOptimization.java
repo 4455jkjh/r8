@@ -56,7 +56,7 @@ import com.android.tools.r8.shaking.KeepClassInfo;
 import com.android.tools.r8.utils.internal.IteratorUtils;
 import com.android.tools.r8.utils.internal.exceptions.Unreachable;
 import com.google.common.collect.Maps;
-import com.google.common.collect.Sets;
+import it.unimi.dsi.fastutil.objects.ReferenceOpenHashSet;
 import java.util.IdentityHashMap;
 import java.util.Map;
 import java.util.Set;
@@ -139,7 +139,7 @@ public class ClassInitializerDefaultsOptimization {
     // Collect straight-line static puts up to the first side-effect that is not
     // a static put on a field on this class with a value that can be hoisted to
     // the field initial value.
-    Set<StaticPut> unnecessaryStaticPuts = Sets.newIdentityHashSet();
+    Set<StaticPut> unnecessaryStaticPuts = new ReferenceOpenHashSet<>();
     Map<DexEncodedField, StaticPut> finalFieldPuts =
         findFinalFieldPutsWhileCollectingUnnecessaryStaticPuts(
             code, context, unnecessaryStaticPuts);
@@ -196,7 +196,7 @@ public class ClassInitializerDefaultsOptimization {
 
     if (!unnecessaryStaticPuts.isEmpty()) {
       // Remove the static put instructions now replaced by static field initial values.
-      Set<Instruction> unnecessaryInstructions = Sets.newIdentityHashSet();
+      Set<Instruction> unnecessaryInstructions = new ReferenceOpenHashSet<>();
 
       // Note: Traversing code.instructions(), and not unnecessaryStaticPuts(), to ensure
       // deterministic iteration order.
@@ -358,7 +358,7 @@ public class ClassInitializerDefaultsOptimization {
       IRCode code, ProgramMethod context, Set<StaticPut> unnecessaryStaticPuts) {
     Map<DexEncodedField, StaticPut> finalFieldPuts = Maps.newIdentityHashMap();
     Map<DexEncodedField, Set<StaticPut>> isWrittenBefore = Maps.newIdentityHashMap();
-    Set<DexEncodedField> isReadBefore = Sets.newIdentityHashSet();
+    Set<DexEncodedField> isReadBefore = new ReferenceOpenHashSet<>();
     final int color = code.reserveMarkingColor();
     try {
       BasicBlock block = code.entryBlock();
@@ -433,7 +433,9 @@ public class ClassInitializerDefaultsOptimization {
               // rewritten with another constant (of course before being read).
               // However, if static-put is still remaining in `isWrittenBefore`, that indicates
               // the previous candidate as final field put is no longer valid.
-              isWrittenBefore.computeIfAbsent(field, ignore -> Sets.newIdentityHashSet()).add(put);
+              isWrittenBefore
+                  .computeIfAbsent(field, ignore -> new ReferenceOpenHashSet<>())
+                  .add(put);
             } else {
               // Writing another field is not OK.
               return validateFinalFieldPuts(finalFieldPuts, isWrittenBefore, unnecessaryStaticPuts);

@@ -15,7 +15,7 @@ import com.android.tools.r8.ir.code.Instruction;
 import com.android.tools.r8.ir.code.InvokeMethodWithReceiver;
 import com.android.tools.r8.ir.code.Value;
 import com.android.tools.r8.optimize.compose.ComposeReferences;
-import com.google.common.collect.Sets;
+import it.unimi.dsi.fastutil.objects.ReferenceOpenHashSet;
 import java.util.Set;
 
 public class ComposableBranchSimplifier {
@@ -132,7 +132,7 @@ public class ComposableBranchSimplifier {
       return null;
     }
 
-    Set<BasicBlock> intermediateBlocks = Sets.newIdentityHashSet();
+    Set<BasicBlock> intermediateBlocks = new ReferenceOpenHashSet<>();
     BasicBlock endDefaultsBlock =
         followComposeGotoChain(
             skipToGroupEndBlock.getUniqueNormalSuccessor(), null, intermediateBlocks);
@@ -280,7 +280,7 @@ public class ComposableBranchSimplifier {
   @SuppressWarnings("ReferenceEquality")
   private static BasicBlock followComposeGotoChain(
       BasicBlock current, BasicBlock expectedTarget, Set<BasicBlock> intermediateBlocks) {
-    Set<BasicBlock> visited = Sets.newIdentityHashSet();
+    Set<BasicBlock> visited = new ReferenceOpenHashSet<>();
     while (true) {
       if (expectedTarget != null
           && (current == expectedTarget || intermediateBlocks.contains(current))) {

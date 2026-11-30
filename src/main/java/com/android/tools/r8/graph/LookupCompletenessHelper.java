@@ -6,7 +6,7 @@ package com.android.tools.r8.graph;
 
 import com.android.tools.r8.graph.LookupResult.LookupResultSuccess.LookupResultCollectionState;
 import com.android.tools.r8.utils.internal.collections.WorkList;
-import com.google.common.collect.Sets;
+import it.unimi.dsi.fastutil.objects.ReferenceOpenHashSet;
 import java.util.Set;
 
 public class LookupCompletenessHelper {
@@ -23,7 +23,7 @@ public class LookupCompletenessHelper {
   void checkClass(DexClass clazz) {
     if (pinnedPredicate.isPinned(clazz)) {
       if (pinnedInstantiations == null) {
-        pinnedInstantiations = Sets.newIdentityHashSet();
+        pinnedInstantiations = new ReferenceOpenHashSet<>();
       }
       pinnedInstantiations.add(clazz.type);
     }
@@ -32,7 +32,7 @@ public class LookupCompletenessHelper {
   void checkMethod(DexEncodedMethod method) {
     if (pinnedPredicate.isPinned(method)) {
       if (pinnedMethods == null) {
-        pinnedMethods = Sets.newIdentityHashSet();
+        pinnedMethods = new ReferenceOpenHashSet<>();
       }
       pinnedMethods.add(method.getReference());
     }

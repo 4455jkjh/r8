@@ -135,6 +135,7 @@ import com.google.common.collect.Lists;
 import com.google.common.collect.Sets;
 import it.unimi.dsi.fastutil.ints.IntOpenHashSet;
 import it.unimi.dsi.fastutil.ints.IntSet;
+import it.unimi.dsi.fastutil.objects.ReferenceOpenHashSet;
 import java.io.PrintStream;
 import java.util.ArrayList;
 import java.util.Collection;
@@ -160,18 +161,18 @@ public class RootSetBuilder {
   private AssumeInfoCollection.Builder assumeInfoCollectionBuilder;
   private final ImmediateAppSubtypingInfo subtypingInfo;
   private final DirectMappedDexApplication application;
-  private final Set<DexType> rootNonProgramTypes = Sets.newIdentityHashSet();
+  private final Set<DexType> rootNonProgramTypes = new ReferenceOpenHashSet<>();
   private final Iterable<? extends ProguardConfigurationRule> rules;
   private final DependentMinimumKeepInfoCollection dependentMinimumKeepInfo =
       DependentMinimumKeepInfoCollection.createConcurrent();
   private final LinkedHashMap<DexReference, DexReference> reasonAsked = new LinkedHashMap<>();
-  private final Set<DexMethod> alwaysInline = Sets.newIdentityHashSet();
-  private final Set<DexMethod> reprocess = Sets.newIdentityHashSet();
+  private final Set<DexMethod> alwaysInline = new ReferenceOpenHashSet<>();
+  private final Set<DexMethod> reprocess = new ReferenceOpenHashSet<>();
   private final PredicateSet<DexType> alwaysClassInline = new PredicateSet<>();
   private final Map<DexType, Set<ProguardKeepRuleBase>> dependentKeepClassCompatRule =
       new IdentityHashMap<>();
   private final Map<DexReference, ProguardMemberRule> mayHaveSideEffects = new IdentityHashMap<>();
-  private final Set<DexMember<?, ?>> identifierNameStrings = Sets.newIdentityHashSet();
+  private final Set<DexMember<?, ?>> identifierNameStrings = new ReferenceOpenHashSet<>();
   private final Map<DexMethod, ProgramMethod> keptMethodBridges = new ConcurrentHashMap<>();
   private final Queue<InterfaceMethodSyntheticBridgeAction>
       delayedInterfaceMethodSyntheticBridgeActions = new ConcurrentLinkedQueue<>();
@@ -179,11 +180,12 @@ public class RootSetBuilder {
   private final IntSet resourceRootIds = new IntOpenHashSet();
 
   private final DexStringCache dexStringCache = new DexStringCache();
-  private final Set<ProguardIfRule> ifRules = Sets.newIdentityHashSet();
+  private final Set<ProguardIfRule> ifRules = new ReferenceOpenHashSet<>();
 
   private final Map<OriginWithPosition, Set<DexMethod>> assumeNoSideEffectsWarnings =
       new LinkedHashMap<>();
-  private final Set<DexProgramClass> classesWithCheckDiscardedMembers = Sets.newIdentityHashSet();
+  private final Set<DexProgramClass> classesWithCheckDiscardedMembers =
+      new ReferenceOpenHashSet<>();
 
   private final OptimizationFeedbackSimple feedback = OptimizationFeedbackSimple.getInstance();
 
@@ -902,7 +904,7 @@ public class RootSetBuilder {
     private final Map<Predicate<DexDefinition>, DexClass> preconditionSupplier;
     private final ProguardIfRulePreconditionMatch ifRulePreconditionMatch;
     private final Set<Wrapper<DexMethod>> seenMethods = Sets.newHashSet();
-    private final Set<DexType> seenTypes = Sets.newIdentityHashSet();
+    private final Set<DexType> seenTypes = new ReferenceOpenHashSet<>();
 
     private SynthesizeMissingInterfaceMethodsForMemberRules(
         DexProgramClass originalClazz,

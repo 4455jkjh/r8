@@ -34,8 +34,8 @@ import com.android.tools.r8.utils.internal.collections.Pair;
 import com.android.tools.r8.utils.timing.Timing;
 import com.google.common.collect.ImmutableList;
 import com.google.common.collect.ImmutableMap;
-import com.google.common.collect.Sets;
 import it.unimi.dsi.fastutil.ints.Int2ObjectMap;
+import it.unimi.dsi.fastutil.objects.ReferenceOpenHashSet;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.HashSet;
@@ -232,7 +232,7 @@ public class LegacyToHumanSpecificationConverter {
       DexType rewrittenType,
       List<Pair<DexType, DexString>> dontRewriteInvocation) {
     DexClass dexClass = app.definitionFor(type);
-    Set<DexMethod> emulatedMethods = Sets.newIdentityHashSet();
+    Set<DexMethod> emulatedMethods = new ReferenceOpenHashSet<>();
     Set<DexMethod> dontRewrite = convertDontRewriteInvocation(builder, app, dontRewriteInvocation);
     dexClass
         .virtualMethods(m -> m.isDefaultMethod() && !dontRewrite.contains(m.getReference()))
@@ -267,7 +267,7 @@ public class LegacyToHumanSpecificationConverter {
       HumanRewritingFlags.Builder builder,
       DexApplication app,
       List<Pair<DexType, DexString>> dontRewriteInvocation) {
-    Set<DexMethod> result = Sets.newIdentityHashSet();
+    Set<DexMethod> result = new ReferenceOpenHashSet<>();
     for (Pair<DexType, DexString> pair : dontRewriteInvocation) {
       DexClass dexClass = app.definitionFor(pair.getFirst());
       assert dexClass != null;

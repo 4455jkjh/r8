@@ -16,7 +16,7 @@ import com.android.tools.r8.threading.TaskCollection;
 import com.android.tools.r8.utils.internal.exceptions.Unimplemented;
 import com.android.tools.r8.utils.timing.Timing;
 import com.google.common.collect.ImmutableSet;
-import com.google.common.collect.Sets;
+import it.unimi.dsi.fastutil.objects.ReferenceOpenHashSet;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.List;
@@ -262,7 +262,7 @@ public abstract class ClassProvider<T extends DexClass> {
 
     @Override
     public Collection<DexType> collectTypes() {
-      Set<DexType> types = Sets.newIdentityHashSet();
+      Set<DexType> types = new ReferenceOpenHashSet<>();
       for (ClassProvider<T> provider : providers) {
         types.addAll(provider.collectTypes());
       }

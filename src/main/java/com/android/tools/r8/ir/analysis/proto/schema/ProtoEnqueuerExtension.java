@@ -52,7 +52,7 @@ import com.android.tools.r8.utils.collections.ProgramMethodSet;
 import com.android.tools.r8.utils.internal.BitUtils;
 import com.android.tools.r8.utils.timing.Timing;
 import com.google.common.collect.ImmutableSet;
-import com.google.common.collect.Sets;
+import it.unimi.dsi.fastutil.objects.ReferenceOpenHashSet;
 import java.util.IdentityHashMap;
 import java.util.List;
 import java.util.Map;
@@ -86,14 +86,14 @@ public class ProtoEnqueuerExtension
 
   // To cache whether a proto message contains a map/required field directly or indirectly.
   private final Set<ProtoMessageInfo> reachesMapOrRequiredFieldFromMessageCache =
-      Sets.newIdentityHashSet();
+      new ReferenceOpenHashSet<>();
   private final Set<ProtoMessageInfo> doesNotReachMapOrRequiredFieldFromMessageCache =
-      Sets.newIdentityHashSet();
+      new ReferenceOpenHashSet<>();
 
   // Keeps track of the set of dynamicMethod() methods for which we have traced const-class and
   // static-get instructions.
   private final Set<DexEncodedMethod> dynamicMethodsWithTracedProtoObjects =
-      Sets.newIdentityHashSet();
+      new ReferenceOpenHashSet<>();
 
   // The findLiteExtensionByNumber() methods that have become live since the last fixpoint.
   private final ProgramMethodSet findLiteExtensionByNumberMethods = ProgramMethodSet.create();
@@ -300,7 +300,7 @@ public class ProtoEnqueuerExtension
     for (ProgramMethod findLiteExtensionByNumberMethod : findLiteExtensionByNumberMethods) {
       IRCode code =
           findLiteExtensionByNumberMethod.buildIR(appView, MethodConversionOptions.nonConverting());
-      Set<Phi> seenPhis = Sets.newIdentityHashSet();
+      Set<Phi> seenPhis = new ReferenceOpenHashSet<>();
       for (BasicBlock block : code.blocks(BasicBlock::isReturnBlock)) {
         Value returnValue = block.exit().asReturn().returnValue();
         collectExtensionFieldsFromValue(returnValue, seenPhis, extensionFieldsByClass);
@@ -410,7 +410,7 @@ public class ProtoEnqueuerExtension
 
       if (extensionGraph
           .computeIfAbsent(
-              containerType.asClassType().getClassType(), ignore -> Sets.newIdentityHashSet())
+              containerType.asClassType().getClassType(), ignore -> new ReferenceOpenHashSet<>())
           .add(extensionType.asClassType().getClassType())) {
         doesNotReachMapOrRequiredFieldFromMessageCache.clear();
       }
@@ -712,7 +712,7 @@ public class ProtoEnqueuerExtension
 
     boolean isRoot = visited == null;
     if (isRoot) {
-      visited = Sets.newIdentityHashSet();
+      visited = new ReferenceOpenHashSet<>();
     }
     if (!visited.add(protoMessageInfo)) {
       return false;

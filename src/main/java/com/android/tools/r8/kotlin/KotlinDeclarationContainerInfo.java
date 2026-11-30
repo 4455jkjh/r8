@@ -21,8 +21,8 @@ import com.android.tools.r8.kotlin.KotlinPropertyInfoDelegate.PropertyType;
 import com.android.tools.r8.shaking.EnqueuerMetadataTraceable;
 import com.android.tools.r8.utils.Reporter;
 import com.google.common.collect.ImmutableList;
-import com.google.common.collect.Sets;
 import com.google.common.math.IntMath;
+import it.unimi.dsi.fastutil.objects.ReferenceOpenHashSet;
 import java.math.RoundingMode;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -69,7 +69,7 @@ public class KotlinDeclarationContainerInfo implements EnqueuerMetadataTraceable
       BiConsumer<DexEncodedMember<?, ?>, KotlinMemberLevelInfo> memberInfoConsumer,
       KotlinMetadataMembersTracker originalAssignmentTracker) {
     ImmutableList.Builder<KotlinFunctionInfo> notBackedFunctions = ImmutableList.builder();
-    Set<DexEncodedMethod> backedFunctionMethods = Sets.newIdentityHashSet();
+    Set<DexEncodedMethod> backedFunctionMethods = new ReferenceOpenHashSet<>();
     for (KmFunction kmFunction : container.getFunctions()) {
       KotlinFunctionInfo kotlinFunctionInfo =
           KotlinFunctionInfo.create(kmFunction, factory, reporter);

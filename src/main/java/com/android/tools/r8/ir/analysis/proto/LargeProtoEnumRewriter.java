@@ -56,12 +56,11 @@ import com.android.tools.r8.profile.rewriting.ProfileCollectionAdditions;
 import com.android.tools.r8.utils.StringDiagnostic;
 import com.android.tools.r8.utils.ThreadUtils;
 import com.android.tools.r8.utils.internal.ListUtils;
-import com.android.tools.r8.utils.internal.SetUtils;
 import com.android.tools.r8.utils.internal.exceptions.Unimplemented;
 import com.android.tools.r8.utils.timing.Timing;
-import com.google.common.collect.Sets;
 import it.unimi.dsi.fastutil.ints.Int2ReferenceLinkedOpenHashMap;
 import it.unimi.dsi.fastutil.ints.Int2ReferenceMap;
+import it.unimi.dsi.fastutil.objects.ReferenceOpenHashSet;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.IdentityHashMap;
@@ -158,7 +157,7 @@ public class LargeProtoEnumRewriter {
 
     Map<DexField, DexField> fieldMapping = new IdentityHashMap<>();
     Map<DexMethod, DexMethod> methodMapping = new IdentityHashMap<>();
-    Set<DexType> helperInterfacesToRemove = Sets.newIdentityHashSet();
+    Set<DexType> helperInterfacesToRemove = new ReferenceOpenHashSet<>();
     ProfileCollectionAdditions profileCollectionAdditions =
         ProfileCollectionAdditions.create(appView);
 
@@ -283,7 +282,7 @@ public class LargeProtoEnumRewriter {
     // Helper interface must have at least one enum constant field of type clazz.
     // Every enum constant field <NAME> must have a corresponding <NAME>_VALUE int field
     // with a constant integer value (ConstantValue attribute).
-    Set<DexString> intFields = SetUtils.newIdentityHashSet();
+    Set<DexString> intFields = new ReferenceOpenHashSet<>();
     for (DexEncodedField field : iface.staticFields()) {
       if (field.getType().isIdenticalTo(factory.intType)) {
         intFields.add(field.getName());
@@ -515,7 +514,7 @@ public class LargeProtoEnumRewriter {
     List<DexEncodedMethod> virtualMethods = new ArrayList<>();
 
     // Constructor (String name, int ordinal, int value).
-    Set<DexMethod> originalConstructors = Sets.newIdentityHashSet();
+    Set<DexMethod> originalConstructors = new ReferenceOpenHashSet<>();
     clazz.forEachProgramInstanceInitializer(m -> originalConstructors.add(m.getReference()));
     DexMethod enumConstructor =
         factory.createInstanceInitializer(

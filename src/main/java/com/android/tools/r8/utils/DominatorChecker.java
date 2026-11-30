@@ -5,7 +5,7 @@ package com.android.tools.r8.utils;
 
 import com.android.tools.r8.ir.code.BasicBlock;
 import com.android.tools.r8.utils.internal.collections.WorkList;
-import com.google.common.collect.Sets;
+import it.unimi.dsi.fastutil.objects.ReferenceOpenHashSet;
 import java.util.Collections;
 import java.util.Set;
 
@@ -132,7 +132,7 @@ public interface DominatorChecker {
 
     // Shrink the subgraph by moving subgraphEntryBlock forward to the first block with multiple
     // successors.
-    Set<BasicBlock> headAndTailDominators = Sets.newIdentityHashSet();
+    Set<BasicBlock> headAndTailDominators = new ReferenceOpenHashSet<>();
     headAndTailDominators.add(subgraphEntryBlock);
     while (subgraphEntryBlock.hasUniqueSuccessorWithUniquePredecessor()) {
       subgraphEntryBlock = subgraphEntryBlock.getUniqueSuccessor();

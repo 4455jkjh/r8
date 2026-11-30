@@ -34,7 +34,7 @@ import com.android.tools.r8.shaking.TreePrunerConfiguration;
 import com.android.tools.r8.utils.InternalOptions;
 import com.android.tools.r8.utils.collections.ProgramMethodSet;
 import com.android.tools.r8.utils.timing.Timing;
-import com.google.common.collect.Sets;
+import it.unimi.dsi.fastutil.objects.ReferenceOpenHashSet;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.IdentityHashMap;
@@ -190,7 +190,7 @@ public class GeneratedExtensionRegistryShrinker {
 
   private void forEachClassInitializerWithRemovedExtensionFields(
       Consumer<ProgramMethod> consumer, Enqueuer.Mode modeOfInterest) {
-    Set<DexType> classesWithRemovedExtensionFieldsInModeOfInterest = Sets.newIdentityHashSet();
+    Set<DexType> classesWithRemovedExtensionFieldsInModeOfInterest = new ReferenceOpenHashSet<>();
     removedExtensionFields
         .values()
         .forEach(

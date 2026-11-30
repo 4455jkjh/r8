@@ -13,7 +13,7 @@ import com.android.tools.r8.graph.ProgramMethod;
 import com.android.tools.r8.optimize.argumentpropagation.utils.DepthFirstTopDownClassHierarchyTraversal;
 import com.android.tools.r8.utils.collections.DexMethodSignatureMap;
 import com.android.tools.r8.utils.collections.ProgramMethodSet;
-import com.google.common.collect.Sets;
+import it.unimi.dsi.fastutil.objects.ReferenceOpenHashSet;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.IdentityHashMap;
@@ -51,7 +51,7 @@ public class VirtualRootMethodsAnalysisBase extends DepthFirstTopDownClassHierar
       assert !override.getMethod().isStructurallyEqualTo(method);
       assert override.getMethod().getReference().match(method.getReference());
       if (overrides.isEmpty()) {
-        overrides = Sets.newIdentityHashSet();
+        overrides = new ReferenceOpenHashSet<>();
       }
       overrides.add(override);
       if (hasParent()) {

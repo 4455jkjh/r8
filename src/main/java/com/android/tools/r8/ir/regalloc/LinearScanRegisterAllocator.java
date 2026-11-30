@@ -51,7 +51,6 @@ import com.android.tools.r8.utils.internal.BooleanUtils;
 import com.android.tools.r8.utils.internal.IterableUtils;
 import com.android.tools.r8.utils.internal.LinkedHashSetUtils;
 import com.android.tools.r8.utils.internal.ListUtils;
-import com.android.tools.r8.utils.internal.SetUtils;
 import com.android.tools.r8.utils.internal.StringUtils;
 import com.android.tools.r8.utils.internal.exceptions.Unreachable;
 import com.android.tools.r8.utils.timing.Timing;
@@ -75,6 +74,7 @@ import it.unimi.dsi.fastutil.ints.IntSortedSet;
 import it.unimi.dsi.fastutil.objects.Reference2IntArrayMap;
 import it.unimi.dsi.fastutil.objects.Reference2IntMap;
 import it.unimi.dsi.fastutil.objects.Reference2IntOpenHashMap;
+import it.unimi.dsi.fastutil.objects.ReferenceOpenHashSet;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collection;
@@ -444,7 +444,7 @@ public class LinearScanRegisterAllocator implements RegisterAllocator {
     for (BasicBlock block : blocks) {
       InstructionListIterator instructionIterator = block.listIterator();
       Set<Value> liveLocalValues =
-          SetUtils.newIdentityHashSet(liveAtEntrySets.get(block).liveLocalValues);
+          new ReferenceOpenHashSet<>(liveAtEntrySets.get(block).liveLocalValues);
       // Skip past arguments and open argument and phi locals.
       if (isEntryBlock) {
         isEntryBlock = false;
@@ -3682,7 +3682,7 @@ public class LinearScanRegisterAllocator implements RegisterAllocator {
 
   private void ensureUniqueArgumentsToInvokeRangeInstructions(
       Invoke invoke, InstructionListIterator instructionIterator) {
-    Set<Value> seen = Sets.newIdentityHashSet();
+    Set<Value> seen = new ReferenceOpenHashSet<>();
     for (int argumentIndex = 0; argumentIndex < invoke.arguments().size(); argumentIndex++) {
       Value argument = invoke.getArgument(argumentIndex);
       if (seen.add(argument)) {
@@ -3801,7 +3801,7 @@ public class LinearScanRegisterAllocator implements RegisterAllocator {
       // TODO(b/468253695): Strictly speaking we should only need to collect constrained uses.
       //  Doing so could lead to slightly smaller code, but this is not much of a priority since
       //  this should only occur with instrumented bytecode that is not meant to be run in prod.
-      Set<Instruction> dominatedUsers = Sets.newIdentityHashSet();
+      Set<Instruction> dominatedUsers = new ReferenceOpenHashSet<>();
       Map<Phi, IntList> dominatedPhiUsers = new IdentityHashMap<>();
       if (thisValue.collectUsersDominatedByInstruction(
           dominatorTree, dominatedUsers, dominatedPhiUsers, invoke)) {

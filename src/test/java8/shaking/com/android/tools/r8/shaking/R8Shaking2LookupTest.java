@@ -20,7 +20,7 @@ import com.android.tools.r8.graph.DexItemFactory;
 import com.android.tools.r8.graph.DirectMappedDexApplication;
 import com.android.tools.r8.graph.ImmediateAppSubtypingInfo;
 import com.google.common.collect.ImmutableList;
-import com.google.common.collect.Sets;
+import it.unimi.dsi.fastutil.objects.ReferenceOpenHashSet;
 import java.io.IOException;
 import java.util.Set;
 import java.util.concurrent.ExecutionException;
@@ -66,7 +66,7 @@ public class R8Shaking2LookupTest extends TestBase {
   }
 
   private Set<DexClass> getTransitiveProgramSubclasses(DexClass clazz) {
-    Set<DexClass> subclasses = Sets.newIdentityHashSet();
+    Set<DexClass> subclasses = new ReferenceOpenHashSet<>();
     subtypingInfo.forEachTransitiveSubclass(clazz, subclasses::add);
     return subclasses;
   }

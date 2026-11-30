@@ -55,7 +55,7 @@ import com.android.tools.r8.utils.internal.Box;
 import com.android.tools.r8.utils.internal.ObjectUtils;
 import com.android.tools.r8.utils.internal.collections.PredicateSet;
 import com.android.tools.r8.utils.timing.Timing;
-import com.google.common.collect.Sets;
+import it.unimi.dsi.fastutil.objects.ReferenceOpenHashSet;
 import java.util.ArrayList;
 import java.util.IdentityHashMap;
 import java.util.List;
@@ -72,7 +72,7 @@ public class GeneratedMessageLiteBuilderShrinker {
   private final boolean enableAggressiveBuilderOptimization;
 
   private final Map<DexProgramClass, ProgramMethod> builders = new IdentityHashMap<>();
-  private final Set<DexMethod> bypassClinitForInlining = Sets.newIdentityHashSet();
+  private final Set<DexMethod> bypassClinitForInlining = new ReferenceOpenHashSet<>();
 
   GeneratedMessageLiteBuilderShrinker(
       AppView<? extends AppInfoWithClassHierarchy> appView, ProtoReferences references) {
@@ -140,7 +140,7 @@ public class GeneratedMessageLiteBuilderShrinker {
   }
 
   public FixpointEnqueuerAnalysis createEnqueuerAnalysis() {
-    Set<DexProgramClass> seen = Sets.newIdentityHashSet();
+    Set<DexProgramClass> seen = new ReferenceOpenHashSet<>();
     return new FixpointEnqueuerAnalysis() {
 
       @Override

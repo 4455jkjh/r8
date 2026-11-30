@@ -23,7 +23,7 @@ import com.android.tools.r8.graph.CfCode;
 import com.android.tools.r8.graph.CfCode.LocalVariableInfo;
 import com.android.tools.r8.utils.codeinspector.CodeInspector;
 import com.android.tools.r8.utils.codeinspector.MethodSubject;
-import com.google.common.collect.Sets;
+import it.unimi.dsi.fastutil.objects.ReferenceOpenHashSet;
 import java.util.List;
 import java.util.Set;
 import java.util.function.Predicate;
@@ -191,7 +191,7 @@ public class CfPointerChasePhiSwapTest extends TestBase {
 
   // Counts `store n` immediately followed by `load n` without incoming control flow in between.
   private static int countStoreLoadOfSameSlot(CfCode code) {
-    Set<CfInstruction> targets = Sets.newIdentityHashSet();
+    Set<CfInstruction> targets = new ReferenceOpenHashSet<>();
     for (CfTryCatch tryCatch : code.getTryCatchRanges()) {
       targets.addAll(tryCatch.getTargets());
     }

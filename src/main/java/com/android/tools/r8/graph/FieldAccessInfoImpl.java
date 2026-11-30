@@ -12,7 +12,7 @@ import com.android.tools.r8.utils.collections.ProgramMethodSet;
 import com.android.tools.r8.utils.internal.BitUtils;
 import com.android.tools.r8.utils.internal.ObjectUtils;
 import com.android.tools.r8.utils.internal.exceptions.Unreachable;
-import com.google.common.collect.Sets;
+import it.unimi.dsi.fastutil.objects.ReferenceOpenHashSet;
 import java.util.Map;
 import java.util.Set;
 import java.util.function.Consumer;
@@ -144,7 +144,7 @@ public class FieldAccessInfoImpl implements MutableFieldAccessInfo {
   public void forEachIndirectAccess(Consumer<DexField> consumer) {
     // There can be indirect reads and writes of the same field reference, so we need to keep track
     // of the previously-seen indirect accesses to avoid reporting duplicates.
-    Set<DexField> visited = Sets.newIdentityHashSet();
+    Set<DexField> visited = new ReferenceOpenHashSet<>();
     forEachIndirectAccess(consumer, readsWithContexts, visited);
     forEachIndirectAccess(consumer, writesWithContexts, visited);
   }

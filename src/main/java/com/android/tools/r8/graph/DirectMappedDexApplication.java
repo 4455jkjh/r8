@@ -14,13 +14,12 @@ import com.android.tools.r8.graph.lens.GraphLens;
 import com.android.tools.r8.keepanno.ast.KeepDeclaration;
 import com.android.tools.r8.naming.ClassNameMapper;
 import com.android.tools.r8.utils.InternalOptions;
-import com.android.tools.r8.utils.internal.SetUtils;
 import com.android.tools.r8.utils.timing.Timing;
 import com.google.common.collect.Comparators;
 import com.google.common.collect.ImmutableCollection;
 import com.google.common.collect.ImmutableList;
 import com.google.common.collect.ImmutableMap;
-import com.google.common.collect.Sets;
+import it.unimi.dsi.fastutil.objects.ReferenceOpenHashSet;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Collections;
@@ -121,8 +120,8 @@ public class DirectMappedDexApplication extends DexApplication {
   public void setSortedProgramClasses(List<DexProgramClass> sortedProgramClasses) {
     assert !programClassesSorted;
     assert sortedProgramClasses.size() == programClasses.size();
-    assert SetUtils.newIdentityHashSet(sortedProgramClasses)
-        .equals(SetUtils.newIdentityHashSet(programClasses));
+    assert new ReferenceOpenHashSet<>(sortedProgramClasses)
+        .equals(new ReferenceOpenHashSet<>(programClasses));
     assert Comparators.isInOrder(sortedProgramClasses, CLASS_COMPARATOR);
     this.programClasses = ImmutableList.copyOf(sortedProgramClasses);
     this.programClassesSorted = true;
@@ -298,7 +297,7 @@ public class DirectMappedDexApplication extends DexApplication {
     private List<KeepDeclaration> keepDeclarations = Collections.emptyList();
 
     private List<DexClasspathClass> pendingClasspathClasses = new ArrayList<>();
-    private final Set<DexType> pendingClasspathRemovalIfPresent = Sets.newIdentityHashSet();
+    private final Set<DexType> pendingClasspathRemovalIfPresent = new ReferenceOpenHashSet<>();
     private boolean hasReplacedOrRemovedClasspathClasses = false;
 
     Builder(LazyLoadedDexApplication application, AllClasses allClasses) {

@@ -14,8 +14,8 @@ import com.android.tools.r8.shaking.KeepInfo.Builder;
 import com.android.tools.r8.shaking.KeepInfoCollectionExported.KeepAnnotationCollectionInfoExported;
 import com.android.tools.r8.shaking.KeepReason.ReflectiveUseFrom;
 import com.android.tools.r8.utils.InternalOptions;
-import com.android.tools.r8.utils.internal.SetUtils;
 import com.android.tools.r8.utils.internal.collections.SingletonIdentitySet;
+import it.unimi.dsi.fastutil.objects.ReferenceOpenHashSet;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.HashSet;
@@ -752,7 +752,7 @@ public abstract class KeepInfo<B extends Builder<B, K>, K extends KeepInfo<B, K>
         ProguardKeepRuleBase existing =
             ((SingletonIdentitySet<ProguardKeepRuleBase>) rules).getElement();
         if (existing != rule) {
-          Set<ProguardKeepRuleBase> set = SetUtils.newIdentityHashSet(4);
+          Set<ProguardKeepRuleBase> set = new ReferenceOpenHashSet<>(4);
           set.add(existing);
           set.add(rule);
           rules = set;

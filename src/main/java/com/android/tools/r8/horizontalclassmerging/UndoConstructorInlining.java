@@ -48,13 +48,13 @@ import com.android.tools.r8.utils.collections.ProgramMethodSet;
 import com.android.tools.r8.utils.internal.ArrayUtils;
 import com.android.tools.r8.utils.internal.ListUtils;
 import com.android.tools.r8.utils.internal.ObjectUtils;
-import com.android.tools.r8.utils.internal.SetUtils;
 import com.android.tools.r8.utils.internal.collections.WorkList;
 import com.android.tools.r8.utils.timing.Timing;
 import it.unimi.dsi.fastutil.ints.Int2ReferenceMap;
 import it.unimi.dsi.fastutil.ints.Int2ReferenceOpenHashMap;
 import it.unimi.dsi.fastutil.objects.Reference2IntMap;
 import it.unimi.dsi.fastutil.objects.Reference2IntOpenHashMap;
+import it.unimi.dsi.fastutil.objects.ReferenceOpenHashSet;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Comparator;
@@ -456,7 +456,7 @@ public class UndoConstructorInlining {
 
     private void commitPendingConstructors() {
       Set<StronglyConnectedComponent> uniqueStronglyConnectedComponents =
-          SetUtils.newIdentityHashSet(stronglyConnectedComponents.values());
+          new ReferenceOpenHashSet<>(stronglyConnectedComponents.values());
       uniqueStronglyConnectedComponents.forEach(
           StronglyConnectedComponent::commitPendingConstructors);
     }

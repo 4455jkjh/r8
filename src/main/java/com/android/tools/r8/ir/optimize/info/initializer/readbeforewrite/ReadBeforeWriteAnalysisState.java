@@ -13,8 +13,7 @@ import com.android.tools.r8.ir.analysis.framework.intraprocedural.AbstractState;
 import com.android.tools.r8.ir.analysis.framework.intraprocedural.TransferFunctionResult;
 import com.android.tools.r8.ir.code.Value;
 import com.android.tools.r8.utils.internal.ObjectUtils;
-import com.android.tools.r8.utils.internal.SetUtils;
-import com.google.common.collect.Sets;
+import it.unimi.dsi.fastutil.objects.ReferenceOpenHashSet;
 import java.util.Collection;
 import java.util.Collections;
 import java.util.Objects;
@@ -104,7 +103,7 @@ public class ReadBeforeWriteAnalysisState extends AbstractState<ReadBeforeWriteA
       return this;
     }
     Set<DexEncodedField> newWrittenBeforeReadSet =
-        SetUtils.newIdentityHashSet(writtenBeforeReadSet.size() + 1);
+        new ReferenceOpenHashSet<>(writtenBeforeReadSet.size() + 1);
     newWrittenBeforeReadSet.addAll(writtenBeforeReadSet);
     newWrittenBeforeReadSet.add(field);
     return stateFactory.create(
@@ -124,7 +123,7 @@ public class ReadBeforeWriteAnalysisState extends AbstractState<ReadBeforeWriteA
       return this;
     }
     Set<DexEncodedField> newReadBeforeWriteSet =
-        SetUtils.newIdentityHashSet(readBeforeWriteSet.size() + 1);
+        new ReferenceOpenHashSet<>(readBeforeWriteSet.size() + 1);
     newReadBeforeWriteSet.addAll(readBeforeWriteSet);
     newReadBeforeWriteSet.add(field);
     return stateFactory.create(
@@ -145,7 +144,7 @@ public class ReadBeforeWriteAnalysisState extends AbstractState<ReadBeforeWriteA
     if (thisAliases.contains(thisAlias)) {
       return this;
     }
-    Set<Value> newThisAliases = SetUtils.newIdentityHashSet(thisAliases.size() + 1);
+    Set<Value> newThisAliases = new ReferenceOpenHashSet<>(thisAliases.size() + 1);
     newThisAliases.addAll(thisAliases);
     newThisAliases.add(thisAlias);
     return stateFactory.create(
@@ -157,7 +156,7 @@ public class ReadBeforeWriteAnalysisState extends AbstractState<ReadBeforeWriteA
     if (thisAliases.containsAll(otherThisAliases)) {
       return this;
     }
-    Set<Value> newThisAliases = Sets.newIdentityHashSet();
+    Set<Value> newThisAliases = new ReferenceOpenHashSet<>();
     newThisAliases.addAll(thisAliases);
     newThisAliases.addAll(otherThisAliases);
     return stateFactory.create(
@@ -241,7 +240,7 @@ public class ReadBeforeWriteAnalysisState extends AbstractState<ReadBeforeWriteA
     if (otherSet.size() > set.size() && otherSet.containsAll(set)) {
       return otherSet;
     }
-    Set<T> union = Sets.newIdentityHashSet();
+    Set<T> union = new ReferenceOpenHashSet<>();
     union.addAll(set);
     union.addAll(otherSet);
     return union;
@@ -257,7 +256,7 @@ public class ReadBeforeWriteAnalysisState extends AbstractState<ReadBeforeWriteA
     if (otherSet.size() < set.size() && set.containsAll(otherSet)) {
       return otherSet;
     }
-    Set<T> intersection = Sets.newIdentityHashSet();
+    Set<T> intersection = new ReferenceOpenHashSet<>();
     for (T element : set) {
       if (otherSet.contains(element)) {
         intersection.add(element);

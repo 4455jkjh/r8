@@ -8,6 +8,7 @@ import com.android.tools.r8.graph.AppView;
 import com.android.tools.r8.graph.DexMember;
 import com.google.common.collect.Sets;
 import com.google.common.collect.Sets.SetView;
+import it.unimi.dsi.fastutil.objects.ReferenceOpenHashSet;
 import java.util.Set;
 
 public class KotlinMetadataMembersTracker {
@@ -17,7 +18,8 @@ public class KotlinMetadataMembersTracker {
   private final Set<DexMember<?, ?>> references;
 
   public KotlinMetadataMembersTracker(AppView<?> appView) {
-    references = appView.options().testing.enableTestAssertions ? Sets.newIdentityHashSet() : null;
+    references =
+        appView.options().testing.enableTestAssertions ? new ReferenceOpenHashSet<>() : null;
   }
 
   public void add(DexMember<?, ?> reference) {

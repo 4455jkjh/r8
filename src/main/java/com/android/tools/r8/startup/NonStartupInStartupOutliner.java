@@ -29,7 +29,7 @@ import com.android.tools.r8.shaking.KeepMethodInfo.Joiner;
 import com.android.tools.r8.utils.ThreadUtils;
 import com.android.tools.r8.utils.collections.ProgramMethodSet;
 import com.android.tools.r8.utils.timing.Timing;
-import com.google.common.collect.Sets;
+import it.unimi.dsi.fastutil.objects.ReferenceOpenHashSet;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
@@ -229,7 +229,7 @@ public class NonStartupInStartupOutliner {
       ProgramMethodSet monomorphicVirtualMethods,
       ProcessorContext processorContext,
       ProfileCollectionAdditions profileCollectionAdditions) {
-    Set<DexEncodedMethod> methodsToRemove = Sets.newIdentityHashSet();
+    Set<DexEncodedMethod> methodsToRemove = new ReferenceOpenHashSet<>();
     for (ProgramMethod method : methodsToOutline) {
       MethodProcessingContext methodProcessingContext =
           processorContext.createMethodProcessingContext(method);

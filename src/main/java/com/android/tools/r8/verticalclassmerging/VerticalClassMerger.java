@@ -29,10 +29,10 @@ import com.android.tools.r8.shaking.KeepClassInfo.Joiner;
 import com.android.tools.r8.shaking.KeepInfoCollection;
 import com.android.tools.r8.utils.InternalOptions;
 import com.android.tools.r8.utils.ThreadUtils;
-import com.android.tools.r8.utils.internal.SetUtils;
 import com.android.tools.r8.utils.internal.ThrowingAction;
 import com.android.tools.r8.utils.timing.Timing;
 import com.google.common.collect.Streams;
+import it.unimi.dsi.fastutil.objects.ReferenceOpenHashSet;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.List;
@@ -285,7 +285,7 @@ public class VerticalClassMerger {
               PrunedItems.builder()
                   .setRemovedClasses(verticallyMergedClasses.getSources())
                   .setRemovedMethods(
-                      SetUtils.newIdentityHashSet(
+                      new ReferenceOpenHashSet<>(
                           verticalClassMergerResult.getAbstractShadowedMethods()))
                   .build());
           for (DexType target : verticallyMergedClasses.getTargets()) {

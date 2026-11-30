@@ -23,8 +23,8 @@ import com.android.tools.r8.utils.internal.StringUtils;
 import com.android.tools.r8.utils.timing.Timing;
 import com.google.common.collect.ImmutableList;
 import com.google.common.collect.ImmutableMap;
-import com.google.common.collect.Sets;
 import com.google.common.io.ByteStreams;
+import it.unimi.dsi.fastutil.objects.ReferenceOpenHashSet;
 import java.io.IOException;
 import java.nio.charset.Charset;
 import java.nio.charset.StandardCharsets;
@@ -69,7 +69,7 @@ public class AppServices {
 
   public Set<DexType> computeAllServiceImplementations() {
     assert verifyRewrittenWithLens();
-    Set<DexType> serviceImplementations = Sets.newIdentityHashSet();
+    Set<DexType> serviceImplementations = new ReferenceOpenHashSet<>();
     services.forEach(
         (serviceType, featureSplitListMap) ->
             featureSplitListMap.forEach(

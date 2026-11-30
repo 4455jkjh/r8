@@ -16,7 +16,7 @@ import com.android.tools.r8.ir.code.StaticPut;
 import com.android.tools.r8.ir.code.Value;
 import com.android.tools.r8.ir.conversion.MethodProcessor;
 import com.android.tools.r8.shaking.AppInfoWithLiveness;
-import com.google.common.collect.Sets;
+import it.unimi.dsi.fastutil.objects.ReferenceOpenHashSet;
 import java.util.Set;
 
 public class ClassInitializerSideEffectAnalysis {
@@ -48,7 +48,7 @@ public class ClassInitializerSideEffectAnalysis {
     boolean controlFlowRequiredToBeIndependentOfControlFlow = false;
     // The set of values that must be independent of the environment in order for this class
     // initializer to be postponeable.
-    Set<Value> valuesRequiredToBeIndependentOfEnvironment = Sets.newIdentityHashSet();
+    Set<Value> valuesRequiredToBeIndependentOfEnvironment = new ReferenceOpenHashSet<>();
     for (Instruction instruction : code.instructions()) {
       // Array stores are observable if they mutate a non-local array or if they may throw.
       if (instruction.isArrayPut()) {

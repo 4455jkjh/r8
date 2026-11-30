@@ -40,7 +40,7 @@ import com.android.tools.r8.utils.InternalOptions;
 import com.android.tools.r8.utils.StringDiagnostic;
 import com.android.tools.r8.utils.collections.ProgramMethodSet;
 import com.android.tools.r8.utils.internal.structural.Ordered;
-import com.google.common.collect.Sets;
+import it.unimi.dsi.fastutil.objects.ReferenceOpenHashSet;
 import java.util.Collections;
 import java.util.Map;
 import java.util.Set;
@@ -85,7 +85,7 @@ public abstract class InterfaceMethodRewriter {
   private final InterfaceDesugaringSyntheticHelper helper;
   private final InterfaceDesugaringSyntheticHelper subCompilationHelper;
   // The emulatedMethod set is there to avoid doing the emulated look-up too often.
-  private final Set<DexString> emulatedMethods = Sets.newIdentityHashSet();
+  private final Set<DexString> emulatedMethods = new ReferenceOpenHashSet<>();
 
   // All forwarding methods and all throwing methods generated during desugaring.
   private final ProgramMethodSet synthesizedMethods = ProgramMethodSet.createConcurrent();

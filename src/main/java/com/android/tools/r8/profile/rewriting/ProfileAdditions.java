@@ -20,6 +20,7 @@ import com.android.tools.r8.profile.AbstractProfileRule;
 import com.android.tools.r8.utils.internal.SetUtils;
 import com.android.tools.r8.utils.internal.collections.WorkList;
 import com.google.common.collect.Sets;
+import it.unimi.dsi.fastutil.objects.ReferenceOpenHashSet;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.Comparator;
@@ -409,7 +410,7 @@ public abstract class ProfileAdditions<
     }
 
     public boolean verifyNoCycles() {
-      Set<DexMethod> seen = Sets.newIdentityHashSet();
+      Set<DexMethod> seen = new ReferenceOpenHashSet<>();
       for (DexMethod method : successors.keySet()) {
         if (seen.add(method)) {
           seen.addAll(verifyNoCyclesStartingFrom(method));
@@ -419,8 +420,8 @@ public abstract class ProfileAdditions<
     }
 
     public Set<DexMethod> verifyNoCyclesStartingFrom(DexMethod root) {
-      Set<DexMethod> seen = Sets.newIdentityHashSet();
-      Set<DexMethod> stack = Sets.newIdentityHashSet();
+      Set<DexMethod> seen = new ReferenceOpenHashSet<>();
+      Set<DexMethod> stack = new ReferenceOpenHashSet<>();
       WorkList<DexMethod> worklist = WorkList.newIdentityWorkList(root);
       worklist.process(
           current -> {

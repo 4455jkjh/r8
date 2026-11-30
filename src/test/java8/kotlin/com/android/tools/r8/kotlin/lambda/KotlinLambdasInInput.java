@@ -74,7 +74,7 @@ public class KotlinLambdasInInput {
   }
 
   public Set<ClassReference> getAllLambdas() {
-    return SetUtils.newIdentityHashSet(jStyleLambdas, kStyleLambdas);
+    return SetUtils.newReferenceOpenHashSet(jStyleLambdas, kStyleLambdas);
   }
 
   public Set<ClassReference> getJStyleLambdas() {

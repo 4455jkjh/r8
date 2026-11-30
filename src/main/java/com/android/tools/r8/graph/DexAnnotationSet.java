@@ -15,7 +15,7 @@ import com.android.tools.r8.utils.internal.ArrayUtils;
 import com.android.tools.r8.utils.structural.StructuralItem;
 import com.android.tools.r8.utils.structural.StructuralMapping;
 import com.android.tools.r8.utils.structural.StructuralSpecification;
-import com.google.common.collect.Sets;
+import it.unimi.dsi.fastutil.objects.ReferenceOpenHashSet;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Set;
@@ -79,7 +79,7 @@ public class DexAnnotationSet extends CachedHashValueDexItem
   }
 
   public static DexType findDuplicateEntryType(List<DexAnnotation> annotations) {
-    Set<DexType> seenTypes = Sets.newIdentityHashSet();
+    Set<DexType> seenTypes = new ReferenceOpenHashSet<>();
     for (DexAnnotation annotation : annotations) {
       // This is only reachable from DEX where type annotations are not supported.
       assert !annotation.isTypeAnnotation();

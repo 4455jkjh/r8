@@ -18,7 +18,7 @@ import com.android.tools.r8.ir.code.IRCode;
 import com.android.tools.r8.ir.code.Instruction;
 import com.android.tools.r8.ir.code.InvokeDirect;
 import com.android.tools.r8.ir.optimize.info.initializer.InstanceInitializerInfo;
-import com.google.common.collect.Sets;
+import it.unimi.dsi.fastutil.objects.ReferenceOpenHashSet;
 import java.util.Collections;
 import java.util.Set;
 
@@ -53,7 +53,7 @@ public class LibraryMethodOverrideAnalysis {
 
   private static Set<DexType> getClassesWithLibraryMethodOverrides(
       AppView<AppInfoWithLiveness> appView) {
-    Set<DexType> classesWithLibraryMethodOverrides = Sets.newIdentityHashSet();
+    Set<DexType> classesWithLibraryMethodOverrides = new ReferenceOpenHashSet<>();
     TopDownClassHierarchyTraversal.forProgramClasses(appView)
         .visit(
             appView.appInfo().classes(),

@@ -19,7 +19,7 @@ import com.android.tools.r8.ir.code.Value;
 import com.android.tools.r8.ir.conversion.MethodProcessor;
 import com.android.tools.r8.ir.conversion.passes.result.CodeRewriterResult;
 import com.android.tools.r8.ir.optimize.AffectedValues;
-import com.google.common.collect.Sets;
+import it.unimi.dsi.fastutil.objects.ReferenceOpenHashSet;
 import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.Set;
@@ -58,7 +58,7 @@ public class MergeBranches extends CodeRewriterPass<AppInfo> {
     Map<BasicBlock, BranchToMerge> branchesToMerge = new LinkedHashMap<>();
     // Collects the set of "target join blocks" that will receive new phis as a result of
     // eliminating branches earlier in the code.
-    Set<BasicBlock> blocksReceivingPhis = Sets.newIdentityHashSet();
+    Set<BasicBlock> blocksReceivingPhis = new ReferenceOpenHashSet<>();
     for (BasicBlock block : code.topologicallySortedBlocks()) {
       // Check if the block starts with an If instruction. This rules out that the block contains
       // any other instructions that would be skipped when bypassing this block.

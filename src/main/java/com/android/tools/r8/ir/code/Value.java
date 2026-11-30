@@ -42,9 +42,9 @@ import com.android.tools.r8.utils.internal.ObjectUtils;
 import com.android.tools.r8.utils.internal.exceptions.Unreachable;
 import com.google.common.base.Predicates;
 import com.google.common.collect.ImmutableSet;
-import com.google.common.collect.Sets;
 import it.unimi.dsi.fastutil.ints.IntArrayList;
 import it.unimi.dsi.fastutil.ints.IntList;
+import it.unimi.dsi.fastutil.objects.ReferenceOpenHashSet;
 import java.util.Collections;
 import java.util.Iterator;
 import java.util.LinkedList;
@@ -157,7 +157,7 @@ public class Value implements Comparable<Value>, InstructionOrValue {
   private static class DebugData {
 
     final DebugLocalInfo local;
-    Set<Instruction> users = Sets.newIdentityHashSet();
+    Set<Instruction> users = new ReferenceOpenHashSet<>();
 
     DebugData(DebugLocalInfo local) {
       this.local = local;
@@ -377,7 +377,7 @@ public class Value implements Comparable<Value>, InstructionOrValue {
   }
 
   public Set<Instruction> aliasedUsers(AliasedValueConfiguration configuration) {
-    Set<Instruction> users = Sets.newIdentityHashSet();
+    Set<Instruction> users = new ReferenceOpenHashSet<>();
     collectAliasedUsersViaAssume(configuration, this, users);
     return users;
   }
@@ -445,7 +445,7 @@ public class Value implements Comparable<Value>, InstructionOrValue {
   }
 
   public Set<BasicBlock> uniquePhiUserBlocks() {
-    Set<BasicBlock> ret = Sets.newIdentityHashSet();
+    Set<BasicBlock> ret = new ReferenceOpenHashSet<>();
     for (Phi phi : phiUsers) {
       ret.add(phi.getBlock());
     }
@@ -1628,7 +1628,7 @@ public class Value implements Comparable<Value>, InstructionOrValue {
     if (isPhi()) {
       Phi self = this.asPhi();
       if (seen == null) {
-        seen = Sets.newIdentityHashSet();
+        seen = new ReferenceOpenHashSet<>();
       }
       if (seen.contains(self)) {
         return true;

@@ -55,7 +55,7 @@ import com.google.common.base.Predicate;
 import com.google.common.collect.ImmutableList;
 import com.google.common.collect.ImmutableMap;
 import com.google.common.collect.Iterables;
-import com.google.common.collect.Sets;
+import it.unimi.dsi.fastutil.objects.ReferenceOpenHashSet;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Collections;
@@ -231,7 +231,7 @@ public class SyntheticItems {
   private final GlobalSyntheticsStrategy globalSyntheticsStrategy;
 
   public Set<DexType> collectSyntheticsFromContext(DexType context) {
-    Set<DexType> result = Sets.newIdentityHashSet();
+    Set<DexType> result = new ReferenceOpenHashSet<>();
     internalCollectSyntheticsFromContext(context, committed, result);
     internalCollectSyntheticsFromContext(context, finalized, result);
     return result;
@@ -325,7 +325,7 @@ public class SyntheticItems {
               Set<DexType> old =
                   rewritten.put(
                       namingLens.lookupType(global, factory),
-                      SetUtils.mapIdentityHashSet(
+                      SetUtils.mapReferenceOpenHashSet(
                           contexts, c -> namingLens.lookupType(c, factory)));
               assert old == null;
             });

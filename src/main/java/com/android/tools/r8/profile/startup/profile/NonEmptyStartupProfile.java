@@ -31,7 +31,7 @@ public class NonEmptyStartupProfile extends StartupProfile {
     assert !startupRules.isEmpty();
     this.startupClasses =
         SetUtils.unmodifiableForTesting(
-            SetUtils.mapIdentityHashSet(startupRules.keySet(), DexReference::getContextType));
+            SetUtils.mapReferenceOpenHashSet(startupRules.keySet(), DexReference::getContextType));
     this.startupRules = MapUtils.unmodifiableForTesting(startupRules);
   }
 

@@ -37,7 +37,7 @@ import com.android.tools.r8.ir.synthetic.NewInstanceSourceCode;
 import com.android.tools.r8.shaking.ComputeApiLevelUseRegistry;
 import com.android.tools.r8.utils.AndroidApiLevel;
 import com.google.common.collect.ImmutableSet;
-import com.google.common.collect.Sets;
+import it.unimi.dsi.fastutil.objects.ReferenceOpenHashSet;
 import java.util.IdentityHashMap;
 import java.util.List;
 import java.util.Map;
@@ -133,7 +133,7 @@ public class InstanceInitializerOutliner extends CodeRewriterPass<AppInfo> {
     // TODO(b/244284945): If we know that arguments to an init cannot change class initializer
     //  semantics we can avoid inserting the NewInstance outline.
     iterator = code.instructionListIterator();
-    Set<Value> newOutValues = Sets.newIdentityHashSet();
+    Set<Value> newOutValues = new ReferenceOpenHashSet<>();
     while (iterator.hasNext()) {
       Instruction instruction = iterator.next();
       if (!instruction.isNewInstance()) {

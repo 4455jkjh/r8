@@ -10,7 +10,7 @@ import com.android.tools.r8.graph.DexType;
 import com.android.tools.r8.shaking.ProguardClassFilter;
 import com.android.tools.r8.shaking.ProguardClassNameList;
 import com.android.tools.r8.utils.InternalOptions;
-import com.google.common.collect.Sets;
+import it.unimi.dsi.fastutil.objects.ReferenceOpenHashSet;
 import java.util.IdentityHashMap;
 import java.util.List;
 import java.util.Map;
@@ -41,7 +41,7 @@ public class NonEmptyDontWarnConfiguration extends DontWarnConfiguration {
 
   private synchronized boolean recordMatch(ProguardClassNameList dontWarnPattern, DexType type) {
     matchedDontWarnPatterns
-        .computeIfAbsent(dontWarnPattern, ignore -> Sets.newIdentityHashSet())
+        .computeIfAbsent(dontWarnPattern, ignore -> new ReferenceOpenHashSet<>())
         .add(type);
     return true;
   }

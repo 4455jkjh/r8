@@ -26,7 +26,7 @@ import com.android.tools.r8.utils.internal.collections.DisjointSets;
 import com.android.tools.r8.utils.timing.Timing;
 import com.google.common.base.Equivalence;
 import com.google.common.base.Equivalence.Wrapper;
-import com.google.common.collect.Sets;
+import it.unimi.dsi.fastutil.objects.ReferenceOpenHashSet;
 import java.io.PrintStream;
 import java.util.ArrayList;
 import java.util.Comparator;
@@ -708,8 +708,8 @@ class InterfaceMethodNameMinifier {
   private boolean verifyAllMethodsAreRepresentedIn(List<DexClassAndMethod> groups) {
     Set<Wrapper<DexClassAndMethod>> unifiedMethods = new HashSet<>(groups.size());
     groups.forEach(group -> unifiedMethods.add(equivalence.wrap(group)));
-    Set<DexEncodedMethod> unifiedSeen = Sets.newIdentityHashSet();
-    Set<DexEncodedMethod> seen = Sets.newIdentityHashSet();
+    Set<DexEncodedMethod> unifiedSeen = new ReferenceOpenHashSet<>();
+    Set<DexEncodedMethod> seen = new ReferenceOpenHashSet<>();
     globalStateMap.forEach(
         (representative, value) ->
             value.methodStates.forEachKey(

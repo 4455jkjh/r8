@@ -14,7 +14,7 @@ import com.android.tools.r8.graph.ThrowNullCode;
 import com.android.tools.r8.profile.startup.profile.StartupProfile;
 import com.android.tools.r8.startup.diagnostic.MissingStartupProfileItemsDiagnostic;
 import com.android.tools.r8.utils.InternalOptions;
-import com.google.common.collect.Sets;
+import it.unimi.dsi.fastutil.objects.ReferenceOpenHashSet;
 import java.util.Set;
 
 public class StartupCompleteness {
@@ -72,7 +72,7 @@ public class StartupCompleteness {
   }
 
   private Set<DexReference> computeStartupItems() {
-    Set<DexReference> startupItems = Sets.newIdentityHashSet();
+    Set<DexReference> startupItems = new ReferenceOpenHashSet<>();
     startupProfile.forEachRule(rule -> startupItems.add(rule.getReference()));
     return startupItems;
   }

@@ -18,7 +18,7 @@ import com.android.tools.r8.utils.internal.SetUtils;
 import com.android.tools.r8.utils.internal.TraversalContinuation;
 import com.android.tools.r8.utils.timing.Timing;
 import com.google.common.collect.ImmutableMap;
-import com.google.common.collect.Sets;
+import it.unimi.dsi.fastutil.objects.ReferenceOpenHashSet;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Collection;
@@ -130,7 +130,7 @@ class FieldNameMinifier {
               }
               if (clazz.isInterface()) {
                 frontierStatesForInterfaces.put(
-                    clazz.type, SetUtils.newIdentityHashSet(reservationState));
+                    clazz.type, SetUtils.newReferenceOpenHashSet(reservationState));
               }
               // Include all reservations from super frontier states. This will propagate reserved
               // names for interfaces down to implementing subtypes.
@@ -282,7 +282,7 @@ class FieldNameMinifier {
 
     private final FieldNameMinifier minifier;
     private final AppView<AppInfoWithLiveness> appView;
-    private final Set<DexType> visited = Sets.newIdentityHashSet();
+    private final Set<DexType> visited = new ReferenceOpenHashSet<>();
 
     InterfacePartitioning(FieldNameMinifier minifier) {
       this.minifier = minifier;

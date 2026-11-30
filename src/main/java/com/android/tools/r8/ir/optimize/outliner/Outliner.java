@@ -85,7 +85,7 @@ import com.android.tools.r8.utils.internal.exceptions.Unreachable;
 import com.android.tools.r8.utils.timing.Timing;
 import com.google.common.collect.ImmutableList;
 import com.google.common.collect.Iterables;
-import com.google.common.collect.Sets;
+import it.unimi.dsi.fastutil.objects.ReferenceOpenHashSet;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.HashMap;
@@ -1560,7 +1560,7 @@ public class Outliner implements ReprocessingOptimization {
     int maxNumberOfInstructionsToBeConsidered =
         appView.options().outline.maxNumberOfInstructionsToBeConsidered;
     int minSize = appView.options().outline.minSize;
-    Set<BasicBlock> seenBlocks = Sets.newIdentityHashSet();
+    Set<BasicBlock> seenBlocks = new ReferenceOpenHashSet<>();
     for (BasicBlock block : code.blocks) {
       if (seenBlocks.add(block)) {
         ImmutableList.Builder<Instruction> builder = ImmutableList.builder();
@@ -1699,8 +1699,8 @@ public class Outliner implements ReprocessingOptimization {
 
   public void applyOutliningCandidate(IRCode code) {
     assert !code.context().getDefinition().getCode().isOutlineCode();
-    Set<Instruction> toRemove = Sets.newIdentityHashSet();
-    Set<Instruction> invokesToOutlineMethods = Sets.newIdentityHashSet();
+    Set<Instruction> toRemove = new ReferenceOpenHashSet<>();
+    Set<Instruction> invokesToOutlineMethods = new ReferenceOpenHashSet<>();
     getInstructions(
         appView,
         code,

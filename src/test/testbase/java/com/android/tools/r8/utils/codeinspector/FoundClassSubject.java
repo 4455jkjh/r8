@@ -49,7 +49,7 @@ import com.android.tools.r8.utils.DescriptorUtils;
 import com.android.tools.r8.utils.ZipUtils;
 import com.android.tools.r8.utils.codeinspector.CodeInspector.MappingWrapper;
 import com.android.tools.r8.utils.internal.StringUtils;
-import com.google.common.collect.Sets;
+import it.unimi.dsi.fastutil.objects.ReferenceOpenHashSet;
 import java.io.File;
 import java.io.PrintWriter;
 import java.io.StringWriter;
@@ -236,8 +236,8 @@ public class FoundClassSubject extends ClassSubject {
   public FieldSubject uniqueFieldWithOriginalName(String name, TypeReference originalType) {
     Retracer retracer = codeInspector.retrace();
     ClassReference finalReference = getFinalReference();
-    Set<FoundFieldSubject> candidates = Sets.newIdentityHashSet();
-    Set<FoundFieldSubject> sameTypeCandidates = Sets.newIdentityHashSet();
+    Set<FoundFieldSubject> candidates = new ReferenceOpenHashSet<>();
+    Set<FoundFieldSubject> sameTypeCandidates = new ReferenceOpenHashSet<>();
     for (FoundFieldSubject candidate : allFields()) {
       FieldReference fieldReference = candidate.getDexField().asFieldReference();
       // TODO(b/169882658): This if should be removed completely.

@@ -15,8 +15,8 @@ import com.android.tools.r8.utils.internal.BooleanBox;
 import com.android.tools.r8.utils.internal.Box;
 import com.android.tools.r8.utils.internal.ObjectUtils;
 import com.android.tools.r8.utils.internal.OptionalBool;
-import com.android.tools.r8.utils.internal.SetUtils;
 import com.android.tools.r8.utils.internal.collections.Pair;
+import it.unimi.dsi.fastutil.objects.ReferenceOpenHashSet;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Collection;
@@ -555,7 +555,7 @@ public class ClassTypeElement extends ReferenceTypeElement {
     }
     // In pathological cases, realloc to a set if large.
     if (types.size() > 20) {
-      types = SetUtils.newIdentityHashSet(types);
+      types = new ReferenceOpenHashSet<>(types);
     }
     type = type2;
     while (true) {

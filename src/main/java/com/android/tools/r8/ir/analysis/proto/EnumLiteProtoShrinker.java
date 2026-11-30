@@ -25,7 +25,7 @@ import com.android.tools.r8.ir.conversion.MethodConversionOptions;
 import com.android.tools.r8.shaking.AppInfoWithLiveness;
 import com.android.tools.r8.shaking.KeepInfoCollection;
 import com.android.tools.r8.utils.InternalOptions;
-import com.google.common.collect.Sets;
+import it.unimi.dsi.fastutil.objects.ReferenceOpenHashSet;
 import java.util.IdentityHashMap;
 import java.util.Map;
 import java.util.Set;
@@ -52,7 +52,7 @@ public class EnumLiteProtoShrinker {
 
   private AppView<AppInfoWithLiveness> appView;
   private ProtoReferences references;
-  private Set<DexType> deadEnumLiteMaps = Sets.newIdentityHashSet();
+  private Set<DexType> deadEnumLiteMaps = new ReferenceOpenHashSet<>();
   private final Map<DexType, DexField> protoEnumLiteValueFields = new IdentityHashMap<>();
 
   public EnumLiteProtoShrinker(AppView<AppInfoWithLiveness> appView, ProtoReferences references) {

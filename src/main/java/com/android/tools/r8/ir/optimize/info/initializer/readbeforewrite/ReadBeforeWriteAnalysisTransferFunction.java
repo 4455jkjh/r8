@@ -77,10 +77,10 @@ import com.android.tools.r8.ir.code.NewArrayFilled;
 import com.android.tools.r8.ir.code.Phi;
 import com.android.tools.r8.ir.code.Value;
 import com.android.tools.r8.ir.optimize.info.initializer.InstanceInitializerInfo;
-import com.android.tools.r8.utils.internal.SetUtils;
 import com.android.tools.r8.utils.internal.TraversalContinuation;
 import com.android.tools.r8.utils.internal.exceptions.Unreachable;
 import com.google.common.collect.Iterables;
+import it.unimi.dsi.fastutil.objects.ReferenceOpenHashSet;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Set;
@@ -312,7 +312,7 @@ public class ReadBeforeWriteAnalysisTransferFunction
               // Remove fields from the read-before-write set that are definitely written before the
               // constructor call.
               if (Iterables.any(state.writtenBeforeReadSet, newReadBeforeWriteSet::contains)) {
-                newReadBeforeWriteSet = SetUtils.newIdentityHashSet(newReadBeforeWriteSet);
+                newReadBeforeWriteSet = new ReferenceOpenHashSet<>(newReadBeforeWriteSet);
                 newReadBeforeWriteSet.removeAll(state.writtenBeforeReadSet);
               }
             } else {

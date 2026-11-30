@@ -36,10 +36,10 @@ import com.google.common.base.Equivalence;
 import com.google.common.base.Equivalence.Wrapper;
 import com.google.common.collect.ImmutableList;
 import com.google.common.collect.ImmutableSet;
-import com.google.common.collect.Sets;
 import it.unimi.dsi.fastutil.ints.Int2ReferenceMap;
 import it.unimi.dsi.fastutil.ints.IntArrayList;
 import it.unimi.dsi.fastutil.ints.IntList;
+import it.unimi.dsi.fastutil.objects.ReferenceOpenHashSet;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Collection;
@@ -1095,7 +1095,7 @@ public class BasicBlock {
     assert successor.predecessors.size() == 1; // There are no critical edges.
     assert successor.predecessors.get(0) == this;
     Set<BasicBlock> dominatedBlocks =
-        dominator.dominatedBlocks(successor, Sets.newIdentityHashSet());
+        dominator.dominatedBlocks(successor, new ReferenceOpenHashSet<>());
     for (BasicBlock dominatedBlock : dominatedBlocks) {
       dominatedBlock.cleanForRemoval(affectedValues, emptyConsumer(), dominatedBlocks::contains);
     }
@@ -2172,7 +2172,7 @@ public class BasicBlock {
    */
   @SuppressWarnings("ReferenceEquality")
   public boolean hasPathTo(BasicBlock target) {
-    Set<BasicBlock> visitedBlocks = Sets.newIdentityHashSet();
+    Set<BasicBlock> visitedBlocks = new ReferenceOpenHashSet<>();
     ArrayDeque<BasicBlock> blocks = new ArrayDeque<>();
     blocks.push(this);
 

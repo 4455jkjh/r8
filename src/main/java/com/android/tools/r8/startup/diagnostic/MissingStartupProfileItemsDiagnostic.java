@@ -14,7 +14,7 @@ import com.android.tools.r8.position.Position;
 import com.android.tools.r8.profile.startup.profile.StartupProfileClassRule;
 import com.android.tools.r8.profile.startup.profile.StartupProfileMethodRule;
 import com.android.tools.r8.utils.SystemPropertyUtils;
-import com.google.common.collect.Sets;
+import it.unimi.dsi.fastutil.objects.ReferenceOpenHashSet;
 import java.util.ArrayList;
 import java.util.Iterator;
 import java.util.List;
@@ -90,7 +90,7 @@ public class MissingStartupProfileItemsDiagnostic implements Diagnostic {
   public static class Builder {
 
     private final DexDefinitionSupplier definitions;
-    private final Set<DexReference> missingStartupItems = Sets.newIdentityHashSet();
+    private final Set<DexReference> missingStartupItems = new ReferenceOpenHashSet<>();
 
     private Origin origin;
 

@@ -22,7 +22,7 @@ import com.android.tools.r8.ir.conversion.MethodProcessor;
 import com.android.tools.r8.ir.conversion.passes.result.CodeRewriterResult;
 import com.android.tools.r8.ir.optimize.info.field.InstanceFieldInitializationInfo;
 import com.android.tools.r8.ir.optimize.info.initializer.InstanceInitializerInfo;
-import com.google.common.collect.Sets;
+import it.unimi.dsi.fastutil.objects.ReferenceOpenHashSet;
 import java.util.Set;
 
 public class KotlinValueClassUnboxBoxOptimizer extends CodeRewriterPass<AppInfoWithClassHierarchy> {
@@ -45,7 +45,7 @@ public class KotlinValueClassUnboxBoxOptimizer extends CodeRewriterPass<AppInfoW
   @Override
   protected CodeRewriterResult rewriteCode(IRCode code) {
     boolean changed = false;
-    Set<Instruction> instructionsToRemove = Sets.newIdentityHashSet();
+    Set<Instruction> instructionsToRemove = new ReferenceOpenHashSet<>();
     for (BasicBlock block : code.getBlocks()) {
       InstructionListIterator instructionIterator = block.listIterator();
       while (instructionIterator.hasNext()) {

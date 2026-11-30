@@ -126,7 +126,6 @@ import com.android.tools.r8.ir.conversion.MethodConversionOptions.MutableMethodC
 import com.android.tools.r8.naming.dexitembasedstring.NameComputationInfo;
 import com.android.tools.r8.utils.internal.collections.Pair;
 import com.android.tools.r8.utils.internal.exceptions.Unreachable;
-import com.google.common.collect.Sets;
 import it.unimi.dsi.fastutil.ints.Int2ReferenceAVLTreeMap;
 import it.unimi.dsi.fastutil.ints.Int2ReferenceMap;
 import it.unimi.dsi.fastutil.ints.Int2ReferenceOpenHashMap;
@@ -138,6 +137,7 @@ import it.unimi.dsi.fastutil.ints.IntList;
 import it.unimi.dsi.fastutil.ints.IntSet;
 import it.unimi.dsi.fastutil.objects.Reference2IntMap;
 import it.unimi.dsi.fastutil.objects.Reference2IntOpenHashMap;
+import it.unimi.dsi.fastutil.objects.ReferenceOpenHashSet;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.HashMap;
@@ -857,7 +857,7 @@ public class IRBuilder {
   }
 
   private int nonSplitPredecessorCount(BasicBlock block) {
-    Set<BasicBlock> set = Sets.newIdentityHashSet();
+    Set<BasicBlock> set = new ReferenceOpenHashSet<>();
     for (BasicBlock predecessor : block.getPredecessors()) {
       if (offsets.containsKey(predecessor)) {
         set.add(predecessor);
@@ -2413,7 +2413,7 @@ public class IRBuilder {
         assert !throwingInstructionInCurrentBlock;
         throwingInstructionInCurrentBlock = true;
         List<BasicBlock> targets = new ArrayList<>(catchHandlers.getAllTargets().size());
-        Set<BasicBlock> moveExceptionTargets = Sets.newIdentityHashSet();
+        Set<BasicBlock> moveExceptionTargets = new ReferenceOpenHashSet<>();
         catchHandlers.forEach(
             (exceptionType, targetOffset) -> {
               BasicBlock header = new BasicBlock(currentBlock.getMetadata());

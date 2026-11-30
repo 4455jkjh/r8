@@ -23,9 +23,9 @@ import com.android.tools.r8.origin.Origin;
 import com.android.tools.r8.utils.AndroidApp;
 import com.android.tools.r8.utils.codeinspector.CodeInspector;
 import com.android.tools.r8.utils.internal.exceptions.Unimplemented;
-import com.google.common.collect.Sets;
 import it.unimi.dsi.fastutil.ints.IntOpenHashSet;
 import it.unimi.dsi.fastutil.ints.IntSet;
+import it.unimi.dsi.fastutil.objects.ReferenceOpenHashSet;
 import java.util.Set;
 import org.junit.Test;
 import org.junit.runner.RunWith;
@@ -92,7 +92,7 @@ public class IdenticalCatchHandlerTest extends TestBase {
     Code code = dexClass.lookupVirtualMethod(alwaysTrue()).getCode();
     if (code.isCfCode()) {
       CfCode cfCode = code.asCfCode();
-      Set<CfLabel> targets = Sets.newIdentityHashSet();
+      Set<CfLabel> targets = new ReferenceOpenHashSet<>();
       for (CfTryCatch tryCatch : cfCode.getTryCatchRanges()) {
         targets.addAll(tryCatch.targets);
       }

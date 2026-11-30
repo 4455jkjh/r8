@@ -45,7 +45,7 @@ import com.android.tools.r8.utils.collections.ProgramMethodSet;
 import com.android.tools.r8.utils.internal.ArrayUtils;
 import com.android.tools.r8.utils.internal.ObjectUtils;
 import com.android.tools.r8.utils.timing.Timing;
-import com.google.common.collect.Sets;
+import it.unimi.dsi.fastutil.objects.ReferenceOpenHashSet;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.List;
@@ -213,7 +213,7 @@ public class ArgumentPropagatorMethodReprocessingEnqueuer {
     IRCode irCode = lirCode.buildIR(method, appView);
     AffectedValues affectedValues = new AffectedValues();
     BasicBlockIterator blocks = irCode.listIterator();
-    Set<BasicBlock> blocksToRemove = Sets.newIdentityHashSet();
+    Set<BasicBlock> blocksToRemove = new ReferenceOpenHashSet<>();
     while (blocks.hasNext()) {
       BasicBlock block = blocks.next();
       if (blocksToRemove.contains(block)) {

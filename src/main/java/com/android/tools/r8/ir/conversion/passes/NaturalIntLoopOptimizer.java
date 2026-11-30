@@ -32,8 +32,8 @@ import com.android.tools.r8.ir.conversion.passes.result.CodeRewriterResult;
 import com.android.tools.r8.ir.optimize.AffectedValues;
 import com.android.tools.r8.utils.internal.collections.WorkList;
 import com.android.tools.r8.utils.internal.exceptions.Unreachable;
-import com.google.common.collect.Sets;
 import it.unimi.dsi.fastutil.ints.IntList;
+import it.unimi.dsi.fastutil.objects.ReferenceOpenHashSet;
 import java.util.IdentityHashMap;
 import java.util.Map;
 import java.util.Set;
@@ -87,7 +87,7 @@ public class NaturalIntLoopOptimizer extends CodeRewriterPass<AppInfo> {
     replacements.forEach(
         (loopPhi, assumedValue) -> {
           BasicBlock insertionBlock = assumedValue.getBlock();
-          Set<Instruction> dominatedUsers = Sets.newIdentityHashSet();
+          Set<Instruction> dominatedUsers = new ReferenceOpenHashSet<>();
           Map<Phi, IntList> dominatedPhiUsers = new IdentityHashMap<>();
           for (Instruction user : loopPhi.uniqueUsers()) {
             if (user != assumedValue.getDefinition()
@@ -376,7 +376,7 @@ public class NaturalIntLoopOptimizer extends CodeRewriterPass<AppInfo> {
   private boolean analyzePhiUses(
       Set<BasicBlock> loopBody, If comparison, NaturalIntLoopWithKnowIterations.Builder builder) {
     // Check for single exit scenario.
-    Set<BasicBlock> successors = Sets.newIdentityHashSet();
+    Set<BasicBlock> successors = new ReferenceOpenHashSet<>();
     for (BasicBlock basicBlock : loopBody) {
       successors.addAll(basicBlock.getSuccessors());
     }

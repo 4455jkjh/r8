@@ -55,10 +55,10 @@ import com.android.tools.r8.utils.DescriptorUtils;
 import com.android.tools.r8.utils.ThreadUtils;
 import com.android.tools.r8.utils.collections.ProgramMethodSet;
 import com.android.tools.r8.utils.timing.Timing;
-import com.google.common.collect.Sets;
 import it.unimi.dsi.fastutil.ints.IntArrayList;
 import it.unimi.dsi.fastutil.ints.IntList;
 import it.unimi.dsi.fastutil.ints.IntSet;
+import it.unimi.dsi.fastutil.objects.ReferenceOpenHashSet;
 import java.nio.file.Paths;
 import java.util.ArrayList;
 import java.util.Collection;
@@ -91,7 +91,7 @@ public class ResourceShrinkerEnqueuerExtension
   private final ProgramMethodSet processedOnClickMethods = ProgramMethodSet.create();
 
   // Pending incremental state
-  private final Set<DexProgramClass> pendingLiveClasses = Sets.newIdentityHashSet();
+  private final Set<DexProgramClass> pendingLiveClasses = new ReferenceOpenHashSet<>();
   private final Map<DexString, Origin> pendingOnClickMethodReferences = new IdentityHashMap<>();
 
   private ResourceShrinkerEnqueuerExtension(

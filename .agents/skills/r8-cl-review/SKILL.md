@@ -173,8 +173,8 @@ the surviving findings into clean, easy-to-read Gerrit comments.
      **Clean:** "This will NPE if `value` comes from a `Phi`, since phis don't have a defining instruction. Use `isDefinedByInstructionSatisfying(...)` or guard with `isPhi()` first."
    - **Too cryptic:** "Nit: `getTestingOptions()`"
      **Clean:** "Nit: Use `options.getTestingOptions()` instead of accessing `options.testing` directly."
-   - **Over-cited:** "C.1: `ThreadUtils.processItems` in `R8.java:612` runs `Collector#visit` (`Collector.java:55`) concurrently, so `Sets.newIdentityHashSet()` races before `ApplicationWriter` (CL 113581)."
-     **Clean:** "This runs on worker threads, so writing to `Sets.newIdentityHashSet()` here can race. Use `ConcurrentHashMap.newKeySet()` (or collect per task and merge afterward)."
+   - **Over-cited:** "C.1: `ThreadUtils.processItems` in `R8.java:612` runs `Collector#visit` (`Collector.java:55`) concurrently, so `new ReferenceOpenHashSet<>()` races before `ApplicationWriter` (CL 113581)."
+     **Clean:** "This runs on worker threads, so writing to `new ReferenceOpenHashSet<>()` here can race. Use `ConcurrentHashMap.newKeySet()` (or collect per task and merge afterward)."
 
 5. **Gerrit `/COMMIT_MSG` +6 Offset & Delivery**:
    - Gerrit's `/COMMIT_MSG` view prepends 6 header lines (`Parent`, `Author`,

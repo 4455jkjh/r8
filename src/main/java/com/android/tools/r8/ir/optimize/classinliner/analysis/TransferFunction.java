@@ -50,7 +50,7 @@ import com.android.tools.r8.ir.code.Return;
 import com.android.tools.r8.ir.code.Value;
 import com.android.tools.r8.ir.optimize.info.initializer.InstanceInitializerInfo;
 import com.android.tools.r8.shaking.AppInfoWithLiveness;
-import com.google.common.collect.Sets;
+import it.unimi.dsi.fastutil.objects.ReferenceOpenHashSet;
 import java.util.Set;
 
 class TransferFunction
@@ -71,12 +71,12 @@ class TransferFunction
 
   // The arguments that are considered by the analysis. We don't consider primitive arguments since
   // they cannot be class inlined.
-  private Set<Value> argumentsOfInterest = Sets.newIdentityHashSet();
+  private Set<Value> argumentsOfInterest = new ReferenceOpenHashSet<>();
 
   // Instructions that use one of the arguments. Instructions that don't use any of the arguments
   // do not have any impact on the ability to class inline the arguments, therefore they are
   // skipped.
-  private Set<Instruction> instructionsOfInterest = Sets.newIdentityHashSet();
+  private Set<Instruction> instructionsOfInterest = new ReferenceOpenHashSet<>();
 
   TransferFunction(AppView<AppInfoWithLiveness> appView, ProgramMethod method, IRCode code) {
     this.appView = appView;

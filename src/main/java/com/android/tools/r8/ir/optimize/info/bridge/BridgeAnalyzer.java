@@ -127,7 +127,7 @@ public class BridgeAnalyzer {
             }
             if (seenBlocks == null) {
               assert gotoInstruction.getBlock().isEntry();
-              seenBlocks = SetUtils.newIdentityHashSet(code.entryBlock());
+              seenBlocks = SetUtils.newReferenceOpenHashSet(code.entryBlock());
             }
             if (!seenBlocks.add(targetBlock)) {
               return failure();

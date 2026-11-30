@@ -23,7 +23,7 @@ import com.android.tools.r8.shaking.AppInfoWithLiveness;
 import com.android.tools.r8.utils.DescriptorUtils;
 import com.android.tools.r8.utils.InternalOptions;
 import com.android.tools.r8.utils.collections.DexClassAndMethodSet;
-import com.google.common.collect.Sets;
+import it.unimi.dsi.fastutil.objects.ReferenceOpenHashSet;
 import java.util.Arrays;
 import java.util.IdentityHashMap;
 import java.util.Map;
@@ -162,7 +162,7 @@ public abstract class NamingLens {
 
   public final boolean verifyNoCollisions(
       AppInfoWithLiveness appInfo, DexItemFactory dexItemFactory) {
-    Set<DexReference> references = Sets.newIdentityHashSet();
+    Set<DexReference> references = new ReferenceOpenHashSet<>();
     Map<DexType, DexType> classpathTypes = new IdentityHashMap<>();
     appInfo
         .getClasspathTypesIncludingPruned()

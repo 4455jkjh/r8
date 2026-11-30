@@ -20,7 +20,7 @@ import com.android.tools.r8.graph.lens.GraphLens;
 import com.android.tools.r8.synthesis.SyntheticItems;
 import com.android.tools.r8.utils.internal.ConsumerUtils;
 import com.android.tools.r8.utils.timing.Timing;
-import com.google.common.collect.Sets;
+import it.unimi.dsi.fastutil.objects.ReferenceOpenHashSet;
 import java.util.Collections;
 import java.util.Set;
 import java.util.function.Consumer;
@@ -129,7 +129,7 @@ public class MainDexInfo {
 
   public void clearTracedMethodRoots() {
     this.tracedMethodRootsCleared = true;
-    this.tracedMethodRoots = Sets.newIdentityHashSet();
+    this.tracedMethodRoots = new ReferenceOpenHashSet<>();
   }
 
   public boolean canRebindReference(
@@ -232,14 +232,14 @@ public class MainDexInfo {
 
   public void forEachExcludingDependencies(Consumer<DexType> fn) {
     // Prevent seeing duplicates in the list and roots.
-    Set<DexType> seen = Sets.newIdentityHashSet();
+    Set<DexType> seen = new ReferenceOpenHashSet<>();
     classList.forEach(ConsumerUtils.acceptIfNotSeen(fn, seen));
     tracedRoots.forEach(ConsumerUtils.acceptIfNotSeen(fn, seen));
   }
 
   public void forEach(Consumer<DexType> fn) {
     // Prevent seeing duplicates in the list and roots.
-    Set<DexType> seen = Sets.newIdentityHashSet();
+    Set<DexType> seen = new ReferenceOpenHashSet<>();
     classList.forEach(ConsumerUtils.acceptIfNotSeen(fn, seen));
     tracedRoots.forEach(ConsumerUtils.acceptIfNotSeen(fn, seen));
     tracedDependencies.forEach(ConsumerUtils.acceptIfNotSeen(fn, seen));
@@ -250,7 +250,7 @@ public class MainDexInfo {
       return this;
     }
     Set<DexType> removedClasses = prunedItems.getRemovedClasses();
-    Set<DexType> modifiedClassList = Sets.newIdentityHashSet();
+    Set<DexType> modifiedClassList = new ReferenceOpenHashSet<>();
     classList.forEach(type -> ifNotRemoved(type, removedClasses, modifiedClassList::add));
     MainDexInfo.Builder builder = builder();
     tracedRoots.forEach(type -> ifNotRemoved(type, removedClasses, builder::addRoot));
@@ -277,7 +277,7 @@ public class MainDexInfo {
   }
 
   private MainDexInfo rewrittenWithLens(SyntheticItems syntheticItems, GraphLens lens) {
-    Set<DexType> modifiedClassList = Sets.newIdentityHashSet();
+    Set<DexType> modifiedClassList = new ReferenceOpenHashSet<>();
     classList.forEach(
         type -> rewriteAndApplyIfNotPrimitiveType(lens, type, modifiedClassList::add));
     MainDexInfo.Builder builder = builder();
@@ -305,10 +305,10 @@ public class MainDexInfo {
 
   public static class Builder {
 
-    private final Set<DexType> list = Sets.newIdentityHashSet();
-    private final Set<DexType> roots = Sets.newIdentityHashSet();
-    private final Set<DexMethod> methodRoots = Sets.newIdentityHashSet();
-    private final Set<DexType> dependencies = Sets.newIdentityHashSet();
+    private final Set<DexType> list = new ReferenceOpenHashSet<>();
+    private final Set<DexType> roots = new ReferenceOpenHashSet<>();
+    private final Set<DexMethod> methodRoots = new ReferenceOpenHashSet<>();
+    private final Set<DexType> dependencies = new ReferenceOpenHashSet<>();
     private final boolean tracedMethodRootsCleared;
 
     private Builder(boolean tracedMethodRootsCleared) {

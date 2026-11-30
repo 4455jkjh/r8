@@ -11,7 +11,7 @@ import com.android.tools.r8.graph.ProgramField;
 import com.android.tools.r8.utils.collections.ProgramFieldMap;
 import com.android.tools.r8.utils.collections.ProgramFieldSet;
 import com.android.tools.r8.utils.internal.DequeUtils;
-import com.google.common.collect.Sets;
+import it.unimi.dsi.fastutil.objects.ReferenceOpenHashSet;
 import java.util.ArrayDeque;
 import java.util.Deque;
 import java.util.Set;
@@ -117,7 +117,7 @@ public class IRCodeUtils {
   @SuppressWarnings("ReferenceEquality")
   private static void internalRemoveInstructionAndTransitiveInputsIfNotUsed(
       Deque<InstructionOrPhi> worklist) {
-    Set<InstructionOrPhi> removed = Sets.newIdentityHashSet();
+    Set<InstructionOrPhi> removed = new ReferenceOpenHashSet<>();
     while (!worklist.isEmpty()) {
       InstructionOrPhi instructionOrPhi = worklist.removeFirst();
       if (removed.contains(instructionOrPhi)) {
