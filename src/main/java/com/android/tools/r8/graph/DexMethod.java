@@ -41,6 +41,7 @@ public class DexMethod extends DexMember<DexEncodedMethod, DexMethod> {
 
   DexMethod(DexType holder, DexProto proto, DexString name, boolean skipNameValidationForTesting) {
     super(holder, name);
+    assert proto != null;
     this.proto = proto;
     if (!skipNameValidationForTesting && !name.isValidMethodName()) {
       throw new CompilationError(
@@ -251,20 +252,6 @@ public class DexMethod extends DexMember<DexEncodedMethod, DexMethod> {
   @Override
   public Iterable<DexType> getReferencedTypes() {
     return proto.getTypes();
-  }
-
-  @Override
-  public int computeHashCode() {
-    return holder.hashCode() * 7 + proto.hashCode() * 29 + name.hashCode() * 31;
-  }
-
-  @Override
-  public boolean computeEquals(Object other) {
-    if (other instanceof DexMethod) {
-      DexMethod o = (DexMethod) other;
-      return holder.equals(o.holder) && name.equals(o.name) && proto.equals(o.proto);
-    }
-    return false;
   }
 
   @Override

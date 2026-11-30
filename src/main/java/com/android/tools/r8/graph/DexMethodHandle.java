@@ -253,7 +253,7 @@ public class DexMethodHandle extends CachedHashValueIndexedDexItem
 
   @Override
   public int computeHashCode() {
-    return ObjectUtils.hashZILL(isInterface, member.computeHashCode(), rewrittenTarget, type);
+    return ObjectUtils.hashZLLL(isInterface, member, rewrittenTarget, type);
   }
 
   @Override

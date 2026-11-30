@@ -115,6 +115,15 @@ public class ObjectUtils {
     return result;
   }
 
+  public static int hashZLLL(boolean b1, Object o2, Object o3, Object o4) {
+    int result = 1;
+    result = 31 * result + Boolean.hashCode(b1);
+    result = 31 * result + Objects.hashCode(o2);
+    result = 31 * result + Objects.hashCode(o3);
+    result = 31 * result + Objects.hashCode(o4);
+    return result;
+  }
+
   public static int hashZLLLLLL(
       boolean b1, Object o2, Object o3, Object o4, Object o5, Object o6, Object o7) {
     int result = 1;

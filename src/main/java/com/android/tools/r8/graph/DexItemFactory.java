@@ -100,13 +100,11 @@ public class DexItemFactory {
 
   private final DexTypeStorage types = new DexTypeStorage();
 
-  private Map<DexField, DexField> fields = new ConcurrentHashMap<>();
-  private Map<DexField, DexField> committedFields = new HashMap<>();
+  private final DexFieldStorage fields = new DexFieldStorage();
 
   private final DexProtoStorage protos = new DexProtoStorage();
 
-  private Map<DexMethod, DexMethod> methods = new ConcurrentHashMap<>();
-  private Map<DexMethod, DexMethod> committedMethods = new HashMap<>();
+  private final DexMethodStorage methods = new DexMethodStorage();
 
   // DexDebugEvent Canonicalization.
   private final Map<Integer, AdvanceLine> advanceLines = new ConcurrentHashMap<>();
@@ -4992,8 +4990,10 @@ public class DexItemFactory {
   }
 
   public DexField createField(DexType clazz, DexType type, DexString name) {
-    DexField field = new DexField(clazz, type, name, skipNameValidationForTesting);
-    return canonicalize(committedFields, fields, field);
+    assert clazz != null;
+    assert type != null;
+    assert name != null;
+    return fields.getOrCreate(clazz, type, name, skipNameValidationForTesting);
   }
 
   public DexField createField(DexType clazz, DexType type, String name) {
@@ -5093,8 +5093,10 @@ public class DexItemFactory {
   }
 
   public DexMethod createMethod(DexType holder, DexProto proto, DexString name) {
-    DexMethod method = new DexMethod(holder, proto, name, skipNameValidationForTesting);
-    return canonicalize(committedMethods, methods, method);
+    assert holder != null;
+    assert proto != null;
+    assert name != null;
+    return methods.getOrCreate(holder, proto, name, skipNameValidationForTesting);
   }
 
   public DexMethod createMethod(DexType holder, DexProto proto, String name) {
@@ -5250,12 +5252,10 @@ public class DexItemFactory {
 
   public void commitPendingItems() {
     commitPendingItems(committedMethodHandles, methodHandles);
-    commitPendingItems(committedFields, fields);
-    commitPendingItems(committedMethods, methods);
   }
 
   public int getNumberOfUncommittedItems() {
-    return methodHandles.size() + fields.size() + methods.size();
+    return methodHandles.size();
   }
 
   private static <K, V> void commitPendingItems(Map<K, V> committed, Map<K, V> pending) {

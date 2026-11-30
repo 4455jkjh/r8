@@ -170,16 +170,6 @@ public class DexType extends DexReference implements NamingLensComparable<DexTyp
     return isWideType() ? 2 : 1;
   }
 
-  @Override
-  public final int hashCode() {
-    return System.identityHashCode(this);
-  }
-
-  @Override
-  public final boolean equals(Object other) {
-    return this == other;
-  }
-
   public boolean classInitializationMayHaveSideEffectsInContext(
       AppView<?> appView, ProgramDefinition context) {
     // To ensure that we assume that there are no class initialization side effects directly on

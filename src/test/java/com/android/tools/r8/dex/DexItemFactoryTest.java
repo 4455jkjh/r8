@@ -15,8 +15,10 @@ import static org.junit.Assert.assertTrue;
 import com.android.tools.r8.TestBase;
 import com.android.tools.r8.TestParameters;
 import com.android.tools.r8.TestParametersCollection;
+import com.android.tools.r8.graph.DexField;
 import com.android.tools.r8.graph.DexItem;
 import com.android.tools.r8.graph.DexItemFactory;
+import com.android.tools.r8.graph.DexMethod;
 import com.android.tools.r8.graph.DexProto;
 import com.android.tools.r8.graph.DexString;
 import com.android.tools.r8.graph.DexType;
@@ -728,6 +730,121 @@ public class DexItemFactoryTest extends TestBase {
       if (arrayParams[i].length == 0) {
         assertSame(canonical, factory.createProto(returnTypes[i]));
       }
+    }
+  }
+
+  @Test
+  public void fieldAndMethodIdentityAndCanonicalization() {
+    DexItemFactory factory1 = new DexItemFactory();
+    DexItemFactory factory2 = new DexItemFactory();
+
+    DexType holder1 = factory1.createType("Lpkg/Holder;");
+    DexType holder2 = factory2.createType("Lpkg/Holder;");
+    DexType otherHolder1 = factory1.createType("Lpkg/OtherHolder;");
+    DexString fieldName1 = factory1.createString("myField");
+    DexString fieldName2 = factory2.createString("myField");
+    DexString otherFieldName1 = factory1.createString("otherField");
+
+    DexField f1 = factory1.createField(holder1, factory1.intType, fieldName1);
+    DexField f2 = factory2.createField(holder2, factory2.intType, fieldName2);
+    assertNotEquals(f1, f2);
+    assertEquals(System.identityHashCode(f1), f1.hashCode());
+    assertSame(f1, factory1.createField(holder1, factory1.intType, "myField"));
+    assertSame(f1, factory1.createField(holder1, factory1.intType, fieldName1));
+    assertNotEquals(f1, factory1.createField(otherHolder1, factory1.intType, fieldName1));
+    assertNotEquals(f1, factory1.createField(holder1, factory1.longType, fieldName1));
+    assertNotEquals(f1, factory1.createField(holder1, factory1.intType, otherFieldName1));
+
+    DexProto proto1 = factory1.createProto(factory1.voidType, factory1.intType);
+    DexProto proto2 = factory2.createProto(factory2.voidType, factory2.intType);
+    DexProto otherProto1 = factory1.createProto(factory1.intType);
+    DexString methodName1 = factory1.createString("myMethod");
+    DexString methodName2 = factory2.createString("myMethod");
+    DexString otherMethodName1 = factory1.createString("otherMethod");
+
+    DexMethod m1 = factory1.createMethod(holder1, proto1, methodName1);
+    DexMethod m2 = factory2.createMethod(holder2, proto2, methodName2);
+    assertNotEquals(m1, m2);
+    assertEquals(System.identityHashCode(m1), m1.hashCode());
+    assertSame(m1, factory1.createMethod(holder1, proto1, "myMethod"));
+    assertSame(m1, factory1.createMethod(holder1, proto1, methodName1));
+    assertNotEquals(m1, factory1.createMethod(otherHolder1, proto1, methodName1));
+    assertNotEquals(m1, factory1.createMethod(holder1, otherProto1, methodName1));
+    assertNotEquals(m1, factory1.createMethod(holder1, proto1, otherMethodName1));
+  }
+
+  @Test
+  public void concurrentFieldAndMethodCreationAndRehashing() throws Exception {
+    DexItemFactory factory = new DexItemFactory();
+    int threadCount = 8;
+    int poolSize = 64;
+    DexType[] holders = new DexType[poolSize];
+    DexType[] types = new DexType[poolSize];
+    DexProto[] protos = new DexProto[poolSize];
+    String[] stringNames = new String[poolSize];
+    DexString[] dexNames = new DexString[poolSize];
+    for (int i = 0; i < poolSize; i++) {
+      holders[i] = factory.createType("Lpkg/MemberHolder" + i + ";");
+      types[i] = factory.createType("Lpkg/MemberType" + i + ";");
+      protos[i] = factory.createProto(factory.voidType, types[i]);
+      stringNames[i] = "member" + i;
+      dexNames[i] = factory.createString(stringNames[i]);
+    }
+
+    int count = poolSize * poolSize;
+    DexField[][] fieldResults = new DexField[threadCount][count];
+    DexMethod[][] methodResults = new DexMethod[threadCount][count];
+    runConcurrently(
+        threadCount,
+        threadIndex -> {
+          boolean sameKeyRacers = threadIndex < threadCount / 2;
+          int strideOffset = sameKeyRacers ? 0 : (threadIndex * (count / threadCount)) % count;
+          boolean reverseOrder = !sameKeyRacers && (threadIndex & 1) == 1;
+          boolean useStringOverload = (threadIndex & 1) == 1;
+          for (int step = 0; step < count; step++) {
+            int idx =
+                reverseOrder
+                    ? (count - 1 - ((strideOffset + step) % count))
+                    : ((strideOffset + step) % count);
+            int lo = idx % poolSize;
+            int hi = idx / poolSize;
+            int nameIdx = (lo + hi) % poolSize;
+            DexField field =
+                useStringOverload
+                    ? factory.createField(holders[lo], types[hi], stringNames[nameIdx])
+                    : factory.createField(holders[lo], types[hi], dexNames[nameIdx]);
+            DexMethod method =
+                useStringOverload
+                    ? factory.createMethod(holders[lo], protos[hi], stringNames[nameIdx])
+                    : factory.createMethod(holders[lo], protos[hi], dexNames[nameIdx]);
+            assertNotNull(field);
+            assertNotNull(method);
+            fieldResults[threadIndex][idx] = field;
+            methodResults[threadIndex][idx] = method;
+          }
+        });
+
+    Set<DexField> distinctFields = new ReferenceOpenHashSet<>();
+    Set<DexMethod> distinctMethods = new ReferenceOpenHashSet<>();
+    for (int idx = 0; idx < count; idx++) {
+      int lo = idx % poolSize;
+      int hi = idx / poolSize;
+      int nameIdx = (lo + hi) % poolSize;
+      DexField canonicalField = fieldResults[0][idx];
+      DexMethod canonicalMethod = methodResults[0][idx];
+      assertNotNull(canonicalField);
+      assertNotNull(canonicalMethod);
+      assertTrue(distinctFields.add(canonicalField));
+      assertTrue(distinctMethods.add(canonicalMethod));
+      for (int t = 1; t < threadCount; t++) {
+        assertSame(canonicalField, fieldResults[t][idx]);
+        assertSame(canonicalMethod, methodResults[t][idx]);
+      }
+      assertSame(canonicalField, factory.createField(holders[lo], types[hi], dexNames[nameIdx]));
+      assertSame(canonicalField, factory.createField(holders[lo], types[hi], stringNames[nameIdx]));
+      assertSame(canonicalMethod, factory.createMethod(holders[lo], protos[hi], dexNames[nameIdx]));
+      assertSame(
+          canonicalMethod, factory.createMethod(holders[lo], protos[hi], stringNames[nameIdx]));
     }
   }
 }

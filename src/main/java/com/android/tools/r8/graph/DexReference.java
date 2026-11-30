@@ -18,6 +18,16 @@ public abstract class DexReference extends IndexedDexItem implements LirConstant
     return t1 == t2;
   }
 
+  @Override
+  public final int hashCode() {
+    return System.identityHashCode(this);
+  }
+
+  @Override
+  public final boolean equals(Object other) {
+    return this == other;
+  }
+
   public abstract <T> T apply(
       Function<DexType, T> classConsumer,
       Function<DexField, T> fieldConsumer,
