@@ -103,7 +103,6 @@ public class PrimaryR8IRConverter extends IRConverter {
                   timing.createThreadTiming(method, options)),
           this::waveStart,
           this::waveDone,
-          timing,
           executorService);
       lastWaveDone(postMethodProcessorBuilder, executorService);
       eventConsumer.finished(appView);
@@ -259,9 +258,14 @@ public class PrimaryR8IRConverter extends IRConverter {
       }
       reprocessingOptimizationCollection.waveDone();
       assert delayedOptimizationFeedback.noUpdatesLeft();
+      classInitializerDefaultsOptimization.onWaveDone();
       if (onWaveDoneActions != null) {
         onWaveDoneActions.forEach(Action::execute);
         onWaveDoneActions = null;
+      }
+      // The inliner runs last since other wave done actions may revoke single caller inlining.
+      if (inliner != null) {
+        inliner.onWaveDone();
       }
     }
   }

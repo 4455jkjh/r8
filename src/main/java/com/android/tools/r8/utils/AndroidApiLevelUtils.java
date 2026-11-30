@@ -11,6 +11,8 @@ import com.android.tools.r8.androidapi.AndroidApiLevelCompute;
 import com.android.tools.r8.androidapi.ComputedApiLevel;
 import com.android.tools.r8.graph.AppInfoWithClassHierarchy;
 import com.android.tools.r8.graph.AppView;
+import com.android.tools.r8.graph.ClassResolutionResult;
+import com.android.tools.r8.graph.Definition;
 import com.android.tools.r8.graph.DexClass;
 import com.android.tools.r8.graph.DexEncodedMethod;
 import com.android.tools.r8.graph.DexItemFactory;
@@ -212,6 +214,28 @@ public class AndroidApiLevelUtils {
     return apiLevel.isLessThanOrEqualTo(options.getMinApiLevel()).isTrue();
   }
 
+  public static boolean isApiSafeForReference(
+      LibraryDefinition newDefinition, Definition oldDefinition, AppView<?> appView) {
+    if (!appView.options().apiModelingOptions().isApiModelingEnabled()) {
+      return true;
+    }
+    AndroidApiLevelCompute apiLevelCompute = appView.apiLevelCompute();
+    ComputedApiLevel apiLevel =
+        apiLevelCompute.computeApiLevelForLibraryReference(newDefinition.getReference());
+    if (apiLevel.isLessThanOrEqualTo(appView.computedMinApiLevel()).isTrue()) {
+      return true;
+    }
+    if (apiLevel.isUnknownApiLevel()) {
+      return false;
+    }
+    if (oldDefinition.isLibraryDefinition()) {
+      ComputedApiLevel apiLevelOfOriginal =
+          apiLevelCompute.computeApiLevelForLibraryReference(oldDefinition.getReference());
+      return apiLevel.isLessThanOrEqualTo(apiLevelOfOriginal).isTrue();
+    }
+    return false;
+  }
+
   private static boolean isApiSafeForReference(
       LibraryDefinition newDefinition, LibraryDefinition oldDefinition, AppView<?> appView) {
     assert appView.options().apiModelingOptions().isApiModelingEnabled();
@@ -332,15 +356,33 @@ public class AndroidApiLevelUtils {
 
   private static DexClass firstLibraryClassOrProgramClassWithDefinition(
       AppInfoWithClassHierarchy appInfo, DexClass originalClass, DexMember<?, ?> reference) {
-    if (originalClass.isLibraryClass()) {
-      return originalClass;
+    DexClass current = originalClass;
+    // Fast path: this is called for each member reference when computing API levels of code, and
+    // superclass chains are almost always linear, so walking them directly avoids allocating a
+    // WorkList (and its identity set) per call. Fall back to the WorkList when a type resolves to
+    // multiple classes.
+    while (true) {
+      if (isLibraryClassOrDefinesMember(current, reference)) {
+        return current;
+      }
+      DexType superType = current.getSuperType();
+      if (superType == null) {
+        return null;
+      }
+      ClassResolutionResult resolutionResult =
+          appInfo.contextIndependentDefinitionForWithResolutionResult(superType);
+      if (!resolutionResult.hasClassResolutionResult()) {
+        return null;
+      }
+      if (resolutionResult.isMultipleClassResolutionResult()) {
+        break;
+      }
+      current = resolutionResult.toSingleClassWithProgramOverLibrary();
     }
-    return WorkList.newIdentityWorkList(originalClass)
+    return WorkList.newIdentityWorkList(current)
         .run(
             (clazz, workList) -> {
-              if (clazz.isLibraryClass()) {
-                return TraversalContinuation.doBreak(clazz);
-              } else if (clazz.lookupMember(reference) != null) {
+              if (isLibraryClassOrDefinesMember(clazz, reference)) {
                 return TraversalContinuation.doBreak(clazz);
               } else if (clazz.getSuperType() != null) {
                 appInfo
@@ -351,6 +393,10 @@ public class AndroidApiLevelUtils {
             })
         .asBreakOrDefault(null)
         .getValue();
+  }
+
+  private static boolean isLibraryClassOrDefinesMember(DexClass clazz, DexMember<?, ?> reference) {
+    return clazz.isLibraryClass() || clazz.lookupMember(reference) != null;
   }
 
   @SuppressWarnings("MixedMutabilityReturnType")
@@ -379,9 +425,10 @@ public class AndroidApiLevelUtils {
 
   /**
    * A lot of functionality has already been outlined in androidx. The ordinary pattern for manual
-   * outlining is to create a class with the name ApiXXImpl where XX is the api level. This method
-   * will check the context to see if it matches this pattern in androidx and extract the api level
-   * for comparison with the computed api level.
+   * outlining is to create a class with the name ApiXXImpl where XX is the major api level
+   * (corresponding to XX.0, so minor api levels above XX.0 are still outlined). This method will
+   * check the context to see if it matches this pattern in androidx and extract the api level for
+   * comparison with the computed api level.
    */
   public static boolean isOutlinedAtSameOrLowerLevel(
       DexProgramClass clazz, ComputedApiLevel apiLevel) {
@@ -394,7 +441,7 @@ public class AndroidApiLevelUtils {
     if (apiIndex < 0) {
       return false;
     }
-    int endApiIndex = apiIndex += 3;
+    int endApiIndex = apiIndex + 3;
     int implIndex = simpleName.indexOf("Impl");
     if (implIndex < 0 || implIndex < endApiIndex || (implIndex - endApiIndex) != 2) {
       return false;
@@ -407,7 +454,9 @@ public class AndroidApiLevelUtils {
     if (apiLevelAsInt < 10 || apiLevelAsInt > AndroidApiLevel.LATEST.getMajor()) {
       return false;
     }
-    return apiLevel.asKnownApiLevel().getApiLevel().getMajor() <= apiLevelAsInt;
+    AndroidApiLevel knownApiLevel = apiLevel.asKnownApiLevel().getApiLevel();
+    return knownApiLevel.getMajor() < apiLevelAsInt
+        || (knownApiLevel.getMajor() == apiLevelAsInt && knownApiLevel.getMinor() == 0);
   }
 
   public static boolean isApiLevelLessThanOrEqualToG(ComputedApiLevel apiLevel) {

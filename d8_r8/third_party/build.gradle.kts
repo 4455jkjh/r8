@@ -2,6 +2,8 @@
 // for details. All rights reserved. Use of this source code is governed by a
 // BSD-style license that can be found in the LICENSE file.
 
+import java.io.File
+import java.nio.file.Paths
 import org.gradle.api.services.BuildService
 import org.gradle.api.services.BuildServiceParameters
 import org.gradle.nativeplatform.platform.internal.DefaultNativePlatform
@@ -18,539 +20,765 @@ val downloadLimitService =
     maxParallelUsages.set(30)
   }
 
-private fun registerDependency(dep: ThirdPartyDependency): TaskProvider<DownloadDependency> {
-  // Task name must be unique and safe. packageNames should be unique.
-  val taskName = "download_${dep.packageName}"
-  val noInternal = providers.gradleProperty("no_internal")
-  return tasks.register(taskName, DownloadDependency::class) {
-    sha1File.set(getRoot().resolve(dep.sha1File))
-    outputDir.set(getRoot().resolve(dep.path))
-    tarGzFile.set(getRoot().resolve(dep.tarGzFile))
-    successFile.set(getRoot().resolve(dep.successFile))
-    dependencyType.set(dep.type)
-    usesService(downloadLimitService)
-    val isInternal = dep.type == DependencyType.X20
-    val isMissingOnWindows = dep.missingOnWindows
-    val isWindows = DefaultNativePlatform.getCurrentOperatingSystem().isWindows
-    onlyIf { !(isInternal && noInternal.isPresent) && !(isMissingOnWindows && isWindows) }
-  }
-}
+val publicTasks = mutableListOf<TaskProvider<DownloadDependency>>()
+val publicTestTasks = mutableListOf<TaskProvider<DownloadDependency>>()
+val internalTestTasks = mutableListOf<TaskProvider<DownloadDependency>>()
 
-val publicTasks = allPublicDependencies().map { registerDependency(it) }
-val publicTestTasks = allPublicTestDependencies().map { registerDependency(it) }
-val internalTestTasks = allInternalTestDependencies().map { registerDependency(it) }
+private fun path(first: String, vararg more: String): File = Paths.get(first, *more).toFile()
 
-private fun registerTestDepArtifact(
-  configurationName: String,
-  artifact: Any,
-  propName: String,
-  isInternal: Boolean = false,
+private fun registerDownload(
+  packageName: String,
+  path: File,
+  testOnly: Boolean = false,
+  type: DependencyType = DependencyType.GOOGLE_STORAGE,
   missingOnWindows: Boolean = false,
-) {
-  configurations.consumable(configurationName) {
-    attributes {
-      attribute(TEST_DEP_PROP, propName)
-      attribute(TEST_DEP_INTERNAL, isInternal)
-      attribute(TEST_DEP_MISSING_ON_WINDOWS, missingOnWindows)
+): TaskProvider<DownloadDependency> {
+  // Task name must be unique and safe. packageNames should be unique.
+  val taskName = "download_$packageName"
+  val noInternal = providers.gradleProperty("no_internal")
+  val isInternal = type == DependencyType.X20
+  val isMissingOnWindows = missingOnWindows
+  val isWindows = DefaultNativePlatform.getCurrentOperatingSystem().isWindows
+  val taskProvider =
+    tasks.register(taskName, DownloadDependency::class) {
+      sha1File.set(getRoot().resolve(path.resolveSibling("${path.name}.tar.gz.sha1")))
+      outputDir.set(getRoot().resolve(path))
+      tarGzFile.set(getRoot().resolve(path.resolveSibling("${path.name}.tar.gz")))
+      successFile.set(getRoot().resolve(path.resolveSibling("${path.name}.success")))
+      dependencyType.set(type)
+      usesService(downloadLimitService)
+      onlyIf { !(isInternal && noInternal.isPresent) && !(isMissingOnWindows && isWindows) }
     }
-    outgoing.artifact(artifact)
+  when {
+    !testOnly && type == DependencyType.GOOGLE_STORAGE -> publicTasks.add(taskProvider)
+    testOnly && type == DependencyType.GOOGLE_STORAGE -> publicTestTasks.add(taskProvider)
+    testOnly && type == DependencyType.X20 -> internalTestTasks.add(taskProvider)
+    else ->
+      error("Unsupported third-party dependency category: $packageName ($type, testOnly=$testOnly)")
   }
+  return taskProvider
 }
 
-private fun registerTestDep(
+private fun registerThirdParty(
   configurationName: String,
-  dep: ThirdPartyDependency,
-  propName: String,
-) {
-  val taskProvider = tasks.named<DownloadDependency>("download_${dep.packageName}")
-  registerTestDepArtifact(
+  path: File,
+  packageName: String = configurationName,
+  testOnly: Boolean = false,
+  type: DependencyType = DependencyType.GOOGLE_STORAGE,
+  missingOnWindows: Boolean = false,
+): TaskProvider<DownloadDependency> {
+  val taskProvider = registerDownload(packageName, path, testOnly, type, missingOnWindows)
+  configurations.consumable(configurationName) {
+    outgoing.capability("com.android.tools.r8.third_party:$configurationName:0")
+    attributes {
+      if (type == DependencyType.X20) {
+        attribute(ARTIFACT_INTERNAL, true)
+      }
+      if (missingOnWindows) {
+        attribute(ARTIFACT_MISSING_ON_WINDOWS, true)
+      }
+    }
+    outgoing.artifact(taskProvider.flatMap { it.outputDir })
+  }
+  return taskProvider
+}
+
+private fun registerAndroidJar(configurationName: String, version: String) =
+  registerThirdParty(
     configurationName,
-    taskProvider.flatMap { it.outputDir },
-    propName,
-    dep.type == DependencyType.X20,
-    dep.missingOnWindows,
+    path("third_party", "android_jar", version),
+    packageName = "android_jar_$version",
+  )
+
+private fun registerAndroidVm(configurationName: String, vararg version: String) =
+  registerThirdParty(
+    configurationName,
+    path("tools", "linux", *version),
+    packageName = version.last(),
+    missingOnWindows = true,
+  )
+
+private fun registerDesugarLibraryRelease(configurationName: String, version: String) =
+  registerThirdParty(
+    configurationName,
+    path("third_party", "openjdk", "desugar_jdk_libs_releases", version),
+    packageName = "desugar-library-release-$version",
+  )
+
+private fun registerDex2Oat(configurationName: String, version: String) =
+  registerThirdParty(
+    configurationName,
+    path("third_party", "dex2oat", version),
+    packageName = "dex2oat-$version",
+    missingOnWindows = true,
+  )
+
+private fun registerJdk(configurationName: String, jdk: Jdk): TaskProvider<DownloadDependency> {
+  val os = DefaultNativePlatform.getCurrentOperatingSystem()
+  val isJdk8 = jdk == Jdk.JDK_8
+  val subFolder =
+    when {
+      os.isLinux -> if (isJdk8) "linux-x86" else "linux"
+      os.isMacOsX -> if (isJdk8) "darwin-x86" else "osx"
+      else -> {
+        assert(os.isWindows)
+        "windows"
+      }
+    }
+  return registerThirdParty(
+    configurationName,
+    path("third_party", "openjdk", jdk.folder, subFolder),
+    packageName = jdk.name,
+    missingOnWindows = isJdk8,
   )
 }
 
-private fun registerTestDep(configurationName: String, dir: File, propName: String) {
-  registerTestDepArtifact(configurationName, dir, propName)
-}
+private fun registerKotlinCompiler(configurationName: String, version: String) =
+  registerThirdParty(
+    configurationName,
+    path("third_party", "kotlin", "kotlin-compiler-$version"),
+    packageName = "kotlin-compiler-$version",
+  )
 
 // 'dependencies' have to be treated differently since it contains files that Gradle uses to run.
 // This should be called 'dependencies' but that is reserved in gradle, so dependenciesBucket.
-registerTestDep("dependenciesBucket", getRoot().resolve("third_party/dependencies"), "DEPENDENCIES")
+configurations.consumable("dependenciesBucket") {
+  outgoing.artifact(getRoot().resolve("third_party/dependencies"))
+}
 
-registerTestDep("aapt2", ThirdPartyDeps.aapt2, "AAPT2")
+registerThirdParty("aapt2", path("third_party", "aapt2"))
 
-registerTestDep("agsa", ThirdPartyDeps.agsa, "AGSA")
-
-registerTestDep("androidJar14", ThirdPartyDeps.androidJar14, "ANDROID_JAR_14")
-
-registerTestDep("androidJar15", ThirdPartyDeps.androidJar15, "ANDROID_JAR_15")
-
-registerTestDep("androidJar19", ThirdPartyDeps.androidJar19, "ANDROID_JAR_19")
-
-registerTestDep("androidJar21", ThirdPartyDeps.androidJar21, "ANDROID_JAR_21")
-
-registerTestDep("androidJar22", ThirdPartyDeps.androidJar22, "ANDROID_JAR_22")
-
-registerTestDep("androidJar23", ThirdPartyDeps.androidJar23, "ANDROID_JAR_23")
-
-registerTestDep("androidJar24", ThirdPartyDeps.androidJar24, "ANDROID_JAR_24")
-
-registerTestDep("androidJar25", ThirdPartyDeps.androidJar25, "ANDROID_JAR_25")
-
-registerTestDep("androidJar26", ThirdPartyDeps.androidJar26, "ANDROID_JAR_26")
-
-registerTestDep("androidJar27", ThirdPartyDeps.androidJar27, "ANDROID_JAR_27")
-
-registerTestDep("androidJar28", ThirdPartyDeps.androidJar28, "ANDROID_JAR_28")
-
-registerTestDep("androidJar29", ThirdPartyDeps.androidJar29, "ANDROID_JAR_29")
-
-registerTestDep("androidJar30", ThirdPartyDeps.androidJar30, "ANDROID_JAR_30")
-
-registerTestDep("androidJar31", ThirdPartyDeps.androidJar31, "ANDROID_JAR_31")
-
-registerTestDep("androidJar32", ThirdPartyDeps.androidJar32, "ANDROID_JAR_32")
-
-registerTestDep("androidJar33", ThirdPartyDeps.androidJar33, "ANDROID_JAR_33")
-
-registerTestDep("androidJar34", ThirdPartyDeps.androidJar34, "ANDROID_JAR_34")
-
-registerTestDep("androidJar35", ThirdPartyDeps.androidJar35, "ANDROID_JAR_35")
-
-registerTestDep("androidJar36", ThirdPartyDeps.androidJar36, "ANDROID_JAR_36")
-
-registerTestDep("androidJar36_1", ThirdPartyDeps.androidJar36_1, "ANDROID_JAR_36_1")
-
-registerTestDep("androidJar37", ThirdPartyDeps.androidJar37, "ANDROID_JAR_37")
-
-registerTestDep("androidJar37_1", ThirdPartyDeps.androidJar37_1, "ANDROID_JAR_37_1")
-
-registerTestDep("androidJar37_2", ThirdPartyDeps.androidJar37_2, "ANDROID_JAR_37_2")
-
-registerTestDep(
-  "androidJarLibcoreLatest",
-  ThirdPartyDeps.androidJarLibcoreLatest,
-  "ANDROID_JAR_LIBCORE_LATEST",
+registerThirdParty(
+  "agsa",
+  path("third_party", "closedsource-apps", "agsa", "20250412-v16.14.47"),
+  testOnly = true,
+  type = DependencyType.X20,
 )
 
-registerTestDep("androidJarMain", ThirdPartyDeps.androidJarMain, "ANDROID_JAR_MAIN")
+registerAndroidJar("androidJar14", "lib-v14")
 
-registerTestDep("apiDatabase", ThirdPartyDeps.apiDatabase, "API_DATABASE")
+registerAndroidJar("androidJar15", "lib-v15")
 
-registerTestDep("artDefault", ThirdPartyDeps.artDefault, "ART_DEFAULT")
+registerAndroidJar("androidJar19", "lib-v19")
 
-registerTestDep("art5_1_1", ThirdPartyDeps.art5_1_1, "ART_5_1_1")
+registerAndroidJar("androidJar21", "lib-v21")
 
-registerTestDep("art6_0_1", ThirdPartyDeps.art6_0_1, "ART_6_0_1")
+registerAndroidJar("androidJar22", "lib-v22")
 
-registerTestDep("art7_0_0", ThirdPartyDeps.art7_0_0, "ART_7_0_0")
+registerAndroidJar("androidJar23", "lib-v23")
 
-registerTestDep("art8_1_0", ThirdPartyDeps.art8_1_0, "ART_8_1_0")
+registerAndroidJar("androidJar24", "lib-v24")
 
-registerTestDep("art9_0_0", ThirdPartyDeps.art9_0_0, "ART_9_0_0")
+registerAndroidJar("androidJar25", "lib-v25")
 
-registerTestDep("art10_0_0", ThirdPartyDeps.art10_0_0, "ART_10_0_0")
+registerAndroidJar("androidJar26", "lib-v26")
 
-registerTestDep("art12_0_0", ThirdPartyDeps.art12_0_0, "ART_12_0_0")
+registerAndroidJar("androidJar27", "lib-v27")
 
-registerTestDep("art13_0_0", ThirdPartyDeps.art13_0_0, "ART_13_0_0")
+registerAndroidJar("androidJar28", "lib-v28")
 
-registerTestDep("art14_0_0", ThirdPartyDeps.art14_0_0, "ART_14_0_0")
+registerAndroidJar("androidJar29", "lib-v29")
 
-registerTestDep("art15_0_0", ThirdPartyDeps.art15_0_0, "ART_15_0_0")
+registerAndroidJar("androidJar30", "lib-v30")
 
-registerTestDep("art16_0_0", ThirdPartyDeps.art16_0_0, "ART_16_0_0")
+registerAndroidJar("androidJar31", "lib-v31")
 
-registerTestDep("art16_1_0", ThirdPartyDeps.art16_1_0, "ART_16_1_0")
+registerAndroidJar("androidJar32", "lib-v32")
 
-registerTestDep("art17_0_0", ThirdPartyDeps.art17_0_0, "ART_17_0_0")
+registerAndroidJar("androidJar33", "lib-v33")
 
-registerTestDep("art17_1_0", ThirdPartyDeps.art17_1_0, "ART_17_1_0")
+registerAndroidJar("androidJar34", "lib-v34")
 
-registerTestDep("art17_2_0", ThirdPartyDeps.art17_2_0, "ART_17_2_0")
+registerAndroidJar("androidJar35", "lib-v35")
 
-registerTestDep("artMain", ThirdPartyDeps.artMain, "ART_MAIN")
+registerAndroidJar("androidJar36", "lib-v36")
 
-registerTestDep("artTests", ThirdPartyDeps.artTests, "ART_TESTS")
+registerAndroidJar("androidJar36_1", "lib-v36.1")
 
-registerTestDep("artTestsLegacy", ThirdPartyDeps.artTestsLegacy, "ART_TESTS_LEGACY")
+registerAndroidJar("androidJar37", "lib-v37")
 
-registerTestDep("bookstory", ThirdPartyDeps.bookstory, "BOOKSTORY")
+registerAndroidJar("androidJar37_1", "lib-v37.1")
 
-registerTestDep("bundletool", ThirdPartyDeps.bundletool, "BUNDLETOOL")
+registerAndroidJar("androidJar37_2", "lib-v37.2")
 
-registerTestDep("chrome", ThirdPartyDeps.chrome, "CHROME")
+registerAndroidJar("androidJarLibcoreLatest", "libcore_latest")
 
-registerTestDep("chromeBenchmark", ThirdPartyDeps.chromeBenchmark, "CHROME_BENCHMARK")
+registerAndroidJar("androidJarMain", "lib-main")
 
-registerTestDep("chromeHeadless", ThirdPartyDeps.chromeHeadless, "CHROME_HEADLESS")
+registerThirdParty("apiDatabase", path("third_party", "api_database", "api_database"))
 
-registerTestDep("clank", ThirdPartyDeps.clank, "CLANK")
+registerAndroidVm("artDefault", "art")
 
-registerTestDep("compilerApi", ThirdPartyDeps.compilerApi, "COMPILER_API")
+registerAndroidVm("art5_1_1", "art-5.1.1")
 
-registerTestDep(
+registerAndroidVm("art6_0_1", "art-6.0.1")
+
+registerAndroidVm("art7_0_0", "art-7.0.0")
+
+registerAndroidVm("art8_1_0", "art-8.1.0")
+
+registerAndroidVm("art9_0_0", "art-9.0.0")
+
+registerAndroidVm("art10_0_0", "art-10.0.0")
+
+registerAndroidVm("art12_0_0", "host", "art-12.0.0-beta4")
+
+registerAndroidVm("art13_0_0", "host", "art-13.0.0")
+
+registerAndroidVm("art14_0_0", "host", "art-14.0.0-beta3")
+
+registerAndroidVm("art15_0_0", "host", "art-15.0.0-beta2")
+
+registerAndroidVm("art16_0_0", "host", "art-16.0.0")
+
+registerAndroidVm("art16_1_0", "host", "art-16.1.0")
+
+registerAndroidVm("art17_0_0", "host", "art-17.0.0-beta4")
+
+registerAndroidVm("art17_1_0", "host", "art-17.1.0")
+
+registerAndroidVm("art17_2_0", "host", "art-17.2.0")
+
+registerAndroidVm("artMain", "host", "art-main")
+
+registerThirdParty("artTests", path("tests", "2017-10-04", "art"), packageName = "art-tests")
+
+registerThirdParty(
+  "artTestsLegacy",
+  path("tests", "2016-12-19", "art"),
+  packageName = "art-tests-legacy",
+)
+
+registerThirdParty("bookstory", path("third_party", "opensource-apps", "android", "bookstory"))
+
+registerThirdParty("bundletool", path("third_party", "bundletool", "bundletool-1.11.0"))
+
+registerThirdParty(
+  "chrome",
+  path("third_party", "chrome", "chrome_200430"),
+  testOnly = true,
+  type = DependencyType.X20,
+)
+
+registerThirdParty(
+  "chromeBenchmark",
+  path("third_party", "opensource-apps", "chrome"),
+  packageName = "chrome-benchmark",
+)
+
+registerThirdParty(
+  "chromeHeadless",
+  path(
+    "third_party",
+    "chrome_headless",
+    DefaultNativePlatform.getCurrentOperatingSystem().let { os ->
+      when {
+        os.isLinux -> "linux"
+        os.isMacOsX -> "mac"
+        else -> {
+          assert(os.isWindows)
+          "windows"
+        }
+      }
+    },
+  ),
+  packageName = "chrome_headless",
+  testOnly = true,
+)
+
+registerThirdParty(
+  "chromeInternal",
+  path("third_party", "closedsource-apps", "chrome", "20261116-v160.0.8166.0"),
+  packageName = "chrome-internal",
+  testOnly = true,
+  type = DependencyType.X20,
+)
+
+registerThirdParty(
+  "clank",
+  path("third_party", "chrome", "clank_google3_prebuilt"),
+  testOnly = true,
+  type = DependencyType.X20,
+)
+
+registerThirdParty(
+  "compilerApi",
+  path("third_party", "binary_compatibility_tests", "compiler_api_tests"),
+  packageName = "compiler-api",
+)
+
+registerThirdParty(
   "composeExamplesChangedBitwiseValuePropagation",
-  ThirdPartyDeps.composeExamplesChangedBitwiseValuePropagation,
-  "COMPOSE_EXAMPLES_CHANGED_BITWISE_VALUE_PROPAGATION",
+  path("third_party", "opensource-apps", "compose-examples", "changed-bitwise-value-propagation"),
+  packageName = "compose-examples-changed-bitwise-value-propagation",
 )
 
-registerTestDep("composeSamplesCrane", ThirdPartyDeps.composeSamplesCrane, "COMPOSE_SAMPLES_CRANE")
+registerThirdParty(
+  "composeSamplesCrane",
+  path("third_party", "opensource-apps", "android", "compose-samples", "crane"),
+  packageName = "compose-samples-crane",
+)
 
-registerTestDep(
+registerThirdParty(
   "composeSamplesJetCaster",
-  ThirdPartyDeps.composeSamplesJetCaster,
-  "COMPOSE_SAMPLES_JETCASTER",
+  path("third_party", "opensource-apps", "android", "compose-samples", "jetcaster"),
+  packageName = "compose-samples-jetcaster",
 )
 
-registerTestDep(
+registerThirdParty(
   "composeSamplesJetChat",
-  ThirdPartyDeps.composeSamplesJetChat,
-  "COMPOSE_SAMPLES_JETCHAT",
+  path("third_party", "opensource-apps", "android", "compose-samples", "jetchat"),
+  packageName = "compose-samples-jetchat",
 )
 
-registerTestDep(
+registerThirdParty(
   "composeSamplesJetLagged",
-  ThirdPartyDeps.composeSamplesJetLagged,
-  "COMPOSE_SAMPLES_JETLAGGED",
+  path("third_party", "opensource-apps", "android", "compose-samples", "jetlagged"),
+  packageName = "compose-samples-jetlagged",
 )
 
-registerTestDep(
+registerThirdParty(
   "composeSamplesJetNews",
-  ThirdPartyDeps.composeSamplesJetNews,
-  "COMPOSE_SAMPLES_JETNEWS",
+  path("third_party", "opensource-apps", "android", "compose-samples", "jetnews"),
+  packageName = "compose-samples-jetnews",
 )
 
-registerTestDep(
+registerThirdParty(
   "composeSamplesJetSnack",
-  ThirdPartyDeps.composeSamplesJetSnack,
-  "COMPOSE_SAMPLES_JETSNACK",
+  path("third_party", "opensource-apps", "android", "compose-samples", "jetsnack"),
+  packageName = "compose-samples-jetsnack",
 )
 
-registerTestDep("composeSamplesOwl", ThirdPartyDeps.composeSamplesOwl, "COMPOSE_SAMPLES_OWL")
+registerThirdParty(
+  "composeSamplesOwl",
+  path("third_party", "opensource-apps", "android", "compose-samples", "owl"),
+  packageName = "compose-samples-owl",
+)
 
-registerTestDep("composeSamplesReply", ThirdPartyDeps.composeSamplesReply, "COMPOSE_SAMPLES_REPLY")
+registerThirdParty(
+  "composeSamplesReply",
+  path("third_party", "opensource-apps", "android", "compose-samples", "reply"),
+  packageName = "compose-samples-reply",
+)
 
-registerTestDep("coreLambdaStubs", ThirdPartyDeps.coreLambdaStubs, "CORE_LAMBDA_STUBS")
+registerThirdParty("coreLambdaStubs", path("third_party", "core-lambda-stubs"))
 
-registerTestDep("dagger", ThirdPartyDeps.dagger, "DAGGER")
+registerThirdParty("dagger", path("third_party", "dagger", "2.41"))
 
-registerTestDep("dalvik4_0_4", ThirdPartyDeps.dalvik4_0_4, "DALVIK_4_0_4")
+registerAndroidVm("dalvik4_0_4", "dalvik-4.0.4")
 
-registerTestDep("dalvik4_4_4", ThirdPartyDeps.dalvik4_4_4, "DALVIK_4_4_4")
+registerAndroidVm("dalvik4_4_4", "dalvik")
 
-registerTestDep("desugarJdkLibs11", ThirdPartyDeps.desugarJdkLibs11, "DESUGAR_JDK_LIBS_11")
+registerDownload("dart-sdk", path("third_party", "dart-sdk"))
 
-registerTestDep("desugarJdkLibs8", ThirdPartyDeps.desugarJdkLibs8, "DESUGAR_JDK_LIBS_8")
+registerThirdParty(
+  "desugarJdkLibs8",
+  path("third_party", "openjdk", "desugar_jdk_libs"),
+  packageName = "desugar-jdk-libs-8",
+)
 
-registerTestDep(
+registerThirdParty(
+  "desugarJdkLibs11",
+  path("third_party", "openjdk", "desugar_jdk_libs_11"),
+  packageName = "desugar-jdk-libs-11",
+)
+
+registerThirdParty(
   "desugarLibraryConversions",
-  ThirdPartyDeps.desugarLibraryConversions,
-  "DESUGAR_LIBRARY_CONVERSIONS",
+  path("third_party", "openjdk", "custom_conversion"),
+  packageName = "customConversion",
 )
 
-registerTestDep(
-  "desugarLibraryRelease1_0_9",
-  ThirdPartyDeps.desugarLibraryRelease1_0_9,
-  "DESUGAR_LIBRARY_RELEASE_1_0_9",
+registerDesugarLibraryRelease("desugarLibraryRelease1_0_9", "1.0.9")
+
+registerDesugarLibraryRelease("desugarLibraryRelease1_0_10", "1.0.10")
+
+registerDesugarLibraryRelease("desugarLibraryRelease1_1_0", "1.1.0")
+
+registerDesugarLibraryRelease("desugarLibraryRelease1_1_1", "1.1.1")
+
+registerDesugarLibraryRelease("desugarLibraryRelease1_1_5", "1.1.5")
+
+registerDesugarLibraryRelease("desugarLibraryRelease2_0_3", "2.0.3")
+
+registerDex2Oat("dex2Oat33_10", "33.10")
+
+registerDex2Oat("dex2Oat35_14", "35.14")
+
+registerDex2Oat("dex2Oat36_0", "36.0")
+
+registerDex2Oat("dex2OatHead", "head")
+
+val examples = registerThirdParty("examples", path("third_party", "examples"))
+
+registerThirdParty("examplesAndroidN", path("third_party", "examplesAndroidN"))
+
+registerThirdParty("examplesAndroidO", path("third_party", "examplesAndroidO"))
+
+registerThirdParty("examplesAndroidOGenerated", path("third_party", "examplesAndroidOGenerated"))
+
+registerThirdParty("examplesAndroidOLegacy", path("third_party", "examplesAndroidOLegacy"))
+
+registerThirdParty("examplesAndroidP", path("third_party", "examplesAndroidP"))
+
+registerThirdParty("feeder", path("third_party", "opensource-apps", "android", "feeder"))
+
+registerThirdParty(
+  "fossifyFileManager",
+  path("third_party", "opensource-apps", "android", "fossify-filemanager"),
+  packageName = "fossify-filemanager",
 )
 
-registerTestDep(
-  "desugarLibraryRelease1_0_10",
-  ThirdPartyDeps.desugarLibraryRelease1_0_10,
-  "DESUGAR_LIBRARY_RELEASE_1_0_10",
+// TODO(b/289363570): This could probably be removed.
+registerThirdParty(
+  "framework",
+  path("third_party", "framework"),
+  testOnly = true,
+  type = DependencyType.X20,
 )
 
-registerTestDep(
-  "desugarLibraryRelease1_1_0",
-  ThirdPartyDeps.desugarLibraryRelease1_1_0,
-  "DESUGAR_LIBRARY_RELEASE_1_1_0",
+registerThirdParty(
+  "gmscoreLatest",
+  path("third_party", "gmscore", "latest"),
+  packageName = "gmscore-version-latest",
+  testOnly = true,
+  type = DependencyType.X20,
 )
 
-registerTestDep(
-  "desugarLibraryRelease1_1_1",
-  ThirdPartyDeps.desugarLibraryRelease1_1_1,
-  "DESUGAR_LIBRARY_RELEASE_1_1_1",
+registerThirdParty(
+  "gmscoreV10",
+  path("third_party", "gmscore", "gmscore_v10"),
+  packageName = "gmscore-version-gmscore_v10",
+  testOnly = true,
+  type = DependencyType.X20,
 )
 
-registerTestDep(
-  "desugarLibraryRelease1_1_5",
-  ThirdPartyDeps.desugarLibraryRelease1_1_5,
-  "DESUGAR_LIBRARY_RELEASE_1_1_5",
+registerThirdParty(
+  "googleJavaFormat",
+  path("third_party", "google", "google-java-format", "1.24.0"),
+  packageName = "google-java-format-1.24",
 )
 
-registerTestDep(
-  "desugarLibraryRelease2_0_3",
-  ThirdPartyDeps.desugarLibraryRelease2_0_3,
-  "DESUGAR_LIBRARY_RELEASE_2_0_3",
+registerThirdParty(
+  "googleKotlinFormat",
+  path("third_party", "google", "google-kotlin-format", "0.54"),
+  packageName = "google-kotlin-format-0.54",
 )
 
-registerTestDep("dex2Oat33_10", ThirdPartyDeps.dex2Oat33_10, "DEX2OAT_33_10")
+registerDownload("google-yapf-20231013", path("third_party", "google", "yapf", "20231013"))
 
-registerTestDep("dex2Oat35_14", ThirdPartyDeps.dex2Oat35_14, "DEX2OAT_35_14")
+registerThirdParty("gson", path("third_party", "gson", "gson-2.10.1"))
 
-registerTestDep("dex2Oat36_0", ThirdPartyDeps.dex2Oat36_0, "DEX2OAT_36_0")
-
-registerTestDep("dex2OatHead", ThirdPartyDeps.dex2OatHead, "DEX2OAT_HEAD")
-
-registerTestDep("examples", ThirdPartyDeps.examples, "EXAMPLES")
-
-registerTestDep("examplesAndroidN", ThirdPartyDeps.examplesAndroidN, "EXAMPLES_ANDROID_N")
-
-registerTestDep("examplesAndroidO", ThirdPartyDeps.examplesAndroidO, "EXAMPLES_ANDROID_O")
-
-registerTestDep(
-  "examplesAndroidOGenerated",
-  ThirdPartyDeps.examplesAndroidOGenerated,
-  "EXAMPLES_ANDROID_O_GENERATED",
+registerThirdParty(
+  "guavaJre",
+  path("third_party", "guava", "guava-32.1.2-jre"),
+  packageName = "guava-jre",
 )
 
-registerTestDep(
-  "examplesAndroidOLegacy",
-  ThirdPartyDeps.examplesAndroidOLegacy,
-  "EXAMPLES_ANDROID_O_LEGACY",
-)
-
-registerTestDep("examplesAndroidP", ThirdPartyDeps.examplesAndroidP, "EXAMPLES_ANDROID_P")
-
-registerTestDep("feeder", ThirdPartyDeps.feeder, "FEEDER")
-
-registerTestDep("fossifyFileManager", ThirdPartyDeps.fossifyFileManager, "FOSSIFY_FILE_MANAGER")
-
-registerTestDep("framework", ThirdPartyDeps.framework, "FRAMEWORK")
-
-registerTestDep("gmscoreLatest", ThirdPartyDeps.gmscoreLatest, "GMSCORE_LATEST")
-
-registerTestDep("gmscoreV10", ThirdPartyDeps.gmscoreV10, "GMSCORE_V10")
-
-registerTestDep("googleJavaFormat", ThirdPartyDeps.googleJavaFormat, "GOOGLE_JAVA_FORMAT")
-
-registerTestDep("googleKotlinFormat", ThirdPartyDeps.googleKotlinFormat, "GOOGLE_KOTLIN_FORMAT")
-
-registerTestDep("gson", ThirdPartyDeps.gson, "GSON")
-
-registerTestDep("guavaJre", ThirdPartyDeps.guavaJre, "GUAVA_JRE")
-
-registerTestDep(
+registerThirdParty(
   "internalIssue127524985",
-  ThirdPartyDeps.internalIssue127524985,
-  "INTERNAL_ISSUE_127524985",
+  path("third_party", "internal", "issue-127524985"),
+  packageName = "internal-issue-127524985",
+  testOnly = true,
+  type = DependencyType.X20,
 )
 
-registerTestDep("jacoco", ThirdPartyDeps.jacoco, "JACOCO")
+registerThirdParty("jacoco", path("third_party", "jacoco", "0.8.6"))
 
-registerTestDep("java8Runtime", ThirdPartyDeps.java8Runtime, "JAVA_8_RUNTIME")
+val jasmin = registerDownload("jasmin", path("third_party", "jasmin"))
 
-registerTestDep("jdk8", ThirdPartyDeps.jdk8, "JDK_8")
-
-registerTestDep("jdk9", ThirdPartyDeps.jdk9, "JDK_9")
-
-registerTestDep("jdk11", ThirdPartyDeps.jdk11, "JDK_11")
-
-registerTestDep("jdk11Test", ThirdPartyDeps.jdk11Test, "JDK11_TEST")
-
-registerTestDep("jdk17", ThirdPartyDeps.jdk17, "JDK_17")
-
-registerTestDep("jdk21", ThirdPartyDeps.jdk21, "JDK_21")
-
-registerTestDep("jdk21Float16Test", ThirdPartyDeps.jdk21Float16Test, "JDK21_FLOAT16_TEST")
-
-registerTestDep("jdk25", ThirdPartyDeps.jdk25, "JDK_25")
-
-registerTestDep("jdk27", ThirdPartyDeps.jdk27, "JDK_27")
-
-registerTestDep("jdwpTests", ThirdPartyDeps.jdwpTests, "JDWP_TESTS")
-
-registerTestDep("jsr223", ThirdPartyDeps.jsr223, "JSR223")
-
-registerTestDep("keepassdx", ThirdPartyDeps.keepassdx, "KEEPASSDX")
-
-registerTestDep(
-  "kotlinCompiler1_3_72",
-  ThirdPartyDeps.kotlinCompiler1_3_72,
-  "KOTLIN_COMPILER_1_3_72",
+registerThirdParty(
+  "java8Runtime",
+  path("third_party", "openjdk", "openjdk-rt-1.8"),
+  packageName = "openjdk-rt-1.8",
 )
 
-registerTestDep(
-  "kotlinCompiler1_4_20",
-  ThirdPartyDeps.kotlinCompiler1_4_20,
-  "KOTLIN_COMPILER_1_4_20",
+registerJdk("jdk8", Jdk.JDK_8)
+
+registerJdk("jdk9", Jdk.JDK_9)
+
+registerJdk("jdk11", Jdk.JDK_11)
+
+val jdk11Test =
+  registerThirdParty(
+    "jdk11Test",
+    path("third_party", "openjdk", "jdk-11-test"),
+    packageName = "jdk-11-test",
+  )
+
+registerJdk("jdk17", Jdk.JDK_17)
+
+registerJdk("jdk21", Jdk.JDK_21)
+
+registerThirdParty(
+  "jdk21Float16Test",
+  path("third_party", "openjdk", "float16-test"),
+  packageName = "float16-test",
 )
 
-registerTestDep("kotlinCompiler1_5_0", ThirdPartyDeps.kotlinCompiler1_5_0, "KOTLIN_COMPILER_1_5_0")
+val jdk25 = registerJdk("jdk25", Jdk.JDK_25)
 
-registerTestDep("kotlinCompiler1_6_0", ThirdPartyDeps.kotlinCompiler1_6_0, "KOTLIN_COMPILER_1_6_0")
+registerJdk("jdk27", Jdk.JDK_27)
 
-registerTestDep("kotlinCompiler1_7_0", ThirdPartyDeps.kotlinCompiler1_7_0, "KOTLIN_COMPILER_1_7_0")
+val jdwpTests =
+  registerThirdParty("jdwpTests", path("third_party", "jdwp-tests"), packageName = "jdwp-tests")
 
-registerTestDep("kotlinCompiler1_8_0", ThirdPartyDeps.kotlinCompiler1_8_0, "KOTLIN_COMPILER_1_8_0")
+registerThirdParty("jsr223", path("third_party", "jsr223-api-1.0"))
 
-registerTestDep(
-  "kotlinCompiler1_9_21",
-  ThirdPartyDeps.kotlinCompiler1_9_21,
-  "KOTLIN_COMPILER_1_9_21",
+registerThirdParty("keepassdx", path("third_party", "opensource-apps", "android", "keepassdx"))
+
+registerKotlinCompiler("kotlinCompiler1_3_72", "1.3.72")
+
+registerKotlinCompiler("kotlinCompiler1_4_20", "1.4.20")
+
+registerKotlinCompiler("kotlinCompiler1_5_0", "1.5.0")
+
+registerKotlinCompiler("kotlinCompiler1_6_0", "1.6.0")
+
+registerKotlinCompiler("kotlinCompiler1_7_0", "1.7.0")
+
+registerKotlinCompiler("kotlinCompiler1_8_0", "1.8.0")
+
+registerKotlinCompiler("kotlinCompiler1_9_21", "1.9.21")
+
+registerKotlinCompiler("kotlinCompiler2_0_20", "2.0.20")
+
+registerKotlinCompiler("kotlinCompiler2_1_10", "2.1.10")
+
+registerKotlinCompiler("kotlinCompiler2_2_0", "2.2.0")
+
+registerKotlinCompiler("kotlinCompiler2_3_10", "2.3.10")
+
+registerKotlinCompiler("kotlinCompiler2_4_20", "2.4.20")
+
+registerKotlinCompiler("kotlinCompilerDev", "dev")
+
+registerThirdParty("kotlinR8TestResources", path("third_party", "kotlinR8TestResources"))
+
+registerThirdParty(
+  "kotlinxCoroutines",
+  path("third_party", "kotlinx-coroutines-1.3.6"),
+  packageName = "kotlinx-coroutines-1.3.6",
 )
 
-registerTestDep(
-  "kotlinCompiler2_0_20",
-  ThirdPartyDeps.kotlinCompiler2_0_20,
-  "KOTLIN_COMPILER_2_0_20",
+registerThirdParty("multidex", path("third_party", "multidex"))
+
+registerThirdParty(
+  "nest",
+  path("third_party", "nest", "nest_20180926_7c6cfb"),
+  testOnly = true,
+  type = DependencyType.X20,
 )
 
-registerTestDep(
-  "kotlinCompiler2_1_10",
-  ThirdPartyDeps.kotlinCompiler2_1_10,
-  "KOTLIN_COMPILER_2_1_10",
+registerThirdParty("newpipe", path("third_party", "opensource-apps", "android", "newpipe"))
+
+registerDownload("node", path("third_party", "node", "24.16.0", "linux"))
+
+registerThirdParty(
+  "nowinandroid",
+  path("third_party", "opensource-apps", "android", "nowinandroid"),
 )
 
-registerTestDep("kotlinCompiler2_2_0", ThirdPartyDeps.kotlinCompiler2_2_0, "KOTLIN_COMPILER_2_2_0")
+registerThirdParty("omninotes", path("third_party", "opensource-apps", "android", "omninotes"))
 
-registerTestDep(
-  "kotlinCompiler2_3_10",
-  ThirdPartyDeps.kotlinCompiler2_3_10,
-  "KOTLIN_COMPILER_2_3_10",
+registerThirdParty(
+  "opensourceNewpipe",
+  path("third_party", "opensource-apps", "newpipe"),
+  packageName = "opensource-newpipe",
+  testOnly = true,
 )
 
-registerTestDep(
-  "kotlinCompiler2_4_20",
-  ThirdPartyDeps.kotlinCompiler2_4_20,
-  "KOTLIN_COMPILER_2_4_20",
-)
+registerThirdParty("opentracks", path("third_party", "opensource-apps", "android", "opentracks"))
 
-registerTestDep("kotlinCompilerDev", ThirdPartyDeps.kotlinCompilerDev, "KOTLIN_COMPILER_DEV")
+registerDownload("prettier", path("third_party", "prettier", "3.8.3"))
 
-registerTestDep(
-  "kotlinR8TestResources",
-  ThirdPartyDeps.kotlinR8TestResources,
-  "KOTLIN_R8_TEST_RESOURCES",
-)
-
-registerTestDep("kotlinxCoroutines", ThirdPartyDeps.kotlinxCoroutines, "KOTLINX_COROUTINES")
-
-registerTestDep("multidex", ThirdPartyDeps.multidex, "MULTIDEX")
-
-registerTestDep("nest", ThirdPartyDeps.nest, "NEST")
-
-registerTestDep("newpipe", ThirdPartyDeps.newpipe, "NEWPIPE")
-
-registerTestDep("nowinandroid", ThirdPartyDeps.nowinandroid, "NOWINANDROID")
-
-registerTestDep("omninotes", ThirdPartyDeps.omninotes, "OMNINOTES")
-
-registerTestDep("opentracks", ThirdPartyDeps.opentracks, "OPENTRACKS")
-
-registerTestDep(
+registerThirdParty(
   "processKeepRulesBinaryCompatibility",
-  ThirdPartyDeps.processKeepRulesBinaryCompatibility,
-  "PROCESS_KEEP_RULES_BINARY_COMPATIBILITY",
+  path("third_party", "processkeeprules", "binary_compatibility"),
+  packageName = "processkeeprules-binary-compatibility",
 )
 
-registerTestDep("proguard7_0_0", ThirdPartyDeps.proguard7_0_0, "PROGUARD_7_0_0")
+registerThirdParty(
+  "proguard7_0_0",
+  path("third_party", "proguard", "proguard-7.0.0"),
+  packageName = "proguard-7.0.0",
+)
 
-registerTestDep("proguard7_7_0", ThirdPartyDeps.proguard7_7_0, "PROGUARD_7_7_0")
+registerThirdParty(
+  "proguard7_7_0",
+  path("third_party", "proguard", "proguard-7.7.0"),
+  packageName = "proguard-7.7.0",
+)
 
-registerTestDep("proguardsettings", ThirdPartyDeps.proguardsettings, "PROGUARD_SETTINGS")
+registerThirdParty(
+  "proguardsettings",
+  path("third_party", "proguardsettings"),
+  testOnly = true,
+  type = DependencyType.X20,
+)
 
-registerTestDep(
+registerDownload("protoc", path("third_party", "protoc"))
+
+registerThirdParty(
   "protoRuntimeEdition2023",
-  ThirdPartyDeps.protoRuntimeEdition2023,
-  "PROTO_RUNTIME_EDITION2023",
+  path("third_party", "proto", "runtime", "edition2023"),
+  testOnly = true,
+  type = DependencyType.X20,
 )
 
-registerTestDep("protoRuntimeLegacy", ThirdPartyDeps.protoRuntimeLegacy, "PROTO_RUNTIME_LEGACY")
+registerThirdParty(
+  "protoRuntimeLegacy",
+  path("third_party", "proto", "runtime", "legacy"),
+  testOnly = true,
+  type = DependencyType.X20,
+)
 
-registerTestDep(
+registerThirdParty(
   "protoTestEdition2023",
-  ThirdPartyDeps.protoTestEdition2023,
-  "PROTO_TEST_EDITION2023",
+  path("third_party", "proto", "test", "edition2023"),
+  testOnly = true,
+  type = DependencyType.X20,
 )
 
-registerTestDep("protoTestProto2", ThirdPartyDeps.protoTestProto2, "PROTO_TEST_PROTO2")
+registerThirdParty(
+  "protoTestProto2",
+  path("third_party", "proto", "test", "proto2"),
+  testOnly = true,
+  type = DependencyType.X20,
+)
 
-registerTestDep("protoTestProto3", ThirdPartyDeps.protoTestProto3, "PROTO_TEST_PROTO3")
+registerThirdParty(
+  "protoTestProto3",
+  path("third_party", "proto", "test", "proto3"),
+  testOnly = true,
+  type = DependencyType.X20,
+)
 
-registerTestDep("r8", ThirdPartyDeps.r8, "R8")
+registerThirdParty("r8", path("third_party", "r8"))
 
-registerTestDep("r8Mappings", ThirdPartyDeps.r8Mappings, "R8_MAPPINGS")
+registerThirdParty("r8Mappings", path("third_party", "r8mappings"), packageName = "r8-mappings")
 
-registerTestDep("r8v2_0_74", ThirdPartyDeps.r8v2_0_74, "R8_V2_0_74")
+registerThirdParty(
+  "r8v2_0_74",
+  path("third_party", "r8-releases", "2.0.74"),
+  packageName = "r8-v2-0-74",
+)
 
-registerTestDep("r8v3_2_54", ThirdPartyDeps.r8v3_2_54, "R8_V3_2_54")
+registerThirdParty(
+  "r8v3_2_54",
+  path("third_party", "r8-releases", "3.2.54"),
+  packageName = "r8-v3-2-54",
+)
 
-registerTestDep("r8v8_0_46", ThirdPartyDeps.r8v8_0_46, "R8_V8_0_46")
+registerThirdParty(
+  "r8v8_0_46",
+  path("third_party", "r8-releases", "8.0.46"),
+  packageName = "r8-v8-0-46",
+)
 
-registerTestDep("readyou", ThirdPartyDeps.readyou, "READYOU")
+registerThirdParty("readyou", path("third_party", "opensource-apps", "android", "readyou"))
 
-registerTestDep("retraceBenchmark", ThirdPartyDeps.retraceBenchmark, "RETRACE_BENCHMARK")
+registerThirdParty(
+  "retraceBenchmark",
+  path("third_party", "retrace_benchmark"),
+  packageName = "retrace-benchmark",
+)
 
-registerTestDep(
+registerThirdParty(
   "retraceBinaryCompatibility",
-  ThirdPartyDeps.retraceBinaryCompatibility,
-  "RETRACE_BINARY_COMPATIBILITY",
+  path("third_party", "retrace", "binary_compatibility"),
+  packageName = "retrace-binary-compatibility",
 )
 
-registerTestDep("retraceInternal", ThirdPartyDeps.retraceInternal, "RETRACE_INTERNAL")
+registerThirdParty(
+  "retraceInternal",
+  path("third_party", "retrace_internal"),
+  packageName = "retrace-internal",
+  testOnly = true,
+  type = DependencyType.X20,
+)
 
-registerTestDep(
+registerThirdParty(
   "retracePartitionFormats",
-  ThirdPartyDeps.retracePartitionFormats,
-  "RETRACE_PARTITION_FORMATS",
+  path("third_party", "retrace", "partition_formats"),
+  packageName = "retrace-partition-formats",
 )
 
-registerTestDep("rhino", ThirdPartyDeps.rhino, "RHINO")
+registerThirdParty("rhino", path("third_party", "rhino-1.7.10"))
 
-registerTestDep("rhinoAndroid", ThirdPartyDeps.rhinoAndroid, "RHINO_ANDROID")
+registerThirdParty(
+  "rhinoAndroid",
+  path("third_party", "rhino-android-1.1.1"),
+  packageName = "rhino-android",
+)
 
-registerTestDep("smali", ThirdPartyDeps.smali, "SMALI")
+registerThirdParty(
+  "signalAndroid",
+  path("third_party", "opensource-apps", "signal-android"),
+  packageName = "signal-android",
+  testOnly = true,
+)
 
-registerTestDep("opensourceNewpipe", ThirdPartyDeps.opensourceNewpipe, "OPENSOURCE_NEWPIPE")
+registerThirdParty("smali", path("third_party", "smali"))
 
-registerTestDep("signalAndroid", ThirdPartyDeps.signalAndroid, "SIGNAL_ANDROID")
+registerThirdParty(
+  "systemUI",
+  path("third_party", "closedsource-apps", "systemui"),
+  testOnly = true,
+  type = DependencyType.X20,
+)
 
-registerTestDep("systemUI", ThirdPartyDeps.systemUI, "SYSTEM_UI")
+registerThirdParty(
+  "tachiyomi",
+  path("third_party", "opensource-apps", "tachiyomi"),
+  testOnly = true,
+)
 
-registerTestDep("tachiyomi", ThirdPartyDeps.tachiyomi, "TACHIYOMI")
+registerThirdParty("tivi", path("third_party", "opensource-apps", "tivi"))
 
-registerTestDep("tivi", ThirdPartyDeps.tivi, "TIVI")
+registerThirdParty("tusky", path("third_party", "opensource-apps", "android", "tusky"))
 
-registerTestDep("tusky", ThirdPartyDeps.tusky, "TUSKY")
+registerThirdParty(
+  "youtube2140",
+  path("third_party", "youtube", "youtube.android_21.40"),
+  packageName = "youtube-21.40",
+  testOnly = true,
+  type = DependencyType.X20,
+)
 
-registerTestDep("youtube2140", ThirdPartyDeps.youtube2140, "YOUTUBE_21_40")
-
-registerTestDep("youtube2140D8Merge", ThirdPartyDeps.youtube2140D8Merge, "YOUTUBE_21_40_D8_MERGE")
+registerThirdParty(
+  "youtube2140D8Merge",
+  path("third_party", "youtube", "youtube.android_21.40_d8_merge"),
+  packageName = "youtube-21.40-d8-merge",
+  testOnly = true,
+  type = DependencyType.X20,
+)
 
 configurations.consumable("examplesClasses") {
-  val task = tasks.named<DownloadDependency>("download_${ThirdPartyDeps.examples.packageName}")
-  outgoing.artifact(task.flatMap { it.outputDir.dir("classes") })
+  outgoing.artifact(examples.flatMap { it.outputDir.dir("classes") })
 }
 
 configurations.consumable("jasminJar") {
-  val task = tasks.named<DownloadDependency>("download_${ThirdPartyDeps.jasmin.packageName}")
-  outgoing.artifact(task.flatMap { it.outputDir.file("jasmin-2.4.jar") })
+  outgoing.artifact(jasmin.flatMap { it.outputDir.file("jasmin-2.4.jar") })
 }
 
 configurations.consumable("jdk11TestJavaBasePatchSources") {
-  val task = tasks.named<DownloadDependency>("download_${ThirdPartyDeps.jdk11Test.packageName}")
-  outgoing.artifact(task.flatMap { it.outputDir.dir("lib/testlibrary/bootlib/java.base") })
+  outgoing.artifact(jdk11Test.flatMap { it.outputDir.dir("lib/testlibrary/bootlib/java.base") })
 }
 
 configurations.consumable("jdk11TestLibrarySources") {
-  val task = tasks.named<DownloadDependency>("download_${ThirdPartyDeps.jdk11Test.packageName}")
-  outgoing.artifact(task.flatMap { it.outputDir.dir("lib/testlibrary/jdk") })
+  outgoing.artifact(jdk11Test.flatMap { it.outputDir.dir("lib/testlibrary/jdk") })
 }
 
 configurations.consumable("jdwpTestsJar") {
-  val task = tasks.named<DownloadDependency>("download_${ThirdPartyDeps.jdwpTests.packageName}")
-  outgoing.artifact(task.flatMap { it.outputDir.file("apache-harmony-jdwp-tests-host.jar") })
+  outgoing.artifact(jdwpTests.flatMap { it.outputDir.file("apache-harmony-jdwp-tests-host.jar") })
 }
 
 configurations.consumable("jdk25Home") {
-  val task = tasks.named<DownloadDependency>("download_${ThirdPartyDeps.jdk25.packageName}")
   val isMac = DefaultNativePlatform.getCurrentOperatingSystem().isMacOsX
-  outgoing.artifact(task.flatMap { if (isMac) it.outputDir.dir("Contents/Home") else it.outputDir })
+  outgoing.artifact(
+    jdk25.flatMap { if (isMac) it.outputDir.dir("Contents/Home") else it.outputDir }
+  )
 }
 
 tasks.register("downloadDeps") { dependsOn(publicTasks) }

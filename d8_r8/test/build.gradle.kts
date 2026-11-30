@@ -8,7 +8,9 @@ plugins {
   `java-library`
   jacoco
   id("r8-conventions")
+  id("r8-dependency-flavors")
   id("dependencies-plugin")
+  id("test-runtime-data-dep")
 }
 
 configure<JacocoPluginExtension> {
@@ -40,50 +42,42 @@ val testDepsJars =
 val mainDepsJarFilesScope = configurations.dependencyScope("mainDepsJarFilesScope")
 val mainDepsJarFilesConfig =
   configurations.resolvable("mainDepsJarFilesConfig") { extendsFrom(mainDepsJarFilesScope.get()) }
+val mainProtoJarScope = configurations.dependencyScope("mainProtoJarScope")
+val mainProtoJarConfig =
+  configurations.resolvable("mainProtoJarConfig") { extendsFrom(mainProtoJarScope.get()) }
 
 val assistantJarScope = configurations.dependencyScope("assistantJarScope")
 val assistantJarConfig =
   configurations.resolvable("assistantJarConfig") { extendsFrom(assistantJarScope.get()) }
+val r8AssistantLibScope = configurations.dependencyScope("r8AssistantLibScope")
+val r8AssistantLibConfig =
+  configurations.resolvable("r8AssistantLibConfig") { extendsFrom(r8AssistantLibScope.get()) }
 val keepAnnoAndroidXAnnotationsJarScope =
   configurations.dependencyScope("keepAnnoAndroidXAnnotationsJarScope")
 val keepAnnoAndroidXAnnotationsJarConfig =
   configurations.resolvable("keepAnnoAndroidXAnnotationsJarConfig") {
     extendsFrom(keepAnnoAndroidXAnnotationsJarScope.get())
   }
-val keepAnnoClassesScope = configurations.dependencyScope("keepAnnoClassesScope")
-val keepAnnoClassesConfig =
-  configurations.resolvable("keepAnnoClassesConfig") { extendsFrom(keepAnnoClassesScope.get()) }
 val jdk25HomeScope = configurations.dependencyScope("jdk25HomeScope")
 val jdk25HomeConfig =
   configurations.resolvable("jdk25HomeConfig") { extendsFrom(jdk25HomeScope.get()) }
 
-val coverageClassesScope = configurations.dependencyScope("coverageClassesScope")
-val coverageClassesConfig =
-  configurations.resolvable("coverageClassesConfig") { extendsFrom(coverageClassesScope.get()) }
-
-val coverageSourcesScope = configurations.dependencyScope("coverageSourcesScope")
-val coverageSourcesConfig =
-  configurations.resolvable("coverageSourcesConfig") { extendsFrom(coverageSourcesScope.get()) }
-
 val coverageExecScope = configurations.dependencyScope("coverageExecScope")
 val coverageExecConfig =
   configurations.resolvable("coverageExecConfig") { extendsFrom(coverageExecScope.get()) }
+val internalClassesConfig = configurations.named("internalClassesConfig")
+val internalSourcesConfig = configurations.named("internalSourcesConfig")
 
 dependencies {
+  implementation(project(":libanalyzer"))
+  implementation(project(":main"))
+  implementation(project(":threading_blocking"))
+  implementation(project(":threading_single_threaded"))
+  mainProtoJarScope(project(":dist", "protoJar"))
   assistantJarScope(project(":assistant", "assistantJar"))
+  r8AssistantLibScope(project(":dist", "r8AssistantLib"))
   keepAnnoAndroidXAnnotationsJarScope(project(":keepanno", "keepannoAndroidXAnnotationsJar"))
-  keepAnnoClassesScope(project(":keepanno", "keepannoClasses"))
   jdk25HomeScope(project(":third_party", "jdk25Home"))
-  coverageClassesScope(project(":assistant", "assistantClasses"))
-  coverageClassesScope(project(":keepanno", "keepannoClasses"))
-  coverageClassesScope(project(":keepradius", "keepradiusClasses"))
-  coverageClassesScope(project(":libanalyzer", "libanalyzerClasses"))
-  coverageClassesScope(project(":main", "mainClassesOutput"))
-  coverageSourcesScope(project(":assistant", "assistantSources"))
-  coverageSourcesScope(project(":keepanno", "keepannoSources"))
-  coverageSourcesScope(project(":keepradius", "keepradiusSources"))
-  coverageSourcesScope(project(":libanalyzer", "libanalyzerSources"))
-  coverageSourcesScope(project(":main", "mainSources"))
   coverageExecScope(project(":tests_java_8", "jacocoExecElements"))
   coverageExecScope(project(":tests_java_11", "jacocoExecElements"))
   coverageExecScope(project(":tests_java_17", "jacocoExecElements"))
@@ -98,22 +92,20 @@ dependencies {
   testJarsScope(project(":tests_bootstrap", "testJar"))
   testbaseTestJarsScope(project(":testbase", "testJar"))
   testDepsJarsScope(project(":testbase", "depsJar"))
-  runtimeOnlyData(project(":testbase", "runtimeOnlyDataElements"))
-  runtimeOnlyData(project(":tests_java_8", "runtimeOnlyDataElements"))
-  runtimeOnlyData(project(":tests_java_11", "runtimeOnlyDataElements"))
-  runtimeOnlyData(project(":tests_java_17", "runtimeOnlyDataElements"))
-  runtimeOnlyData(project(":tests_java_21", "runtimeOnlyDataElements"))
-  runtimeOnlyData(project(":tests_java_25", "runtimeOnlyDataElements"))
-  runtimeOnlyData(project(":tests_bootstrap", "runtimeOnlyDataElements"))
+  runtimeOnlyDataFrom(":testbase")
+  runtimeOnlyDataFrom(":tests_java_8")
+  runtimeOnlyDataFrom(":tests_java_11")
+  runtimeOnlyDataFrom(":tests_java_17")
+  runtimeOnlyDataFrom(":tests_java_21")
+  runtimeOnlyDataFrom(":tests_java_25")
+  runtimeOnlyDataFrom(":tests_bootstrap")
   mainDepsJarFilesScope(project(":dist", "depsJarFiles"))
 }
 
-val mainProtoJarTask = project(":dist").tasks.named<Zip>("protoJar")
 val mainDepsJarTask = project(":dist").tasks.named<Zip>("depsJar")
 val swissArmyKnifeTask = project(":swissarmyknife").tasks.named<Jar>("jar")
 val processKeepRulesLibWithRelocatedDepsTask =
   project(":dist").tasks.named<CreateR8LibraryTask>("processKeepRulesLibWithRelocatedDeps")
-val r8AssistantLibTask = project(":dist").tasks.named<CreateR8LibraryTask>("r8AssistantLib")
 val r8WithRelocatedDepsTask =
   project(":dist").tasks.named<SwissArmyKnifeTask>("r8WithRelocatedDeps")
 
@@ -156,15 +148,6 @@ tasks {
       archiveFileName.set("r8test_base.jar")
     }
 
-  val packageTestBaseExcludeKeep =
-    register<Jar>("packageTestBaseExcludeKeep") {
-      val injected = project.objects.newInstance<InjectedArcOps>()
-      from(packageTestBase.map { injected.arcOps.zipTree(it.archiveFile) })
-      // TODO(b/328353718): we have com.android.tools.r8.Keep in both test_base and main
-      exclude("com/android/tools/r8/Keep.class")
-      archiveFileName.set("r8test_base_no_keep.jar")
-    }
-
   fun SwissArmyKnifeTask.executeRelocator(jarProvider: TaskProvider<Jar>, artifactName: String) {
     swissArmyKnifeClasspath.from(r8WithRelocatedDepsTask.flatMap { it.outputFile })
     compiler = "relocator"
@@ -191,15 +174,15 @@ tasks {
     }
 
   fun SwissArmyKnifeTask.generateKeepRulesForR8Lib(
-    targetJarProviders: List<Provider<RegularFile>>,
-    testJarProviders: List<Provider<RegularFile>>,
+    targetJars: FileCollection,
+    testJars: FileCollection,
     artifactName: String,
   ) {
     swissArmyKnifeClasspath.from(r8WithRelocatedDepsTask.flatMap { it.outputFile })
     compiler = "tracereferences"
     libs.from(jdk25HomeConfig, packageTestDeps.flatMap { it.archiveFile }, mainDepsJarFilesConfig)
-    targetJarProviders.forEach { targets.from(it) }
-    testJarProviders.forEach { sources.from(it) }
+    targets.from(targetJars)
+    sources.from(testJars)
     outputFile = layout.buildDirectory.file("libs/$artifactName")
     extraArgs = listOf("--keep-rules", "--allowobfuscation")
     obfuscateAllEnums = true
@@ -208,8 +191,8 @@ tasks {
   val generateKeepRulesForR8LibWithRelocatedDeps =
     register<SwissArmyKnifeTask>("generateKeepRulesForR8LibWithRelocatedDeps") {
       generateKeepRulesForR8Lib(
-        listOf(r8WithRelocatedDepsTask.flatMap { it.outputFile }),
-        listOf(
+        files(r8WithRelocatedDepsTask.flatMap { it.outputFile }),
+        files(
           relocateTestsForR8LibWithRelocatedDeps.flatMap { it.outputFile },
           relocateTestBaseForR8LibWithRelocatedDeps.flatMap { it.outputFile },
         ),
@@ -220,11 +203,8 @@ tasks {
   val generateKeepRulesForR8LibNoDeps =
     register<SwissArmyKnifeTask>("generateKeepRulesForR8LibNoDeps") {
       generateKeepRulesForR8Lib(
-        listOf(
-          swissArmyKnifeTask.flatMap { it.archiveFile },
-          mainProtoJarTask.flatMap { it.archiveFile },
-        ),
-        listOf(packageTests.flatMap { it.archiveFile }, packageTestBase.flatMap { it.archiveFile }),
+        files(swissArmyKnifeTask.flatMap { it.archiveFile }, mainProtoJarConfig),
+        files(packageTests.flatMap { it.archiveFile }, packageTestBase.flatMap { it.archiveFile }),
         "generated-keep-rules-r8lib-exclude-deps.txt",
       )
     }
@@ -232,12 +212,15 @@ tasks {
   fun CreateR8LibraryTask.assembleR8Lib(
     inputJarProvider: Provider<RegularFile>,
     generatedKeepRulesProvider: TaskProvider<SwissArmyKnifeTask>,
-    classpath: List<Provider<RegularFile>>,
+    classpath: FileCollection?,
     artifactName: String,
   ) {
     r8compilerClasspath.from(r8WithRelocatedDepsTask.flatMap { it.outputFile })
     inputJar = inputJarProvider
-    inputClasspath.from(classpath)
+    if (classpath != null) {
+      inputClasspath.from(classpath)
+      excludingDepsVariant = true
+    }
     replaceInOutputJar = assistantJarConfig.flatMap { it.elements }.map { it.single().asFile }
     pgConfigs.from(
       File(rootDir, "src/main/keep.txt"),
@@ -248,7 +231,6 @@ tasks {
     )
     enableKeepAnnotations = true
     enableHorizontalClassMerging = true
-    if (classpath.isNotEmpty()) excludingDepsVariant = true
 
     setOutputJarFile(File(rootDir, "build/libs/$artifactName"))
   }
@@ -258,11 +240,7 @@ tasks {
       assembleR8Lib(
         inputJarProvider = swissArmyKnifeTask.flatMap { it.archiveFile },
         generatedKeepRulesProvider = generateKeepRulesForR8LibNoDeps,
-        classpath =
-          listOf(
-            mainDepsJarTask.flatMap { it.archiveFile },
-            mainProtoJarTask.flatMap { it.archiveFile },
-          ),
+        classpath = files(mainDepsJarTask.flatMap { it.archiveFile }, mainProtoJarConfig),
         artifactName = r8LibNoDepsArtifactName,
       )
     }
@@ -272,45 +250,13 @@ tasks {
       assembleR8Lib(
         inputJarProvider = r8WithRelocatedDepsTask.flatMap { it.outputFile },
         generatedKeepRulesProvider = generateKeepRulesForR8LibWithRelocatedDeps,
-        classpath = listOf(),
+        classpath = null,
         artifactName = r8LibArtifactName,
       )
     }
 
-  abstract class GenerateKeepRulesForR8LibTask : DefaultTask() {
-    @get:InputFile abstract val r8LibJarMap: RegularFileProperty
-    @get:OutputFile abstract val keepRules: RegularFileProperty
-
-    @TaskAction
-    fun writeKeepRules() {
-      keepRules
-        .get()
-        .asFile
-        .writeText(
-          """-keep class ** { *; }
--dontshrink
--dontoptimize
--keepattributes *
--applymapping ${r8LibJarMap.get().asFile.absolutePath}
-"""
-        )
-    }
-  }
-
-  val generateTestKeepRulesR8LibWithRelocatedDeps =
-    register<GenerateKeepRulesForR8LibTask>("generateTestKeepRulesR8LibWithRelocatedDeps") {
-      r8LibJarMap = assembleR8LibWithRelocatedDeps.flatMap { it.outputPgMap }
-      keepRules = File(rootDir, "build/libs/r8lib-tests-keep.txt")
-    }
-
-  val generateTestKeepRulesR8LibNoDeps =
-    register<GenerateKeepRulesForR8LibTask>("generateTestKeepRulesR8LibNoDeps") {
-      r8LibJarMap = assembleR8LibNoDeps.flatMap { it.outputPgMap }
-      keepRules = File(rootDir, "build/libs/r8lib-exclude-deps-tests-keep.txt")
-    }
-
   fun SwissArmyKnifeTask.rewriteTestsForR8Lib(
-    keepRulesFileProvider: TaskProvider<GenerateKeepRulesForR8LibTask>,
+    r8LibJarMapProvider: Provider<RegularFile>,
     r8JarProvider: Provider<RegularFile>,
     testJarProvider: Provider<RegularFile>,
     artifactName: String,
@@ -321,9 +267,10 @@ tasks {
     libs.from(jdk25HomeConfig)
     classpath.from(r8JarProvider, packageTestDeps)
     if (addTestBaseClasspath) {
-      classpath.from(packageTestBaseExcludeKeep)
+      classpath.from(packageTestBase)
     }
-    pgConfigs.from(keepRulesFileProvider.flatMap { it.keepRules })
+    pgRules = listOf("-keep class ** { *; }", "-dontshrink", "-dontoptimize", "-keepattributes *")
+    applyMapping = r8LibJarMapProvider
     outputFile = File(rootDir, "build/libs/$artifactName")
     extraArgs = listOf("--classfile", "--debug")
     jar = testJarProvider
@@ -333,7 +280,7 @@ tasks {
   val rewriteTestsForR8LibWithRelocatedDeps =
     register<SwissArmyKnifeTask>("rewriteTestsForR8LibWithRelocatedDeps") {
       rewriteTestsForR8Lib(
-        generateTestKeepRulesR8LibWithRelocatedDeps,
+        assembleR8LibWithRelocatedDeps.flatMap { it.outputPgMap },
         r8WithRelocatedDepsTask.flatMap { it.outputFile },
         relocateTestsForR8LibWithRelocatedDeps.flatMap { it.outputFile },
         "r8libtestdeps-cf.jar",
@@ -344,7 +291,7 @@ tasks {
   val rewriteTestBaseForR8LibWithRelocatedDeps =
     register<SwissArmyKnifeTask>("rewriteTestBaseForR8LibWithRelocatedDeps") {
       rewriteTestsForR8Lib(
-        generateTestKeepRulesR8LibWithRelocatedDeps,
+        assembleR8LibWithRelocatedDeps.flatMap { it.outputPgMap },
         r8WithRelocatedDepsTask.flatMap { it.outputFile },
         relocateTestBaseForR8LibWithRelocatedDeps.flatMap { it.outputFile },
         rewrittenTestBaseArtifactName,
@@ -355,7 +302,7 @@ tasks {
   val rewriteTestsForR8LibNoDeps =
     register<SwissArmyKnifeTask>("rewriteTestsForR8LibNoDeps") {
       rewriteTestsForR8Lib(
-        generateTestKeepRulesR8LibNoDeps,
+        assembleR8LibNoDeps.flatMap { it.outputPgMap },
         swissArmyKnifeTask.flatMap { it.archiveFile },
         packageTests.flatMap { it.archiveFile },
         "r8lib-exclude-deps-testdeps-cf.jar",
@@ -525,7 +472,7 @@ tasks {
         r8Lib,
         r8WithRelocatedDepsTask,
         assembleR8LibNoDeps,
-        r8AssistantLibTask,
+        r8AssistantLibConfig,
         rewriteTestBaseForR8LibWithRelocatedDeps,
         unzipRewrittenTests,
         unzipTests,
@@ -550,10 +497,6 @@ tasks {
       )
     }
 
-    systemProperty(
-      "BUILD_PROP_KEEPANNO_RUNTIME_PATH",
-      extractClassesPaths("keepanno" + File.separator, keepAnnoClassesConfig.get().asPath),
-    )
     systemProperty("R8_DEPS", mainDepsJarFilesConfig.get().asPath)
     systemProperty("com.android.tools.r8.artprofilerewritingcompletenesscheck", "true")
 
@@ -573,6 +516,16 @@ tasks {
       testR8Lib(assembleR8LibNoDeps, unzipRewrittenTestsForR8LibNoDeps)
     }
 
+  val packageStableDriver =
+    register<Jar>("packageStableDriver") {
+      val injected = project.objects.newInstance<InjectedArcOps>()
+      from(packageTests.map { injected.arcOps.zipTree(it.archiveFile) }) {
+        include("com/android/tools/r8/benchmarks/stable/StableBenchmarkDriver*.class")
+      }
+      destinationDirectory.set(getRoot().resolveAll("build", "libs"))
+      archiveFileName.set("r8_stable_driver.jar")
+    }
+
   // Prepares all build and test artifacts required to support use_prebuilt_lib.
   // Note: assembleR8LibNoDeps is required because tests like BootstrapCurrentEqualityTest and
   // SanityCheck verify compatibility between r8lib.jar and r8lib-exclude-deps.jar.
@@ -587,8 +540,9 @@ tasks {
         unzipTests,
         unzipTestBase,
         packageTestDeps,
+        packageStableDriver,
         processKeepRulesLibWithRelocatedDepsTask,
-        r8AssistantLibTask,
+        r8AssistantLibConfig,
         swissArmyKnifeTask,
       )
     }
@@ -606,33 +560,13 @@ tasks {
         unzipTestBase,
         packageTestDeps,
         processKeepRulesLibWithRelocatedDepsTask,
-        r8AssistantLibTask,
+        r8AssistantLibConfig,
         swissArmyKnifeTask,
       )
     }
 
-  val sourceConfiguration =
-    configurations.create("sourceConfiguration") {
-      attributes {
-        attribute(Category.CATEGORY_ATTRIBUTE, objects.named(Category.DOCUMENTATION))
-        attribute(DocsType.DOCS_TYPE_ATTRIBUTE, objects.named(DocsType.SOURCES))
-      }
-      isTransitive = false
-    }
-  dependencies {
-    sourceConfiguration(project(":assistant"))
-    sourceConfiguration(project(":keepradius"))
-    sourceConfiguration(project(":keepanno"))
-    sourceConfiguration(project(":libanalyzer"))
-    sourceConfiguration(project(":main"))
-  }
   register<Jar>("packageSources") {
-    val injected = project.objects.newInstance<InjectedArcOps>()
-    from(
-      sourceConfiguration.elements.map { element ->
-        element.map { injected.arcOps.zipTree(it.asFile) }
-      }
-    )
+    from(zipTrees(internalSourcesConfig))
     archiveClassifier.set("sources")
     archiveFileName.set("r8-src.jar")
     destinationDirectory.set(getRoot().resolveAll("build", "libs"))
@@ -645,19 +579,13 @@ tasks {
     executionData(
       coverageExecConfig.map { dirs -> dirs.map { dir -> fileTree(dir) { include("*.exec") } } }
     )
-    sourceDirectories.setFrom(coverageSourcesConfig)
+    sourceDirectories.setFrom(zipTrees(internalSourcesConfig))
     classDirectories.setFrom(
-      coverageClassesConfig.map { config ->
-        config.map { dir ->
-          fileTree(dir) {
-            exclude(
-              "com/android/tools/r8/keepanno/proto/**",
-              "com/android/tools/r8/keepradius/proto/**",
-              "com/android/tools/r8/libanalyzer/proto/**",
-            )
-          }
+      internalClassesConfig
+        .flatMap { it.elements }
+        .map { dirs ->
+          dirs.map { dir -> fileTree(dir) { exclude("com/android/tools/r8/keepanno/proto/**") } }
         }
-      }
     )
     reports {
       xml.required.set(true)
@@ -671,7 +599,6 @@ tasks {
       if (project.hasProperty("only_internal")) {
         dependsOn(processKeepRulesLibWithRelocatedDepsTask)
       }
-      dependsOn(r8AssistantLibTask)
     }
     if (project.hasProperty("r8lib")) {
       dependsOn(testR8LibWithRelocatedDeps)
@@ -692,13 +619,16 @@ tasks {
     classpathProviders: List<Provider<RegularFile>>,
     useCustomR8Jar: Boolean = false,
   ) {
+    val useStableRunner = providers.gradleProperty("runner").orNull == "stable"
     register<RunBenchmarkTask>(baseName) {
       configureCommon(project)
       testDataLocation.set(layout.dir(unzipTests.map { it.destinationDir }))
       testBaseDataLocation.set(layout.dir(unzipTestBase.map { it.destinationDir }))
-      keepAnnoRuntimeClasspath.from(keepAnnoClassesConfig)
       if (useCustomR8Jar) {
         configureCustomR8Jar()
+      }
+      if (useStableRunner) {
+        stableDriverJar.set(packageStableDriver.flatMap { it.archiveFile })
       }
       benchmarkClasspath.from(classpathProviders)
     }
@@ -707,9 +637,11 @@ tasks {
       configureCommon(project)
       testDataLocation.set(unzipTests.get().destinationDir)
       testBaseDataLocation.set(unzipTestBase.get().destinationDir)
-      keepAnnoRuntimeClasspath.from(keepAnnoClassesConfig.get().files)
       if (useCustomR8Jar) {
         configureCustomR8Jar()
+      }
+      if (useStableRunner) {
+        stableDriverJar.set(packageStableDriver.get().archiveFile.get().asFile)
       }
       benchmarkClasspath.from(classpathProviders.map { it.get().asFile })
     }

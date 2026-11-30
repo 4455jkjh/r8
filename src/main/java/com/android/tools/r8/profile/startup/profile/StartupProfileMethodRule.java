@@ -52,6 +52,11 @@ public class StartupProfileMethodRule extends StartupProfileRule
   }
 
   @Override
+  public boolean isStartup() {
+    return true;
+  }
+
+  @Override
   @SuppressWarnings({"EqualsGetClass", "ReferenceEquality"})
   public boolean equals(Object o) {
     if (this == o) {
@@ -96,6 +101,11 @@ public class StartupProfileMethodRule extends StartupProfileRule
     }
 
     @Override
+    public boolean isStartup() {
+      return true;
+    }
+
+    @Override
     public Builder join(Builder builder) {
       return this;
     }
@@ -107,6 +117,21 @@ public class StartupProfileMethodRule extends StartupProfileRule
 
     @Override
     public Builder join(StartupProfileMethodRule methodRule) {
+      return this;
+    }
+
+    @Override
+    public Builder joinFlags(Builder builder) {
+      return this;
+    }
+
+    @Override
+    public Builder joinFlags(Builder builder, Runnable onChangedHandler) {
+      return this;
+    }
+
+    @Override
+    public Builder joinFlags(StartupProfileMethodRule methodRule) {
       return this;
     }
 

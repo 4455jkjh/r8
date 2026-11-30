@@ -48,7 +48,6 @@ import java.util.ArrayList;
 import java.util.IdentityHashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.Set;
 import java.util.function.Consumer;
 import java.util.function.Predicate;
 
@@ -240,8 +239,6 @@ public abstract class KeepInfoCollection {
   }
 
   public abstract KeepInfoCollection rebuildWithoutEventConsumer();
-
-  public abstract boolean verifyPinnedTypesAreLive(Set<DexType> liveTypes, InternalOptions options);
 
   // TODO(b/156715504): We should try to avoid the need for iterating pinned items.
   @Deprecated
@@ -457,17 +454,20 @@ public abstract class KeepInfoCollection {
             DexMethod newMethod = lens.getRenamedMethodSignature(method);
             assert !info.isPinned(options)
                 || info.isMinificationAllowed(options)
-                || newMethod.name.isIdenticalTo(method.name);
+                || newMethod.name.isIdenticalTo(method.name)
+                || lens.isPrivateInterfaceMethodLens();
             assert !info.isPinned(options)
                 || newMethod.getArity() == method.getArity()
-                || (info.isShrinkingAllowed(options) && lens.isNonStartupInStartupOutlinerLens());
+                || (info.isShrinkingAllowed(options) && lens.isNonStartupInStartupOutlinerLens())
+                || lens.isPrivateInterfaceMethodLens();
             assert !info.isPinned(options)
                 || Streams.zip(
                         newMethod.getParameters().stream(),
                         method.getParameters().stream().map(lens::lookupType),
                         Object::equals)
                     .allMatch(x -> x)
-                || (info.isShrinkingAllowed(options) && lens.isNonStartupInStartupOutlinerLens());
+                || (info.isShrinkingAllowed(options) && lens.isNonStartupInStartupOutlinerLens())
+                || lens.isPrivateInterfaceMethodLens();
             assert !info.isPinned(options)
                 || newMethod.getReturnType().isIdenticalTo(lens.lookupType(method.getReturnType()));
             KeepMethodInfo previous = newMethodInfo.put(newMethod, info);
@@ -692,15 +692,6 @@ public abstract class KeepInfoCollection {
           materializedRules,
           canonicalizer,
           new EmptyKeepInfoCollectionEventConsumer());
-    }
-
-    @Override
-    public boolean verifyPinnedTypesAreLive(Set<DexType> liveTypes, InternalOptions options) {
-      keepClassInfo.forEach(
-          (type, info) -> {
-            assert !info.isPinned(options) || liveTypes.contains(type);
-          });
-      return true;
     }
 
     @Override

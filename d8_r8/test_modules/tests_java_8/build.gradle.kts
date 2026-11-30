@@ -28,122 +28,115 @@ java {
   toolchain { languageVersion = JavaLanguageVersion.of(11) }
 }
 
-// If we depend on keepanno by referencing the project source outputs we get an error regarding
-// incompatible java class file version. By depending on the jar we circumvent that.
-val keepAnnoClassesScope = configurations.dependencyScope("keepAnnoClassesScope")
-val keepAnnoClassesConfig =
-  configurations.resolvable("keepAnnoClassesConfig") { extendsFrom(keepAnnoClassesScope.get()) }
-val assistantClassesScope = configurations.dependencyScope("assistantClassesScope")
-val assistantClassesOutput =
-  configurations.resolvable("assistantClassesOutput") { extendsFrom(assistantClassesScope.get()) }
 val distDepsFilesScope = configurations.dependencyScope("distDepsFilesScope")
 val distDepsFiles =
   configurations.resolvable("distDepsFiles") { extendsFrom(distDepsFilesScope.get()) }
-val mainClassesScope = configurations.dependencyScope("mainClassesScope")
-val mainClassesOutput =
-  configurations.resolvable("mainClassesOutput") { extendsFrom(mainClassesScope.get()) }
+val distProtoJarScope = configurations.dependencyScope("distProtoJarScope")
+val distProtoJar =
+  configurations.resolvable("distProtoJar") { extendsFrom(distProtoJarScope.get()) }
+val r8AssistantLibScope = configurations.dependencyScope("r8AssistantLibScope")
+val r8AssistantLib =
+  configurations.resolvable("r8AssistantLib") { extendsFrom(r8AssistantLibScope.get()) }
 val mainResourcesScope = configurations.dependencyScope("mainResourcesScope")
 val mainResources =
   configurations.resolvable("mainResources") { extendsFrom(mainResourcesScope.get()) }
+val internalClassesConfig = configurations.named("internalClassesConfig")
 
 dependencies {
-  keepAnnoClassesScope(project(":keepanno", "keepannoClasses"))
-  assistantClassesScope(project(":assistant", "assistantJar"))
   distDepsFilesScope(project(":dist", "depsFiles"))
-  mainClassesScope(project(":main", "mainClassesOutput"))
-
+  distProtoJarScope(project(":dist", "protoJar"))
+  r8AssistantLibScope(project(":dist", "r8AssistantLib"))
   mainResourcesScope(project(":main", "mainResources"))
-  implementation(project(":assistant", "assistantJar"))
-  implementation(project(":keepradius", "keepradiusJar"))
-  implementation(project(":keepanno", "keepannoClasses"))
-  implementation(project(":libanalyzer", "libanalyzerJar"))
-  implementation(project(":main", "mainClassesOutput"))
+  implementation(project(":libanalyzer"))
+  implementation(project(":main"))
   runtimeOnly(project(":main", "mainResources"))
-  implementation(project(":testbase"))
-  implementation(project(":testbase", "depsJar"))
-  runtimeOnlyData(project(":third_party", "agsa"))
-  runtimeOnlyData(project(":third_party", "art5_1_1"))
-  runtimeOnlyData(project(":third_party", "artTests"))
-  runtimeOnlyData(project(":third_party", "bookstory"))
-  runtimeOnlyData(project(":third_party", "bundletool"))
-  runtimeOnlyData(project(":third_party", "chrome"))
-  runtimeOnlyData(project(":third_party", "chromeBenchmark"))
-  runtimeOnlyData(project(":third_party", "clank"))
-  runtimeOnlyData(project(":third_party", "compilerApi"))
-  runtimeOnlyData(project(":third_party", "composeExamplesChangedBitwiseValuePropagation"))
-  runtimeOnlyData(project(":third_party", "composeSamplesCrane"))
-  runtimeOnlyData(project(":third_party", "composeSamplesJetCaster"))
-  runtimeOnlyData(project(":third_party", "composeSamplesJetChat"))
-  runtimeOnlyData(project(":third_party", "composeSamplesJetLagged"))
-  runtimeOnlyData(project(":third_party", "composeSamplesJetNews"))
-  runtimeOnlyData(project(":third_party", "composeSamplesJetSnack"))
-  runtimeOnlyData(project(":third_party", "composeSamplesOwl"))
-  runtimeOnlyData(project(":third_party", "composeSamplesReply"))
-  runtimeOnlyData(project(":third_party", "dagger"))
-  runtimeOnlyData(project(":third_party", "desugarJdkLibs11"))
-  runtimeOnlyData(project(":third_party", "desugarLibraryRelease2_0_3"))
-  runtimeOnlyData(project(":third_party", "examples"))
-  runtimeOnlyData(project(":third_party", "examplesAndroidN"))
-  runtimeOnlyData(project(":third_party", "examplesAndroidO"))
-  runtimeOnlyData(project(":third_party", "examplesAndroidOGenerated"))
-  runtimeOnlyData(project(":third_party", "examplesAndroidOLegacy"))
-  runtimeOnlyData(project(":third_party", "examplesAndroidP"))
-  runtimeOnlyData(project(":third_party", "feeder"))
-  runtimeOnlyData(project(":third_party", "fossifyFileManager"))
-  runtimeOnlyData(project(":third_party", "framework"))
-  runtimeOnlyData(project(":third_party", "gmscoreLatest"))
-  runtimeOnlyData(project(":third_party", "gmscoreV10"))
-  runtimeOnlyData(project(":third_party", "gson"))
-  runtimeOnlyData(project(":third_party", "guavaJre"))
-  runtimeOnlyData(project(":third_party", "internalIssue127524985"))
-  runtimeOnlyData(project(":third_party", "jacoco"))
-  runtimeOnlyData(project(":third_party", "java8Runtime"))
-  runtimeOnlyData(project(":third_party", "jdk8"))
-  runtimeOnlyData(project(":third_party", "jdk11"))
-  runtimeOnlyData(project(":third_party", "jdk17"))
-  runtimeOnlyData(project(":third_party", "jdk21"))
-  runtimeOnlyData(project(":third_party", "jdk25"))
-  runtimeOnlyData(project(":third_party", "jdk27"))
-  runtimeOnlyData(project(":third_party", "jdwpTests"))
-  runtimeOnlyData(project(":third_party", "jsr223"))
-  runtimeOnlyData(project(":third_party", "keepassdx"))
-  runtimeOnlyData(project(":third_party", "kotlinCompiler1_3_72"))
-  runtimeOnlyData(project(":third_party", "nest"))
-  runtimeOnlyData(project(":third_party", "newpipe"))
-  runtimeOnlyData(project(":third_party", "nowinandroid"))
-  runtimeOnlyData(project(":third_party", "omninotes"))
-  runtimeOnlyData(project(":third_party", "opentracks"))
-  runtimeOnlyData(project(":third_party", "processKeepRulesBinaryCompatibility"))
-  runtimeOnlyData(project(":third_party", "proguard7_0_0"))
-  runtimeOnlyData(project(":third_party", "proguard7_7_0"))
-  runtimeOnlyData(project(":third_party", "protoRuntimeEdition2023"))
-  runtimeOnlyData(project(":third_party", "protoRuntimeLegacy"))
-  runtimeOnlyData(project(":third_party", "protoTestEdition2023"))
-  runtimeOnlyData(project(":third_party", "protoTestProto2"))
-  runtimeOnlyData(project(":third_party", "protoTestProto3"))
-  runtimeOnlyData(project(":third_party", "r8"))
-  runtimeOnlyData(project(":third_party", "r8v3_2_54"))
-  runtimeOnlyData(project(":third_party", "readyou"))
-  runtimeOnlyData(project(":third_party", "retraceBenchmark"))
-  runtimeOnlyData(project(":third_party", "rhino"))
-  runtimeOnlyData(project(":third_party", "rhinoAndroid"))
-  runtimeOnlyData(project(":third_party", "smali"))
-  runtimeOnlyData(project(":third_party", "opensourceNewpipe"))
-  runtimeOnlyData(project(":third_party", "signalAndroid"))
-  runtimeOnlyData(project(":third_party", "systemUI"))
-  runtimeOnlyData(project(":third_party", "tachiyomi"))
-  runtimeOnlyData(project(":third_party", "tivi"))
-  runtimeOnlyData(project(":third_party", "tusky"))
-  runtimeOnlyData(project(":third_party", "youtube2140"))
-  runtimeOnlyData(project(":third_party", "youtube2140D8Merge"))
-  runtimeOnlyData(project(":testbase", "runtimeOnlyDataElements"))
+  testCompileOnly(libs.androidxTracingDriverWire)
+  testCompileOnly(libs.asmCommons)
+  testCompileOnly(libs.toolsCommon)
+  runtimeOnlyData(TestRuntimeData.KEEPANNO_ANNOTATIONS_JAR)
+  runtimeOnlyData(TestRuntimeData.KEEPANNO_ANDROIDX_ANNOTATIONS_JAR)
+  runtimeOnlyData(TestRuntimeData.AGSA)
+  runtimeOnlyData(TestRuntimeData.ART_5_1_1)
+  runtimeOnlyData(TestRuntimeData.ART_TESTS)
+  runtimeOnlyData(TestRuntimeData.BOOKSTORY)
+  runtimeOnlyData(TestRuntimeData.BUNDLETOOL)
+  runtimeOnlyData(TestRuntimeData.CHROME)
+  runtimeOnlyData(TestRuntimeData.CHROME_BENCHMARK)
+  runtimeOnlyData(TestRuntimeData.CHROME_INTERNAL)
+  runtimeOnlyData(TestRuntimeData.CLANK)
+  runtimeOnlyData(TestRuntimeData.COMPILER_API)
+  runtimeOnlyData(TestRuntimeData.COMPOSE_EXAMPLES_CHANGED_BITWISE_VALUE_PROPAGATION)
+  runtimeOnlyData(TestRuntimeData.COMPOSE_SAMPLES_CRANE)
+  runtimeOnlyData(TestRuntimeData.COMPOSE_SAMPLES_JETCASTER)
+  runtimeOnlyData(TestRuntimeData.COMPOSE_SAMPLES_JETCHAT)
+  runtimeOnlyData(TestRuntimeData.COMPOSE_SAMPLES_JETLAGGED)
+  runtimeOnlyData(TestRuntimeData.COMPOSE_SAMPLES_JETNEWS)
+  runtimeOnlyData(TestRuntimeData.COMPOSE_SAMPLES_JETSNACK)
+  runtimeOnlyData(TestRuntimeData.COMPOSE_SAMPLES_OWL)
+  runtimeOnlyData(TestRuntimeData.COMPOSE_SAMPLES_REPLY)
+  runtimeOnlyData(TestRuntimeData.DAGGER)
+  runtimeOnlyData(TestRuntimeData.DESUGAR_JDK_LIBS_11)
+  runtimeOnlyData(TestRuntimeData.DESUGAR_LIBRARY_RELEASE_2_0_3)
+  runtimeOnlyData(TestRuntimeData.EXAMPLES)
+  runtimeOnlyData(TestRuntimeData.EXAMPLES_ANDROID_N)
+  runtimeOnlyData(TestRuntimeData.EXAMPLES_ANDROID_O)
+  runtimeOnlyData(TestRuntimeData.EXAMPLES_ANDROID_O_GENERATED)
+  runtimeOnlyData(TestRuntimeData.EXAMPLES_ANDROID_O_LEGACY)
+  runtimeOnlyData(TestRuntimeData.EXAMPLES_ANDROID_P)
+  runtimeOnlyData(TestRuntimeData.FEEDER)
+  runtimeOnlyData(TestRuntimeData.FOSSIFY_FILE_MANAGER)
+  runtimeOnlyData(TestRuntimeData.FRAMEWORK)
+  runtimeOnlyData(TestRuntimeData.GMSCORE_LATEST)
+  runtimeOnlyData(TestRuntimeData.GMSCORE_V10)
+  runtimeOnlyData(TestRuntimeData.GSON)
+  runtimeOnlyData(TestRuntimeData.GUAVA_JRE)
+  runtimeOnlyData(TestRuntimeData.INTERNAL_ISSUE_127524985)
+  runtimeOnlyData(TestRuntimeData.JACOCO)
+  runtimeOnlyData(TestRuntimeData.JAVA_8_RUNTIME)
+  runtimeOnlyData(TestRuntimeData.JDK_8)
+  runtimeOnlyData(TestRuntimeData.JDK_11)
+  runtimeOnlyData(TestRuntimeData.JDK_17)
+  runtimeOnlyData(TestRuntimeData.JDK_21)
+  runtimeOnlyData(TestRuntimeData.JDK_25)
+  runtimeOnlyData(TestRuntimeData.JDK_27)
+  runtimeOnlyData(TestRuntimeData.JDWP_TESTS)
+  runtimeOnlyData(TestRuntimeData.JSR223)
+  runtimeOnlyData(TestRuntimeData.KEEPASSDX)
+  runtimeOnlyData(TestRuntimeData.KOTLIN_COMPILER_1_3_72)
+  runtimeOnlyData(TestRuntimeData.NEST)
+  runtimeOnlyData(TestRuntimeData.NEWPIPE)
+  runtimeOnlyData(TestRuntimeData.NOWINANDROID)
+  runtimeOnlyData(TestRuntimeData.OMNINOTES)
+  runtimeOnlyData(TestRuntimeData.OPENTRACKS)
+  runtimeOnlyData(TestRuntimeData.PROCESS_KEEP_RULES_BINARY_COMPATIBILITY)
+  runtimeOnlyData(TestRuntimeData.PROGUARD_7_0_0)
+  runtimeOnlyData(TestRuntimeData.PROGUARD_7_7_0)
+  runtimeOnlyData(TestRuntimeData.PROTO_RUNTIME_EDITION2023)
+  runtimeOnlyData(TestRuntimeData.PROTO_RUNTIME_LEGACY)
+  runtimeOnlyData(TestRuntimeData.PROTO_TEST_EDITION2023)
+  runtimeOnlyData(TestRuntimeData.PROTO_TEST_PROTO2)
+  runtimeOnlyData(TestRuntimeData.PROTO_TEST_PROTO3)
+  runtimeOnlyData(TestRuntimeData.R8)
+  runtimeOnlyData(TestRuntimeData.R8_V3_2_54)
+  runtimeOnlyData(TestRuntimeData.READYOU)
+  runtimeOnlyData(TestRuntimeData.RETRACE_BENCHMARK)
+  runtimeOnlyData(TestRuntimeData.RHINO)
+  runtimeOnlyData(TestRuntimeData.RHINO_ANDROID)
+  runtimeOnlyData(TestRuntimeData.SMALI)
+  runtimeOnlyData(TestRuntimeData.OPENSOURCE_NEWPIPE)
+  runtimeOnlyData(TestRuntimeData.SIGNAL_ANDROID)
+  runtimeOnlyData(TestRuntimeData.SYSTEM_UI)
+  runtimeOnlyData(TestRuntimeData.TACHIYOMI)
+  runtimeOnlyData(TestRuntimeData.TIVI)
+  runtimeOnlyData(TestRuntimeData.TUSKY)
+  runtimeOnlyData(TestRuntimeData.YOUTUBE_21_40)
+  runtimeOnlyData(TestRuntimeData.YOUTUBE_21_40_D8_MERGE)
   // For each child project, add its test classes to the test class configuration.
   childProjects.values.forEach { childProject ->
     partialTestClassesScope(project(childProject.path, "partialTestClasses"))
-    runtimeOnlyData(project(childProject.path, "runtimeOnlyDataElements"))
+    runtimeOnlyDataFrom(childProject.path)
     add("jacocoExecScope", project(childProject.path, "jacocoExecElements"))
   }
-  implementation(libs.playwright)
 }
 
 tasks {
@@ -221,30 +214,21 @@ fun Test.setupTestTask() {
       .asPath
       .split(File.pathSeparator)[0],
   )
-  dependsOn(distDepsFiles)
-  dependsOn(project(":dist").tasks.named("r8AssistantLib"))
-  systemProperty(
-    "BUILD_PROP_KEEPANNO_RUNTIME_PATH",
-    extractClassesPaths("keepanno" + File.separator, keepAnnoClassesConfig.get().asPath),
-  )
+  dependsOn(distDepsFiles, distProtoJar)
+  dependsOn(internalClassesConfig)
   // This path is set when compiling examples jar task in DependenciesPlugin.
   val r8RuntimePath =
-    project
-      .files(
-        mainClassesOutput,
-        distDepsFiles,
-        mainResources,
-        keepAnnoClassesConfig,
-        assistantClassesOutput,
-      )
-      .asPath
+    project.files(internalClassesConfig, distDepsFiles, distProtoJar, mainResources).asPath
   systemProperty("BUILD_PROP_PROCESS_KEEP_RULES_RUNTIME_PATH", r8RuntimePath)
   systemProperty("BUILD_PROP_R8_RUNTIME_PATH", r8RuntimePath)
   systemProperty("R8_DEPS", distDepsFiles.get().asPath)
   systemProperty("com.android.tools.r8.artprofilerewritingcompletenesscheck", "true")
 }
 
-tasks.withType<Test> { setupTestTask() }
+tasks.withType<Test> {
+  setupTestTask()
+  dependsOn(r8AssistantLib)
+}
 
 tasks.register("testAll") {
   // Added child dependencies to Test directly would force all child tests to run before the
@@ -268,12 +252,8 @@ subprojects {
   }
 
   dependencies {
-    add("implementation", project(":main", "mainClassesOutput"))
+    add("implementation", project(":main"))
     add("runtimeOnly", project(":main", "mainResources"))
-    add("implementation", project(":keepanno", "keepannoClasses"))
-    add("implementation", project(":testbase"))
-    add("implementation", project(":testbase", "depsJar"))
-    runtimeOnlyData(project(":testbase", "runtimeOnlyDataElements"))
   }
 
   tasks.withType<Test> { setupTestTask() }

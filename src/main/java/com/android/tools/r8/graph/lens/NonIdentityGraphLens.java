@@ -94,6 +94,7 @@ public abstract class NonIdentityGraphLens extends GraphLens {
           .setReference(
               method.withHolder(lookupType(method.getHolderType(), codeLens), dexItemFactory))
           .setType(invokeType)
+          .setIsInterface(isInterface)
           .build();
     }
     assert method.getHolderType().isClassType();
@@ -186,6 +187,14 @@ public abstract class NonIdentityGraphLens extends GraphLens {
   public abstract DexMethod getPreviousMethodSignature(DexMethod method);
 
   public abstract DexType getPreviousClassType(DexType type);
+
+  /**
+   * Like {@link #getPreviousClassType(DexType)}, except synthetic finalization lenses also step
+   * back from finalized external synthetic names to their pre-finalization representative types.
+   */
+  public DexType getPreviousClassTypeThroughSyntheticFinalization(DexType type) {
+    return getPreviousClassType(type);
+  }
 
   /***
    * The previous mapping for a method often coincides with the previous method signature, but it

@@ -73,11 +73,21 @@ includeProject(":assistant")
 
 includeProject(":keepradius")
 
+includeProject(":keepradius_proto")
+
 includeProject(":keepanno")
 
 includeProject(":libanalyzer")
 
+includeProject(":libanalyzer_proto")
+
 includeProject(":main")
+
+includeProject(":threading")
+
+includeProject(":threading_blocking")
+
+includeProject(":threading_single_threaded")
 
 includeProject(":utils")
 

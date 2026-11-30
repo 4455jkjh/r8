@@ -25,6 +25,8 @@ import com.android.tools.r8.ir.code.Instruction;
 import com.android.tools.r8.ir.code.InstructionIterator;
 import com.android.tools.r8.ir.code.InvokeMethodWithReceiver;
 import com.android.tools.r8.shaking.AppInfoWithLiveness;
+import com.android.tools.r8.utils.internal.MapUtils;
+import com.android.tools.r8.utils.timing.Timing;
 import it.unimi.dsi.fastutil.ints.Int2ReferenceMap;
 import it.unimi.dsi.fastutil.ints.Int2ReferenceOpenHashMap;
 import java.util.IdentityHashMap;
@@ -38,7 +40,7 @@ public class ArgumentPropagatorReprocessingCriteriaCollection {
   private final Map<DexMethod, MethodReprocessingCriteria> reproccessingCriteria =
       new IdentityHashMap<>();
 
-  private final Map<DexMethod, MethodReprocessingCriteria> delayedReproccessingCriteria =
+  private Map<DexMethod, MethodReprocessingCriteria> delayedReproccessingCriteria =
       new ConcurrentHashMap<>();
 
   public ArgumentPropagatorReprocessingCriteriaCollection(AppView<AppInfoWithLiveness> appView) {
@@ -51,15 +53,19 @@ public class ArgumentPropagatorReprocessingCriteriaCollection {
   }
 
   public void publishDelayedReprocessingCriteria() {
+    if (delayedReproccessingCriteria.isEmpty()) {
+      return;
+    }
     reproccessingCriteria.putAll(delayedReproccessingCriteria);
-    delayedReproccessingCriteria.clear();
+    delayedReproccessingCriteria = MapUtils.clearOrCreateConcurrent(delayedReproccessingCriteria);
   }
 
   /**
    * Analyzes the uses of the method arguments to determine if a given piece of optimization info
    * related to the arguments should or should not lead to reprocessing of the given method.
    */
-  public void analyzeArgumentUses(ProgramMethod method, IRCode code) {
+  public void analyzeArgumentUses(ProgramMethod method, IRCode code, Timing timing) {
+    timing.begin("Analyze argument uses");
     Int2ReferenceMap<ParameterReprocessingCriteria> methodReprocessingCriteria =
         new Int2ReferenceOpenHashMap<>();
 
@@ -81,6 +87,7 @@ public class ArgumentPropagatorReprocessingCriteriaCollection {
       delayedReproccessingCriteria.put(
           method.getReference(), new MethodReprocessingCriteria(methodReprocessingCriteria));
     }
+    timing.end();
   }
 
   @SuppressWarnings("ReferenceEquality")

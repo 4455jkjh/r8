@@ -27,7 +27,7 @@ import java.nio.file.Path;
 import java.nio.file.Paths;
 import java.util.ArrayList;
 import java.util.Collection;
-import java.util.HashMap;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
@@ -137,6 +137,13 @@ public class R8CommandParser {
                 state.builder.setApiDatabasePath(Paths.get(arg));
               }
             })
+        .option1(
+            "--api-extension-library",
+            "<file>",
+            "Use <file> as an Android API extension library (an OEM-implemented shared library"
+                + " or sidecar). APIs in <file> are modeled as not being available at any API"
+                + " level. Can be repeated.",
+            (state, arg) -> state.builder.addApiExtensionLibraries(Paths.get(arg)))
         .option0(
             "--pg-compat",
             "Compile with R8 in Proguard compatibility mode.",
@@ -548,7 +555,7 @@ public class R8CommandParser {
   private static class FeatureSplitConfigCollector {
 
     private final List<FeatureSplitConfig> resourceOnlySplits = new ArrayList<>();
-    private final Map<Path, FeatureSplitConfig> withCodeSplits = new HashMap<>();
+    private final Map<Path, FeatureSplitConfig> withCodeSplits = new LinkedHashMap<>();
 
     void addInputOutput(String input, String output) {
       PossibleDoublePath inputPaths = PossibleDoublePath.parse(input);

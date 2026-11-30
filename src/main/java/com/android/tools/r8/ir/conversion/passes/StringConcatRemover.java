@@ -172,6 +172,18 @@ public class StringConcatRemover extends CodeRewriterPass {
     return newInValues;
   }
 
+  private void appendConstantToRecipe(
+      DexString constant, StringBuilder recipe, List<DexValue> bootstrapArgs) {
+    String str = constant.toString();
+    if (str.indexOf('\u0001') != -1 || str.indexOf('\u0002') != -1) {
+      recipe.append('\u0002');
+      bootstrapArgs.add(new DexValue.DexValueString(constant));
+    } else {
+      recipe.append(str);
+    }
+  }
+
+  @SuppressWarnings("ReferenceEquality")
   private void replaceWithInvokeCustom(
       IRCode code,
       IRCodeInstructionListIterator iterator,
@@ -182,30 +194,56 @@ public class StringConcatRemover extends CodeRewriterPass {
     List<Value> inValues = stringConcat.inValues();
     List<Value> dynamicValues = new ArrayList<>();
     List<DexType> dynamicTypes = new ArrayList<>();
+    List<Instruction> newInstructions = new ArrayList<>();
 
     StringBuilder recipe = new StringBuilder();
+    List<DexValue> bootstrapArgs = new ArrayList<>();
+    bootstrapArgs.add(null);
     int inValueIdx = 0;
     for (int i = 0; i < argTypes.length; i++) {
       DexString argConstant = argConstants.get(i);
       if (argConstant != null) {
-        recipe.append(argConstant.toString());
+        appendConstantToRecipe(argConstant, recipe, bootstrapArgs);
         continue;
       }
       Value value = inValues.get(inValueIdx++);
       Value aliasedValue = value.getAliasedValue();
       if (aliasedValue.isConstString()) {
         assert false : aliasedValue; // StringConcatOptimizer should have moved to argConstants.
-        recipe.append(aliasedValue.getDefinition().asConstString().getValue().toString());
+        appendConstantToRecipe(
+            aliasedValue.getDefinition().asConstString().getValue(), recipe, bootstrapArgs);
       } else {
         recipe.append('\u0001');
+        DexType type =
+            value.getType().isStringType(dexItemFactory) ? dexItemFactory.stringType : argTypes[i];
+        if (options.isGeneratingDex()
+            && type.isReferenceType()
+            && type.isNotIdenticalTo(dexItemFactory.stringType)) {
+          InvokeStatic valueOfInvoke =
+              InvokeStatic.builder()
+                  .setMethod(dexItemFactory.stringMembers.valueOfObject)
+                  .setSingleArgument(value)
+                  .setFreshOutValue(code, TypeElement.stringClassType(appView))
+                  .setPosition(stringConcat)
+                  .build();
+          newInstructions.add(valueOfInvoke);
+          value = valueOfInvoke.outValue();
+          type = dexItemFactory.stringType;
+        }
         dynamicValues.add(value);
-        dynamicTypes.add(
-            value.getType().isStringType(dexItemFactory) ? dexItemFactory.stringType : argTypes[i]);
+        dynamicTypes.add(type);
       }
     }
 
-    List<DexValue> bootstrapArgs =
-        List.of(new DexValue.DexValueString(dexItemFactory.createString(recipe.toString())));
+    if (!newInstructions.isEmpty()) {
+      Instruction shouldBeStringConcat = iterator.previous();
+      assert shouldBeStringConcat == stringConcat : iterator.peekNext();
+      iterator.addPossiblyThrowingInstructionsToPossiblyThrowingBlock(newInstructions, options);
+      iterator.next();
+    }
+
+    bootstrapArgs.set(
+        0, new DexValue.DexValueString(dexItemFactory.createString(recipe.toString())));
     DexMethod bootstrapMethod = dexItemFactory.stringConcatFactoryMembers.makeConcatWithConstants;
 
     DexMethodHandle bootstrapMethodHandle =

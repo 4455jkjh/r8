@@ -65,6 +65,7 @@ import com.android.tools.r8.graph.DexReference;
 import com.android.tools.r8.graph.DexString;
 import com.android.tools.r8.graph.DexType;
 import com.android.tools.r8.graph.ProgramMethod;
+import com.android.tools.r8.graph.classmerging.MergedClassesProvenance;
 import com.android.tools.r8.horizontalclassmerging.HorizontallyMergedClasses;
 import com.android.tools.r8.inspector.internal.InspectorImpl;
 import com.android.tools.r8.ir.analysis.proto.ProtoReferences;
@@ -110,6 +111,7 @@ import com.android.tools.r8.shaking.ProguardConfigurationRule;
 import com.android.tools.r8.synthesis.SyntheticItemsOptions;
 import com.android.tools.r8.synthesis.SyntheticNaming.SyntheticKind;
 import com.android.tools.r8.threading.ThreadingModule;
+import com.android.tools.r8.threading.ThreadingModuleLoader;
 import com.android.tools.r8.tracereferences.TraceReferencesNativeReferencesConsumer;
 import com.android.tools.r8.tracereferences.TraceReferencesOptions;
 import com.android.tools.r8.utils.IROrdering.IdentityIROrdering;
@@ -361,7 +363,7 @@ public class InternalOptions implements GlobalKeepInfoConfiguration {
 
   public ThreadingModule getThreadingModule() {
     if (lazyThreadingModule == null) {
-      lazyThreadingModule = ThreadingModule.Loader.load().create();
+      lazyThreadingModule = ThreadingModuleLoader.load().create();
     }
     return lazyThreadingModule;
   }
@@ -906,6 +908,13 @@ public class InternalOptions implements GlobalKeepInfoConfiguration {
   public boolean enableResourceGetIdentifierTracing =
       SystemPropertyUtils.parseSystemPropertyOrDefault(
           "com.android.tools.r8.enableResourceGetIdentifierTracing", true);
+
+  // Under optimized resource shrinking, collapse identical res/ files and rewrite resource table
+  // file references to point to a single canonical file. Keep disabled until an aapt2 release
+  // happens that works with duplicate paths.
+  public boolean enableResourceFileDeduplication =
+      SystemPropertyUtils.parseSystemPropertyOrDefault(
+          "com.android.tools.r8.enableResourceFileDeduplication", false);
 
   // Flag to turn on/offLoad/store optimization in the Cf back-end.
   public boolean enableLoadStoreOptimization = true;
@@ -1837,9 +1846,6 @@ public class InternalOptions implements GlobalKeepInfoConfiguration {
     // See b/191469661 for why this is here.
     public boolean noCfMarkerForDesugaredCode =
         System.getProperty("com.android.tools.r8.noCfMarkerForDesugaredCode") != null;
-    // See b/182065081 for why this is here.
-    public boolean lambdaClassFieldsFinal =
-        System.getProperty("com.android.tools.r8.lambdaClassFieldsNotFinal") == null;
     public boolean enableVerboseSyntheticNames = false;
   }
 
@@ -2409,7 +2415,7 @@ public class InternalOptions implements GlobalKeepInfoConfiguration {
             "com.android.tools.r8.enableBranchDiamondInverter", true);
     public boolean enable2AddrHintsForLogicalBinop =
         SystemPropertyUtils.parseSystemPropertyOrDefault(
-            "com.android.tools.r8.enable2AddrHintsForLogicalBinop", true);
+            "com.android.tools.r8.enable2AddrHintsForLogicalBinop", false);
     public boolean enableHorizontalClassMergingWithDifferentFields =
         SystemPropertyUtils.parseSystemPropertyOrDefault(
             "com.android.tools.r8.enableHorizontalClassMergingWithDifferentFields", true);
@@ -2445,7 +2451,6 @@ public class InternalOptions implements GlobalKeepInfoConfiguration {
     public boolean enableEmbeddedKeepAnnotations =
         SystemPropertyUtils.parseSystemPropertyOrDefault(
             "com.android.tools.r8.enableKeepAnnotations", false);
-    public boolean reverseClassSortingForDeterminism = false;
     public boolean roundtripThroughLir = false;
 
     public boolean canUseLir(AppView<?> appView) {
@@ -2570,6 +2575,8 @@ public class InternalOptions implements GlobalKeepInfoConfiguration {
     public Consumer<String> processingContextsConsumer = null;
 
     public BiConsumer<AppView<?>, HorizontallyMergedClasses> horizontallyMergedClassesConsumer =
+        ConsumerUtils.emptyBiConsumer();
+    public BiConsumer<AppView<?>, MergedClassesProvenance> mergedClassesProvenanceConsumer =
         ConsumerUtils.emptyBiConsumer();
     public Function<List<Policy>, List<Policy>> horizontalClassMergingPolicyRewriter =
         Function.identity();

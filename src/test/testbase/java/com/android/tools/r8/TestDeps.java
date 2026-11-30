@@ -113,6 +113,7 @@ public class TestDeps {
     dependencies.put("CHROME", null);
     dependencies.put("CHROME_BENCHMARK", null);
     dependencies.put("CHROME_HEADLESS", null);
+    dependencies.put("CHROME_INTERNAL", null);
     dependencies.put("CLANK", null);
     dependencies.put("COMPILER_API", null);
     dependencies.put("COMPOSE_EXAMPLES_CHANGED_BITWISE_VALUE_PROPAGATION", null);
@@ -172,6 +173,8 @@ public class TestDeps {
     dependencies.put("JDK_27", null);
     dependencies.put("JDWP_TESTS", null);
     dependencies.put("JSR223", null);
+    dependencies.put("KEEPANNO_ANDROIDX_ANNOTATIONS_JAR", null);
+    dependencies.put("KEEPANNO_ANNOTATIONS_JAR", null);
     dependencies.put("KEEPASSDX", null);
     dependencies.put("KOTLIN_COMPILER_1_3_72", null);
     dependencies.put("KOTLIN_COMPILER_1_4_20", null);
@@ -528,6 +531,10 @@ public class TestDeps {
     return getDependency("CHROME_HEADLESS");
   }
 
+  public static Path getChromeInternalDir() {
+    return getDependency("CHROME_INTERNAL");
+  }
+
   public static Path getClankDir() {
     return getDependency("CLANK");
   }
@@ -782,6 +789,14 @@ public class TestDeps {
 
   public static Path getJsr223RiJar() {
     return getDependencyPath("JSR223", "jsr223-api-1.0.jar");
+  }
+
+  public static Path getKeepAnnoAndroidXAnnotationsJar() {
+    return getDependency("KEEPANNO_ANDROIDX_ANNOTATIONS_JAR");
+  }
+
+  public static Path getKeepAnnoAnnotationsJar() {
+    return getDependency("KEEPANNO_ANNOTATIONS_JAR");
   }
 
   public static Path getKeePassDXDir() {

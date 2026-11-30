@@ -27,7 +27,9 @@ tasks {
 }
 
 dependencies {
-  runtimeOnlyData(project(":third_party", "java8Runtime"))
-  runtimeOnlyData(project(":third_party", "proguard7_7_0"))
-  runtimeOnlyData(project(":third_party", "r8v8_0_46"))
+  runtimeOnlyData(TestRuntimeData.KEEPANNO_ANNOTATIONS_JAR)
+  runtimeOnlyData(TestRuntimeData.KEEPANNO_ANDROIDX_ANNOTATIONS_JAR)
+  runtimeOnlyData(TestRuntimeData.JAVA_8_RUNTIME)
+  runtimeOnlyData(TestRuntimeData.PROGUARD_7_7_0)
+  runtimeOnlyData(TestRuntimeData.R8_V8_0_46)
 }

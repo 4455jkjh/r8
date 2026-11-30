@@ -65,14 +65,13 @@ public class DeserializeLambdaMethodsTest extends TestBase implements Opcodes {
         ImmutableList.of(CfVm.JDK11, CfVm.JDK17, CfVm.JDK21, CfVm.JDK25, CfVm.JDK27));
   }
 
-  private static Path testJavaSource;
   private static final Map<CfVm, Path> TEST_CLASS_FILES = new HashMap<>();
   public static Path TEST_CLASS_FILE_JDK_27_RELEASE_25;
 
   @BeforeClass
   public static void compileTestClasses() throws Exception {
     // Build test source code.
-    testJavaSource =
+    Path testJavaSource =
         FileUtils.writeTextFile(
             getStaticTemp().newFolder("src").toPath().resolve("Test.java"),
             "import java.io.*;",
@@ -262,5 +261,29 @@ public class DeserializeLambdaMethodsTest extends TestBase implements Opcodes {
         .compile()
         .inspect(
             DeserializeLambdaMethodsTest::expectedCodeAfterLambdaDeserializationMethodsRemoval);
+  }
+
+  @Test
+  public void testR8KeepAllMembers() throws Exception {
+    parameters.assumeDexRuntime();
+    testForR8(parameters)
+        .addProgramFiles(TEST_CLASS_FILES.get(cfVm))
+        .addProgramClasses(Helper.class)
+        .addKeepClassAndMembersRules("Test")
+        .addKeepMethodRules(Helper.class, "public static void keep()")
+        .run(parameters.getRuntime(), "Test")
+        .inspect(DeserializeLambdaMethodsTest::expectedCodeAfterLambdaDeserializationMethodsRemoval)
+        .assertSuccessWithOutputLines("OK");
+  }
+
+  static class Helper {
+
+    public static void keep() {
+      new Helper().privateMethod();
+    }
+
+    private void privateMethod() {
+      System.out.println("Helper");
+    }
   }
 }

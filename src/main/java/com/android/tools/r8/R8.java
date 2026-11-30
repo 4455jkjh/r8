@@ -47,6 +47,7 @@ import com.android.tools.r8.ir.desugar.desugaredlibrary.DesugaredLibraryAmender;
 import com.android.tools.r8.ir.desugar.desugaredlibrary.PrefixRewritingNamingLens;
 import com.android.tools.r8.ir.desugar.desugaredlibrary.R8LibraryDesugaring;
 import com.android.tools.r8.ir.desugar.itf.InterfaceMethodRewriter;
+import com.android.tools.r8.ir.desugar.itf.PrivateInterfaceMethodStaticizer;
 import com.android.tools.r8.ir.desugar.records.RecordFieldValuesRewriter;
 import com.android.tools.r8.ir.desugar.records.RecordInstructionDesugaring;
 import com.android.tools.r8.ir.desugar.varhandle.VarHandleDesugaring;
@@ -76,8 +77,8 @@ import com.android.tools.r8.optimize.MemberRebindingAnalysis;
 import com.android.tools.r8.optimize.MemberRebindingIdentityLens;
 import com.android.tools.r8.optimize.MemberRebindingIdentityLensFactory;
 import com.android.tools.r8.optimize.accessmodification.AccessModifier;
+import com.android.tools.r8.optimize.argumentpropagation.ArgumentPropagator;
 import com.android.tools.r8.optimize.argumentpropagation.codescanner.VirtualRootMethodsAnalysis;
-import com.android.tools.r8.optimize.argumentpropagation.unusedarguments.EffectivelyUnusedArgumentsAnalysis;
 import com.android.tools.r8.optimize.bridgehoisting.BridgeHoisting;
 import com.android.tools.r8.optimize.fields.FieldFinalizer;
 import com.android.tools.r8.optimize.proto.ProtoNormalizer;
@@ -87,6 +88,7 @@ import com.android.tools.r8.optimize.smallmethodinliner.SmallMethodInliner;
 import com.android.tools.r8.optimize.virtualmethodhoisting.VirtualMethodHoister;
 import com.android.tools.r8.origin.CommandLineOrigin;
 import com.android.tools.r8.profile.art.ArtProfileCompletenessChecker;
+import com.android.tools.r8.profile.art.ArtProfileOptions;
 import com.android.tools.r8.profile.rewriting.ProfileCollectionAdditions;
 import com.android.tools.r8.repackaging.Repackaging;
 import com.android.tools.r8.resourceshrinker.ResourceWriter;
@@ -453,6 +455,7 @@ public class R8 {
           appView.protoShrinker().enumLiteProtoShrinker.clearDeadEnumLiteMaps(prunedItemsBuilder);
         }
 
+        assert verifyProgramClassesUnsortedBeforeInitialTreePruner(appViewWithLiveness);
         TreePruner pruner = new EnqueuerTreePruner(appViewWithLiveness);
         pruner.run(executorService, timing, prunedItemsBuilder);
         appViewWithLiveness.appInfo().notifyTreePrunerFinished(Enqueuer.Mode.INITIAL_TREE_SHAKING);
@@ -469,6 +472,7 @@ public class R8 {
       } else {
         // Also run tree pruner with -dontshrink to eliminate synthetic classes/fields/methods that
         // become unreachable as a result of branch pruning that happen prior to tracing.
+        assert verifyProgramClassesUnsortedBeforeInitialTreePruner(appViewWithLiveness);
         TreePruner pruner = new EnqueuerTreePruner(appViewWithLiveness);
         pruner.run(executorService, timing, PrunedItems.builder());
         appViewWithLiveness.appInfo().notifyTreePrunerFinished(Enqueuer.Mode.INITIAL_TREE_SHAKING);
@@ -772,16 +776,6 @@ public class R8 {
         assert !options.isShrinking();
       }
 
-      appView.setArtProfileCollection(
-          appView.getArtProfileCollection().withoutMissingItems(appView));
-      appView.setStartupProfile(appView.getStartupProfile().withoutMissingItems(appView));
-
-      new NonStartupInStartupOutliner(appView).runIfNecessary(executorService, timing);
-
-      R8LibraryDesugaring.runIfNecessary(appView, executorService, timing);
-
-      appView.withBottomUpOutliner(outliner -> outliner.runForR8(executorService, timing));
-
       // Rewrite LIR with lens to allow building IR from LIR.
       LirConverter.rewriteLirWithLens(appView, timing, executorService);
       appView.getTypeElementFactory().clearTypeElementsCache();
@@ -791,10 +785,19 @@ public class R8 {
       // already have been leveraged.
       OptimizationInfoRemover.run(appView, executorService);
 
-      // Remove unused arguments.
-      EffectivelyUnusedArgumentsAnalysis.runIfNecessary(
-          appView.withLiveness(), executorService, timing);
+      // Rerun argument propagation.
+      ArgumentPropagator.runIfNecessary(appView.withLiveness(), executorService, timing);
       assert appView.getTypeElementFactory().verifyNoCachedTypeElements();
+
+      appView.setArtProfileCollection(
+          appView.getArtProfileCollection().withoutMissingItems(appView));
+      appView.setStartupProfile(appView.getStartupProfile().withoutMissingItems(appView));
+
+      new NonStartupInStartupOutliner(appView).runIfNecessary(executorService, timing);
+
+      R8LibraryDesugaring.runIfNecessary(appView, executorService, timing);
+
+      appView.withBottomUpOutliner(outliner -> outliner.runForR8(executorService, timing));
 
       if (appView.appInfo().hasLiveness()) {
         SyntheticFinalization.finalizeWithLiveness(appView.withLiveness(), executorService, timing);
@@ -825,6 +828,9 @@ public class R8 {
             .asR8()
             .commitDexingOutputClasses(appView);
       }
+
+      // Run when the D8 part of R8 partial is included, since it also needs to be staticized.
+      PrivateInterfaceMethodStaticizer.run(appView, executorService, timing);
 
       // Rewrite LIR with lens to allow building IR from LIR in class mergers.
       LirConverter.rewriteLirWithLens(appView, timing, executorService);
@@ -946,6 +952,11 @@ public class R8 {
         options.nativeReferencesConsumer.finished(appView.reporter());
       }
 
+      options
+          .getTestingOptions()
+          .mergedClassesProvenanceConsumer
+          .accept(appView, appView.getMergedClassesProvenance());
+
       options.dumpHeap("pre-write");
 
       // Generate the resulting application resources.
@@ -1019,6 +1030,21 @@ public class R8 {
       ExceptionUtils.withConsumeResourceHandler(
           options.reporter, options.configurationConsumer, builder.toString());
     }
+  }
+
+  private static boolean verifyProgramClassesUnsortedBeforeInitialTreePruner(
+      AppView<AppInfoWithLiveness> appView) {
+    // Program classes are intentionally left unsorted until initial TreePruner discards unused
+    // classes; sorting the full unpruned list upfront wastes time on dead classes and perturbs
+    // Enqueuer traversal order. Testing-only ART profile checks may lazily compute deterministic
+    // order earlier, but programClasses itself must never be eagerly sorted before pruning.
+    DirectMappedDexApplication app = appView.app().asDirect();
+    ArtProfileOptions artProfileOptions = appView.options().getArtProfileOptions();
+    assert !app.isProgramClassesSorted();
+    assert !app.hasComputedDeterministicOrder()
+        || artProfileOptions.isCompletenessCheckForTestingEnabled()
+        || artProfileOptions.isNopCheckForTestingEnabled();
+    return true;
   }
 
   private static boolean allReferencesAssignedApiLevel(
