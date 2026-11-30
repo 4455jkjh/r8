@@ -2034,7 +2034,7 @@ public class InternalOptions implements GlobalKeepInfoConfiguration {
     public boolean enableSimpleInliningInstructionLimitIncrement = true;
 
     public int[] multiCallerInliningInstructionLimits =
-        new int[] {Integer.MAX_VALUE, 28, 16, 12, 10};
+        new int[] {Integer.MAX_VALUE, 28, 16, 12, 10, 9, 8, 7, 7, 6, 6, 6};
 
     // This defines how many instructions of inlinees we can inlinee overall.
     public int inliningInstructionAllowance = 1500;
