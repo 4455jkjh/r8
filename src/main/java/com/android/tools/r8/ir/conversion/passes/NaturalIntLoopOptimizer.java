@@ -34,7 +34,9 @@ import com.android.tools.r8.utils.internal.collections.WorkList;
 import com.android.tools.r8.utils.internal.exceptions.Unreachable;
 import it.unimi.dsi.fastutil.ints.IntList;
 import it.unimi.dsi.fastutil.objects.ReferenceOpenHashSet;
+import java.util.ArrayList;
 import java.util.IdentityHashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.Set;
 
@@ -202,10 +204,6 @@ public class NaturalIntLoopOptimizer extends CodeRewriterPass<AppInfo> {
     if (loop.initCounter.getIntValue() != 0 || loop.counterIncrement != 1) {
       return false;
     }
-    // Check that the back edge goes to the loop body entry.
-    if (loop.loopBodyEntry != loop.backPredecessor) {
-      return false;
-    }
     // Check that the If instruction is on the form `ifge <phi>, <const>` jumping to loopExit.
     if (loop.comparison.isZeroTest()
         || loop.comparison.getType() != IfType.GE
@@ -217,17 +215,22 @@ public class NaturalIntLoopOptimizer extends CodeRewriterPass<AppInfo> {
       return false;
     }
     // Check if the loop phi is only used by an ArrayGet instruction (other than the known If and
-    // and Add users).
+    // Add users).
     Value loopIndexValue = loop.comparison.lhs();
     if (loopIndexValue.hasDebugUsers() || loopIndexValue.hasPhiUsers()) {
       return false;
     }
+    List<AssumeIntRange> assumeIntRangeInstructions = null;
     Instruction singleLoopIndexUser = null;
     for (Instruction loopIndexUser : loopIndexValue.aliasedUsers()) {
       if (loopIndexUser.isAssumeIntRange()) {
         if (loopIndexUser.outValue().hasDebugUsers() || loopIndexUser.outValue().hasPhiUsers()) {
           return false;
         } else {
+          if (assumeIntRangeInstructions == null) {
+            assumeIntRangeInstructions = new ArrayList<>();
+          }
+          assumeIntRangeInstructions.add(loopIndexUser.asAssumeIntRange());
           continue;
         }
       } else if (loopIndexUser == loop.comparison
@@ -240,7 +243,9 @@ public class NaturalIntLoopOptimizer extends CodeRewriterPass<AppInfo> {
         return false;
       }
     }
-    if (singleLoopIndexUser == null || !singleLoopIndexUser.isArrayGet()) {
+    if (singleLoopIndexUser == null
+        || !singleLoopIndexUser.isArrayGet()
+        || !loop.loopBody.contains(singleLoopIndexUser.getBlock())) {
       return false;
     }
     // Check if the array is defined by a call to EnumUnboxingSharedUtility#values.
@@ -268,12 +273,32 @@ public class NaturalIntLoopOptimizer extends CodeRewriterPass<AppInfo> {
             dexItemFactory.enumUnboxingSharedUtilityMembers.valuesMethodSignature)) {
       return false;
     }
+    if (!isUnmodifiedValuesArray(array)) {
+      return false;
+    }
     int size = arrayDefinition.getFirstOperand().getConstIntValueIfNonNegative();
     if (size < 0 || loopEnd > size) {
       return false;
     }
     // Optimize the loop.
-    optimizeUnboxedEnumValuesLoop(code, loop, arrayGet, arrayDefinition, size);
+    optimizeUnboxedEnumValuesLoop(
+        code, loop, arrayGet, arrayDefinition, size, assumeIntRangeInstructions);
+    return true;
+  }
+
+  private boolean isUnmodifiedValuesArray(Value array) {
+    if (array.hasPhiUsers()) {
+      return false;
+    }
+    for (Instruction user : array.aliasedUsers()) {
+      if (user.isAssume()) {
+        if (user.outValue().hasPhiUsers()) {
+          return false;
+        }
+      } else if (!user.isArrayGet() && !user.isArrayLength()) {
+        return false;
+      }
+    }
     return true;
   }
 
@@ -282,7 +307,8 @@ public class NaturalIntLoopOptimizer extends CodeRewriterPass<AppInfo> {
       NaturalIntLoopWithKnowIterations loop,
       ArrayGet arrayGet,
       InvokeStatic invokeValues,
-      int size) {
+      int size,
+      List<AssumeIntRange> assumeIntRangeInstructions) {
     assert loop != null;
     assert size >= 0;
     // Optimize the loop from `for (int i = 0; i < N; i++) { int j = values[i]; ... }` to
@@ -315,6 +341,14 @@ public class NaturalIntLoopOptimizer extends CodeRewriterPass<AppInfo> {
     // Replace the ArrayGet instruction by the new loop index value.
     arrayGet.outValue().replaceUsers(loop.loopPhi);
     arrayGet.removeOrReplaceByDebugLocalRead();
+
+    // Remove any stale AssumeIntRange instructions referencing loopPhi.
+    if (assumeIntRangeInstructions != null) {
+      for (AssumeIntRange assume : assumeIntRangeInstructions) {
+        assume.outValue().replaceUsers(loop.loopPhi);
+        assume.removeOrReplaceByDebugLocalRead();
+      }
+    }
 
     // Remove the call to EnumUnboxingSharedUtility.values(size) if it is no longer used.
     if (invokeValues.outValue().hasSingleUniqueUserAndNoOtherUsers()) {
