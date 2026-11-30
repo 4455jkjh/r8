@@ -17,12 +17,16 @@ import com.android.tools.r8.TestParameters;
 import com.android.tools.r8.TestParametersCollection;
 import com.android.tools.r8.graph.DexItem;
 import com.android.tools.r8.graph.DexItemFactory;
+import com.android.tools.r8.graph.DexProto;
 import com.android.tools.r8.graph.DexString;
 import com.android.tools.r8.graph.DexType;
+import com.android.tools.r8.graph.DexTypeList;
+import it.unimi.dsi.fastutil.ints.Int2IntOpenHashMap;
 import it.unimi.dsi.fastutil.objects.ReferenceOpenHashSet;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collection;
+import java.util.Collections;
 import java.util.List;
 import java.util.Set;
 import java.util.concurrent.CyclicBarrier;
@@ -415,6 +419,314 @@ public class DexItemFactoryTest extends TestBase {
       for (int d = 0; d < depthCount; d++) {
         assertFalse(initialTypes.contains(results[0][i][d]));
         assertTrue(collected.contains(results[0][i][d]));
+      }
+    }
+  }
+
+  @Test
+  public void protoIdentityAndCanonicalization() {
+    DexItemFactory factory1 = new DexItemFactory();
+    DexItemFactory factory2 = new DexItemFactory();
+    factory1.commitPendingItems();
+    assertEquals(0, factory1.getNumberOfUncommittedItems());
+
+    DexProto p1 = factory1.createProto(factory1.voidType, factory1.intType, factory1.stringType);
+    DexProto p2 = factory2.createProto(factory2.voidType, factory2.intType, factory2.stringType);
+    assertNotEquals(p1, p2);
+    assertEquals(System.identityHashCode(p1), p1.hashCode());
+    assertSame(p1, factory1.createProto(factory1.voidType, factory1.intType, factory1.stringType));
+
+    // Verify 0-arity canonicalization across all four overloads regardless of creation order.
+    DexProto zFromSingle = factory1.createProto(factory1.intType);
+    assertSame(zFromSingle, factory1.createProto(factory1.intType, DexTypeList.empty()));
+    assertSame(zFromSingle, factory1.createProto(factory1.intType, DexType.EMPTY_ARRAY));
+    assertSame(zFromSingle, factory1.createProto(factory1.intType, Collections.emptyList()));
+
+    DexProto zFromTypeList = factory1.createProto(factory1.longType, DexTypeList.empty());
+    assertSame(zFromTypeList, factory1.createProto(factory1.longType));
+    assertSame(zFromTypeList, factory1.createProto(factory1.longType, DexType.EMPTY_ARRAY));
+    assertSame(zFromTypeList, factory1.createProto(factory1.longType, Collections.emptyList()));
+
+    DexProto zFromArray = factory1.createProto(factory1.floatType, DexType.EMPTY_ARRAY);
+    assertSame(zFromArray, factory1.createProto(factory1.floatType));
+    assertSame(zFromArray, factory1.createProto(factory1.floatType, DexTypeList.empty()));
+    assertSame(zFromArray, factory1.createProto(factory1.floatType, Collections.emptyList()));
+
+    DexProto zFromList = factory1.createProto(factory1.doubleType, Collections.emptyList());
+    assertSame(zFromList, factory1.createProto(factory1.doubleType));
+    assertSame(zFromList, factory1.createProto(factory1.doubleType, DexTypeList.empty()));
+    assertSame(zFromList, factory1.createProto(factory1.doubleType, DexType.EMPTY_ARRAY));
+
+    assertNotEquals(zFromSingle, zFromTypeList);
+
+    // Verify cross-overload hash and equality agreement for 1-, 2-, and 5-arity protos in all
+    // creation orders (List -> array -> DexTypeList, array -> List -> DexTypeList,
+    // DexTypeList -> array -> List). Clone arrays when constructing DexTypeLists so Arrays.equals
+    // compares elements rather than short-circuiting on array identity.
+    DexType[] arity1Arr = new DexType[] {factory1.createType("Lpkg/ParamA;")};
+    List<DexType> arity1List = Arrays.asList(arity1Arr);
+    DexTypeList arity1TypeList = new DexTypeList(arity1Arr.clone());
+    DexProto a1 = factory1.createProto(factory1.voidType, arity1List);
+    assertSame(a1, factory1.createProto(factory1.voidType, arity1Arr));
+    assertSame(a1, factory1.createProto(factory1.voidType, arity1TypeList));
+
+    DexType[] arity2Arr =
+        new DexType[] {factory1.createType("Lpkg/ParamB;"), factory1.createType("Lpkg/ParamC;")};
+    List<DexType> arity2List = Arrays.asList(arity2Arr);
+    DexTypeList arity2TypeList = new DexTypeList(arity2Arr.clone());
+    DexProto a2 = factory1.createProto(factory1.booleanType, arity2Arr);
+    assertSame(a2, factory1.createProto(factory1.booleanType, arity2List));
+    assertSame(a2, factory1.createProto(factory1.booleanType, arity2TypeList));
+
+    DexType[] arity5Arr =
+        new DexType[] {
+          factory1.intType,
+          factory1.stringType,
+          factory1.objectType,
+          factory1.createType("Lpkg/ParamD;"),
+          factory1.createType("[Lpkg/ParamE;")
+        };
+    List<DexType> arity5List = Arrays.asList(arity5Arr);
+    DexTypeList arity5TypeList = new DexTypeList(arity5Arr.clone());
+    DexProto a5 = factory1.createProto(factory1.stringType, arity5TypeList);
+    assertSame(arity5TypeList, a5.parameters);
+    assertSame(a5, factory1.createProto(factory1.stringType, arity5Arr));
+    assertSame(a5, factory1.createProto(factory1.stringType, arity5List));
+
+    // Verify distinct return type, reordered parameters, or differing arity produce distinct
+    // instances.
+    assertNotEquals(a2, factory1.createProto(factory1.voidType, arity2Arr));
+    assertNotEquals(a2, factory1.createProto(factory1.booleanType, arity2Arr[1], arity2Arr[0]));
+    assertNotEquals(a1, factory1.createProto(factory1.voidType, arity1Arr[0], arity1Arr[0]));
+
+    // Protos are visible immediately without pending-to-committed migration.
+    assertEquals(0, factory1.getNumberOfUncommittedItems());
+    factory1.commitPendingItems();
+    assertEquals(0, factory1.getNumberOfUncommittedItems());
+    assertSame(p1, factory1.createProto(factory1.voidType, factory1.intType, factory1.stringType));
+    assertSame(zFromSingle, factory1.createProto(factory1.intType, DexTypeList.empty()));
+    assertSame(a1, factory1.createProto(factory1.voidType, arity1Arr));
+    assertSame(a2, factory1.createProto(factory1.booleanType, arity2List));
+    assertSame(a5, factory1.createProto(factory1.stringType, arity5TypeList));
+  }
+
+  private static int expectedProtoHash(DexType returnType, DexType[] parameters) {
+    return returnType.hashCode() * 7 + Arrays.hashCode(parameters) * 13;
+  }
+
+  private static void assertCollidingProtosDistinct(
+      DexItemFactory factory, DexType r1, DexType[] params1, DexType r2, DexType[] params2) {
+    assertEquals(expectedProtoHash(r1, params1), expectedProtoHash(r2, params2));
+    ArrayList<DexType> list1 = new ArrayList<>(Arrays.asList(params1));
+    ArrayList<DexType> list2 = new ArrayList<>(Arrays.asList(params2));
+    DexTypeList typeList1 = DexTypeList.create(params1.clone());
+    DexTypeList typeList2 = DexTypeList.create(params2.clone());
+
+    DexProto p1 = factory.createProto(r1, typeList1);
+    DexProto p2 = factory.createProto(r2, list2);
+    assertNotEquals(p1, p2);
+
+    assertSame(p1, factory.createProto(r1, params1));
+    assertSame(p1, factory.createProto(r1, list1));
+    assertSame(p1, factory.createProto(r1, typeList1));
+    assertSame(p2, factory.createProto(r2, params2));
+    assertSame(p2, factory.createProto(r2, list2));
+    assertSame(p2, factory.createProto(r2, typeList2));
+  }
+
+  @Test
+  public void protoHashCollisions() {
+    DexItemFactory factory = new DexItemFactory();
+    int poolSize = 1024;
+    DexType[] typePool = new DexType[poolSize];
+    for (int i = 0; i < poolSize; i++) {
+      typePool[i] = factory.createType("Lpkg/ProtoCollisionType" + i + ";");
+    }
+    DexType returnType1 = typePool[0];
+    DexType returnType2 = typePool[1];
+
+    // Find an exact 32-bit hash collision for Case 1 (same return type, same arity, differing
+    // parameters) and build a lookup map for Case 2 (differing arity) and Case 3 (differing
+    // return types).
+    int arity2Half = 512;
+    Int2IntOpenHashMap arity2ByHashForR1 = new Int2IntOpenHashMap(arity2Half * arity2Half);
+    arity2ByHashForR1.defaultReturnValue(-1);
+    int c1a1 = -1;
+    int c1b1 = -1;
+    int c1a2 = -1;
+    int c1b2 = -1;
+    for (int a = 0;
+        a < poolSize && (c1a1 < 0 || arity2ByHashForR1.size() < arity2Half * arity2Half);
+        a++) {
+      int aPart = 31 * (31 + typePool[a].hashCode());
+      for (int b = 0; b < poolSize; b++) {
+        int fullHash = returnType1.hashCode() * 7 + (aPart + typePool[b].hashCode()) * 13;
+        int packed = (a << 10) | b;
+        int prev = arity2ByHashForR1.putIfAbsent(fullHash, packed);
+        if (prev >= 0 && c1a1 < 0) {
+          c1a1 = prev >>> 10;
+          c1b1 = prev & (poolSize - 1);
+          c1a2 = a;
+          c1b2 = b;
+        }
+        if (c1a1 >= 0 && a >= arity2Half) {
+          break;
+        }
+      }
+      if (c1a1 >= 0 && a >= arity2Half) {
+        break;
+      }
+    }
+    assertTrue(c1a1 >= 0);
+
+    // Case 2: same returnType1, differing arity (2 vs 3).
+    int c2a1 = -1;
+    int c2b1 = -1;
+    int c2a2 = -1;
+    int c2b2 = -1;
+    int c2c2 = -1;
+    for (int a = 0; a < poolSize && c2a1 < 0; a++) {
+      int aPart = 31 * (31 + typePool[a].hashCode());
+      for (int b = 0; b < poolSize && c2a1 < 0; b++) {
+        int abPart = 31 * (aPart + typePool[b].hashCode());
+        for (int c = 0; c < poolSize; c++) {
+          int fullHash3 = returnType1.hashCode() * 7 + (abPart + typePool[c].hashCode()) * 13;
+          int prev = arity2ByHashForR1.get(fullHash3);
+          if (prev >= 0) {
+            c2a1 = prev >>> 10;
+            c2b1 = prev & (poolSize - 1);
+            c2a2 = a;
+            c2b2 = b;
+            c2c2 = c;
+            break;
+          }
+        }
+      }
+    }
+    assertTrue(c2a1 >= 0);
+
+    // Case 3: differing return types (returnType1 vs returnType2), same arity (2).
+    int c3a1 = -1;
+    int c3b1 = -1;
+    int c3a2 = -1;
+    int c3b2 = -1;
+    for (int a = 0; a < poolSize && c3a1 < 0; a++) {
+      int aPart = 31 * (31 + typePool[a].hashCode());
+      for (int b = 0; b < poolSize; b++) {
+        int fullHashR2 = returnType2.hashCode() * 7 + (aPart + typePool[b].hashCode()) * 13;
+        int prev = arity2ByHashForR1.get(fullHashR2);
+        if (prev >= 0) {
+          c3a1 = prev >>> 10;
+          c3b1 = prev & (poolSize - 1);
+          c3a2 = a;
+          c3b2 = b;
+          break;
+        }
+      }
+    }
+    assertTrue(c3a1 >= 0);
+
+    assertCollidingProtosDistinct(
+        factory,
+        returnType1,
+        new DexType[] {typePool[c1a1], typePool[c1b1]},
+        returnType1,
+        new DexType[] {typePool[c1a2], typePool[c1b2]});
+    assertCollidingProtosDistinct(
+        factory,
+        returnType1,
+        new DexType[] {typePool[c2a1], typePool[c2b1]},
+        returnType1,
+        new DexType[] {typePool[c2a2], typePool[c2b2], typePool[c2c2]});
+    assertCollidingProtosDistinct(
+        factory,
+        returnType1,
+        new DexType[] {typePool[c3a1], typePool[c3b1]},
+        returnType2,
+        new DexType[] {typePool[c3a2], typePool[c3b2]});
+  }
+
+  @Test
+  public void concurrentProtoCreationAndRehashing() throws Exception {
+    DexItemFactory factory = new DexItemFactory();
+    int threadCount = 8;
+    int poolSize = 64;
+    DexType[] typePool = new DexType[poolSize];
+    for (int i = 0; i < poolSize; i++) {
+      typePool[i] = factory.createType("Lpkg/ProtoPoolType" + i + ";");
+    }
+
+    // Create 4,096 distinct protos (> 64 * 12) across 0-, 1-, 2-, 3-, and 5-arity signatures to
+    // trigger per-stripe rehashing across all 64 stripes.
+    int protoCount = 4096;
+    DexType[] returnTypes = new DexType[protoCount];
+    DexType[][] arrayParams = new DexType[protoCount][];
+    List<List<DexType>> listParams = new ArrayList<>(protoCount);
+    DexTypeList[] typeListParams = new DexTypeList[protoCount];
+    int[] nonZeroArities = new int[] {1, 2, 3, 5};
+    for (int i = 0; i < protoCount; i++) {
+      int hi = i / poolSize;
+      returnTypes[i] = typePool[i % poolSize];
+      int arity = hi == 0 ? 0 : nonZeroArities[hi % nonZeroArities.length];
+      DexType[] params = new DexType[arity];
+      if (arity > 0) {
+        // (i % poolSize, i / poolSize) is a bijection on 0..4095, guaranteeing uniqueness across
+        // returnTypes[i] and params[0] even before considering remaining parameters.
+        params[0] = typePool[hi];
+        for (int j = 1; j < arity; j++) {
+          params[j] = typePool[(i + j * 17) % poolSize];
+        }
+      }
+      arrayParams[i] = params;
+      listParams.add(Arrays.asList(params));
+      typeListParams[i] = DexTypeList.create(params.clone());
+    }
+
+    DexProto[][] results = new DexProto[threadCount][protoCount];
+    runConcurrently(
+        threadCount,
+        threadIndex -> {
+          boolean sameKeyRacers = threadIndex < threadCount / 2;
+          int strideOffset =
+              sameKeyRacers ? 0 : (threadIndex * (protoCount / threadCount)) % protoCount;
+          boolean reverse = !sameKeyRacers && (threadIndex & 1) == 1;
+          int overloadKind = threadIndex % 4;
+          for (int step = 0; step < protoCount; step++) {
+            int idx =
+                reverse
+                    ? (protoCount - 1 - ((strideOffset + step) % protoCount))
+                    : ((strideOffset + step) % protoCount);
+            DexProto created;
+            if (overloadKind == 0) {
+              created = factory.createProto(returnTypes[idx], arrayParams[idx]);
+            } else if (overloadKind == 1) {
+              created = factory.createProto(returnTypes[idx], listParams.get(idx));
+            } else if (overloadKind == 2) {
+              created = factory.createProto(returnTypes[idx], typeListParams[idx]);
+            } else {
+              created =
+                  arrayParams[idx].length == 0
+                      ? factory.createProto(returnTypes[idx])
+                      : factory.createProto(returnTypes[idx], arrayParams[idx]);
+            }
+            assertNotNull(created);
+            results[threadIndex][idx] = created;
+          }
+        });
+
+    Set<DexProto> distinct = new ReferenceOpenHashSet<>();
+    for (int i = 0; i < protoCount; i++) {
+      DexProto canonical = results[0][i];
+      assertNotNull(canonical);
+      assertTrue(distinct.add(canonical));
+      for (int t = 1; t < threadCount; t++) {
+        assertSame(canonical, results[t][i]);
+      }
+      assertSame(canonical, factory.createProto(returnTypes[i], arrayParams[i]));
+      assertSame(canonical, factory.createProto(returnTypes[i], listParams.get(i)));
+      assertSame(canonical, factory.createProto(returnTypes[i], typeListParams[i]));
+      if (arrayParams[i].length == 0) {
+        assertSame(canonical, factory.createProto(returnTypes[i]));
       }
     }
   }

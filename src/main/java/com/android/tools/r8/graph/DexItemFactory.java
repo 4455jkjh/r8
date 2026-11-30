@@ -49,6 +49,7 @@ import java.util.IdentityHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.RandomAccess;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.function.Consumer;
@@ -102,8 +103,7 @@ public class DexItemFactory {
   private Map<DexField, DexField> fields = new ConcurrentHashMap<>();
   private Map<DexField, DexField> committedFields = new HashMap<>();
 
-  private Map<DexProto, DexProto> protos = new ConcurrentHashMap<>();
-  private Map<DexProto, DexProto> committedProtos = new HashMap<>();
+  private final DexProtoStorage protos = new DexProtoStorage();
 
   private Map<DexMethod, DexMethod> methods = new ConcurrentHashMap<>();
   private Map<DexMethod, DexMethod> committedMethods = new HashMap<>();
@@ -5007,18 +5007,31 @@ public class DexItemFactory {
         fieldReference.getFieldName());
   }
 
+  public DexProto createProto(DexType returnType) {
+    assert returnType != null;
+    return protos.getOrCreate(returnType);
+  }
+
   public DexProto createProto(DexType returnType, DexTypeList parameters) {
-    DexProto proto = new DexProto(returnType, parameters);
-    return canonicalize(committedProtos, protos, proto);
+    assert returnType != null;
+    assert parameters != null;
+    return protos.getOrCreate(returnType, parameters);
   }
 
   public DexProto createProto(DexType returnType, DexType... parameters) {
-    return createProto(
-        returnType, parameters.length == 0 ? DexTypeList.empty() : new DexTypeList(parameters));
+    assert returnType != null;
+    assert parameters != null;
+    return protos.getOrCreate(returnType, parameters);
   }
 
+  /**
+   * Creates a canonical {@link DexProto}. {@code parameters} must implement {@link RandomAccess}.
+   */
   public DexProto createProto(DexType returnType, List<DexType> parameters) {
-    return createProto(returnType, parameters.toArray(DexType.EMPTY_ARRAY));
+    assert returnType != null;
+    assert parameters != null;
+    assert parameters instanceof RandomAccess;
+    return protos.getOrCreate(returnType, parameters);
   }
 
   public DexProto prependHolderToProto(DexMethod method) {
@@ -5238,12 +5251,11 @@ public class DexItemFactory {
   public void commitPendingItems() {
     commitPendingItems(committedMethodHandles, methodHandles);
     commitPendingItems(committedFields, fields);
-    commitPendingItems(committedProtos, protos);
     commitPendingItems(committedMethods, methods);
   }
 
   public int getNumberOfUncommittedItems() {
-    return methodHandles.size() + fields.size() + protos.size() + methods.size();
+    return methodHandles.size() + fields.size() + methods.size();
   }
 
   private static <K, V> void commitPendingItems(Map<K, V> committed, Map<K, V> pending) {
