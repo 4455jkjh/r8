@@ -123,7 +123,8 @@ public class FieldMapBacking extends FieldCollectionBacking {
     for (DexEncodedField definition : fieldMap.values()) {
       if (predicate.test(definition)) {
         DexClassAndField field = DexClassAndField.create(holder, definition);
-        traversalContinuation = fn.apply(field, traversalContinuation.asContinue().getValue());
+        traversalContinuation =
+            fn.apply(field, traversalContinuation.asContinue().getValueOrDefault(null));
         if (traversalContinuation.shouldBreak()) {
           return traversalContinuation;
         }

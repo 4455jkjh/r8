@@ -154,7 +154,8 @@ public class FieldArrayBacking extends FieldCollectionBacking {
         TraversalContinuation.doContinue(initialValue);
     for (DexEncodedField definition : fields) {
       DexClassAndField field = DexClassAndField.create(holder, definition);
-      traversalContinuation = fn.apply(field, traversalContinuation.asContinue().getValue());
+      traversalContinuation =
+          fn.apply(field, traversalContinuation.asContinue().getValueOrDefault(null));
       if (traversalContinuation.shouldBreak()) {
         return traversalContinuation;
       }

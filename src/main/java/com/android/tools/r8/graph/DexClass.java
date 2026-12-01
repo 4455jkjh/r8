@@ -504,11 +504,6 @@ public abstract class DexClass extends DexDefinition
   }
 
   @SuppressWarnings("ReferenceEquality")
-  public DexEncodedField lookupUniqueInstanceFieldWithName(DexString name) {
-    return internalLookupUniqueFieldThatMatches(field -> field.getName() == name, instanceFields());
-  }
-
-  @SuppressWarnings("ReferenceEquality")
   public DexEncodedField lookupUniqueStaticFieldWithName(DexString name) {
     return internalLookupUniqueFieldThatMatches(field -> field.getName() == name, staticFields());
   }

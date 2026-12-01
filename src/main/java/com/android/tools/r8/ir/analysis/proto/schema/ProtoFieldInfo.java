@@ -6,8 +6,6 @@ package com.android.tools.r8.ir.analysis.proto.schema;
 
 import static com.android.tools.r8.ir.analysis.proto.schema.ProtoMessageInfo.BITS_PER_HAS_BITS_WORD;
 
-import com.android.tools.r8.graph.AppInfoWithClassHierarchy;
-import com.android.tools.r8.graph.AppView;
 import com.android.tools.r8.graph.DexType;
 import com.android.tools.r8.graph.ProgramField;
 import java.util.List;
@@ -86,7 +84,7 @@ public class ProtoFieldInfo {
     if (type.isMessage() || type.isGroup()) {
       ProtoObject object = objects.get(0);
       assert object.isLiveProtoFieldObject();
-      return object.asLiveProtoFieldObject().getField().type;
+      return object.asLiveProtoFieldObject().getField().getType();
     }
     if (type.isMessageList() || type.isGroupList()) {
       ProtoObject object = objects.get(1);
@@ -121,8 +119,7 @@ public class ProtoFieldInfo {
     return type.hasAuxData(protoMessageInfo.isProto2());
   }
 
-  public ProgramField getHazzerBitField(
-      AppView<? extends AppInfoWithClassHierarchy> appView, ProtoMessageInfo protoMessageInfo) {
+  public ProgramField getHazzerBitField(ProtoMessageInfo protoMessageInfo) {
     assert hasHazzerBitField(protoMessageInfo);
 
     int hasBitsIndex = getAuxData() / BITS_PER_HAS_BITS_WORD;
@@ -130,10 +127,7 @@ public class ProtoFieldInfo {
 
     ProtoObject object = protoMessageInfo.getHasBitsObjects().get(hasBitsIndex);
     assert object.isLiveProtoFieldObject();
-    return appView
-        .appInfo()
-        .resolveField(object.asLiveProtoFieldObject().getField())
-        .getSingleProgramField();
+    return object.asLiveProtoFieldObject().getField();
   }
 
   public int getHazzerBitFieldIndex(ProtoMessageInfo protoMessageInfo) {
@@ -167,15 +161,11 @@ public class ProtoFieldInfo {
    *   }
    * </pre>
    */
-  public ProgramField getOneOfCaseField(
-      AppView<? extends AppInfoWithClassHierarchy> appView, ProtoMessageInfo protoMessageInfo) {
+  public ProgramField getOneOfCaseField(ProtoMessageInfo protoMessageInfo) {
     assert type.isOneOf();
     ProtoObject object = protoMessageInfo.getOneOfObjects().get(getAuxData()).getOneOfCaseObject();
     assert object.isLiveProtoFieldObject();
-    return appView
-        .appInfo()
-        .resolveField(object.asLiveProtoFieldObject().getField())
-        .getSingleProgramField();
+    return object.asLiveProtoFieldObject().getField();
   }
 
   /**
@@ -184,17 +174,13 @@ public class ProtoFieldInfo {
    * <p>Java field into which the value is stored; constituents of a oneof all share the same
    * storage.
    */
-  public ProgramField getValueStorage(
-      AppView<? extends AppInfoWithClassHierarchy> appView, ProtoMessageInfo protoMessageInfo) {
+  public ProgramField getValueStorage(ProtoMessageInfo protoMessageInfo) {
     ProtoObject object =
         type.isOneOf()
             ? protoMessageInfo.getOneOfObjects().get(getAuxData()).getOneOfObject()
             : objects.get(0);
     assert object.isLiveProtoFieldObject();
-    return appView
-        .appInfo()
-        .resolveField(object.asLiveProtoFieldObject().getField())
-        .getProgramField();
+    return object.asLiveProtoFieldObject().getField();
   }
 
   @Override

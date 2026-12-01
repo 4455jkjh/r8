@@ -8,13 +8,7 @@ import static com.android.tools.r8.ir.analysis.proto.ProtoUtils.getInfoValueFrom
 import static com.android.tools.r8.ir.analysis.proto.ProtoUtils.getObjectsArrayValuesFromMessageInfoConstructionInvoke;
 
 import com.android.tools.r8.errors.CompilationError;
-import com.android.tools.r8.graph.DexEncodedField;
-import com.android.tools.r8.graph.DexField;
-import com.android.tools.r8.graph.DexItemFactory;
-import com.android.tools.r8.graph.DexMethod;
-import com.android.tools.r8.graph.DexReference;
-import com.android.tools.r8.graph.DexString;
-import com.android.tools.r8.graph.ProgramMethod;
+import com.android.tools.r8.graph.*;
 import com.android.tools.r8.ir.analysis.proto.schema.DeadProtoFieldObject;
 import com.android.tools.r8.ir.analysis.proto.schema.LiveProtoFieldObject;
 import com.android.tools.r8.ir.analysis.proto.schema.ProtoBoxedBooleanObject;
@@ -44,9 +38,7 @@ import com.android.tools.r8.ir.code.StaticGet;
 import com.android.tools.r8.ir.code.Value;
 import com.android.tools.r8.naming.dexitembasedstring.NameComputationInfo;
 import com.android.tools.r8.utils.ValueUtils.ArrayValues;
-import com.android.tools.r8.utils.internal.ThrowingCharIterator;
-import com.android.tools.r8.utils.internal.ThrowingIntIterator;
-import com.android.tools.r8.utils.internal.ThrowingIterator;
+import com.android.tools.r8.utils.internal.*;
 import java.io.UTFDataFormatException;
 import java.util.ArrayList;
 import java.util.List;
@@ -213,10 +205,10 @@ public class RawMessageInfoDecoder {
         return new ProtoTypeObject(constClass.getType());
       } else if (definition.isConstString()) {
         ConstString constString = definition.asConstString();
-        DexEncodedField field =
-            context.getHolder().lookupUniqueInstanceFieldWithName(constString.getValue());
+        ProgramField field =
+            lookupUniqueInstanceFieldWithName(context.getHolder(), constString.getValue());
         if (field != null) {
-          return new LiveProtoFieldObject(field.getReference());
+          return new LiveProtoFieldObject(field);
         }
         // This const-string refers to a field that no longer exists. In this case, we create a
         // special dead-object instead of failing with an InvalidRawMessageInfoException below.
@@ -226,14 +218,14 @@ public class RawMessageInfoDecoder {
         DexReference reference = constString.getItem();
         NameComputationInfo<?> nameComputationInfo = constString.getNameComputationInfo();
         if (reference.isDexField() && nameComputationInfo.isFieldNameComputationInfo()) {
-          DexField field = reference.asDexField();
-          DexEncodedField encodedField = context.getHolder().lookupInstanceField(field);
-          if (encodedField != null) {
+          DexField fieldReference = reference.asDexField();
+          ProgramField field = context.getHolder().lookupProgramField(fieldReference);
+          if (field != null) {
             return new LiveProtoFieldObject(field);
           }
           // This const-string refers to a field that no longer exists. In this case, we create a
           // special dead-object instead of failing with an InvalidRawMessageInfoException below.
-          return new DeadProtoFieldObject(context.getHolderType(), field.name);
+          return new DeadProtoFieldObject(context.getHolderType(), fieldReference.getName());
         }
       } else if (definition.isInvokeStatic()) {
         InvokeStatic invoke = definition.asInvokeStatic();
@@ -275,6 +267,23 @@ public class RawMessageInfoDecoder {
       }
     }
     throw new InvalidRawMessageInfoException();
+  }
+
+  public ProgramField lookupUniqueInstanceFieldWithName(
+      DexProgramClass clazz, DexString fieldName) {
+    Box<ProgramField> result = new Box<>();
+    clazz.traverseProgramInstanceFields(
+        instanceField -> {
+          if (instanceField.getName().isIdenticalTo(fieldName)) {
+            if (result.isSet()) {
+              result.clear();
+              return TraversalContinuation.doBreak();
+            }
+            result.set(instanceField);
+          }
+          return TraversalContinuation.doContinue();
+        });
+    return result.get();
   }
 
   private boolean isSupportedMapEntryLiteNewDefaultInstanceCreation(InvokeStatic invoke) {

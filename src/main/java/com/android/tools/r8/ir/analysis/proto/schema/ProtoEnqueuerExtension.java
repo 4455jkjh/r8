@@ -11,11 +11,10 @@ import com.android.tools.r8.graph.AppInfoWithClassHierarchy;
 import com.android.tools.r8.graph.AppView;
 import com.android.tools.r8.graph.DexClassAndField;
 import com.android.tools.r8.graph.DexEncodedMethod;
-import com.android.tools.r8.graph.DexField;
 import com.android.tools.r8.graph.DexMethod;
 import com.android.tools.r8.graph.DexProgramClass;
 import com.android.tools.r8.graph.DexType;
-import com.android.tools.r8.graph.FieldResolutionResult;
+import com.android.tools.r8.graph.FieldAccessInfoImpl;
 import com.android.tools.r8.graph.ProgramField;
 import com.android.tools.r8.graph.ProgramMethod;
 import com.android.tools.r8.graph.analysis.EnqueuerAnalysisCollection;
@@ -88,6 +87,8 @@ public class ProtoEnqueuerExtension
   private final Set<ProtoMessageInfo> reachesMapOrRequiredFieldFromMessageCache =
       new ReferenceOpenHashSet<>();
   private final Set<ProtoMessageInfo> doesNotReachMapOrRequiredFieldFromMessageCache =
+      new ReferenceOpenHashSet<>();
+  private final Set<ProtoMessageInfo> protosWithTracedMapOrRequiredFields =
       new ReferenceOpenHashSet<>();
 
   // Keeps track of the set of dynamicMethod() methods for which we have traced const-class and
@@ -413,15 +414,12 @@ public class ProtoEnqueuerExtension
               containerType.asClassType().getClassType(), ignore -> new ReferenceOpenHashSet<>())
           .add(extensionType.asClassType().getClassType())) {
         doesNotReachMapOrRequiredFieldFromMessageCache.clear();
+        protosWithTracedMapOrRequiredFields.clear();
       }
     }
   }
 
   private void markMapOrRequiredFieldsAsReachable(Enqueuer enqueuer, EnqueuerWorklist worklist) {
-    // TODO(b/112437944): We only need to check if a given field can reach a map/required field
-    //  once. Maybe maintain a map `newlyLiveProtos` that store the set of proto messages that have
-    //  become live since the last intermediate fixpoint.
-
     // TODO(b/112437944): We only need to visit the subset of protos in `liveProtos` that has at
     //  least one field that is not yet live. Maybe split `liveProtos` into `partiallyLiveProtos`
     //  and `fullyLiveProtos`.
@@ -430,18 +428,15 @@ public class ProtoEnqueuerExtension
         continue;
       }
 
+      boolean checkMapOrRequiredFields = protosWithTracedMapOrRequiredFields.add(protoMessageInfo);
       ProgramMethod dynamicMethod = protoMessageInfo.getDynamicMethod();
       for (ProtoFieldInfo protoFieldInfo : protoMessageInfo.getFields()) {
-        ProgramField valueStorage = protoFieldInfo.getValueStorage(appView, protoMessageInfo);
-        if (valueStorage == null) {
-          continue;
-        }
-
+        ProgramField valueStorage = protoFieldInfo.getValueStorage(protoMessageInfo);
         boolean valueStorageIsLive;
         if (enqueuer.isFieldReferenced(valueStorage)) {
           if (enqueuer.isFieldRead(valueStorage)
               || enqueuer.isFieldWrittenOutsideDefaultConstructor(valueStorage)
-              || reachesMapOrRequiredField(protoFieldInfo)) {
+              || reachesMapOrRequiredField(protoFieldInfo, checkMapOrRequiredFields)) {
             // Mark that the field is both read and written by reflection such that we do not
             // (i) optimize field reads into loading the default value of the field or (ii) remove
             // field writes to proto fields that could be read using reflection by the proto
@@ -449,7 +444,7 @@ public class ProtoEnqueuerExtension
             worklist.enqueueTraceReflectiveFieldAccessAction(valueStorage, dynamicMethod);
           }
           valueStorageIsLive = true;
-        } else if (reachesMapOrRequiredField(protoFieldInfo)) {
+        } else if (reachesMapOrRequiredField(protoFieldInfo, checkMapOrRequiredFields)) {
           // Map/required fields cannot be removed. Therefore, we mark such fields as both read and
           // written such that we cannot optimize any field reads or writes.
           worklist.enqueueTraceReflectiveFieldAccessAction(valueStorage, dynamicMethod);
@@ -463,9 +458,9 @@ public class ProtoEnqueuerExtension
           // For one-of fields, mark the corresponding one-of-case field as live, and for proto2
           // singular fields, mark the corresponding hazzer-bit field as live.
           if (protoFieldInfo.getType().isOneOf()) {
-            newlyLiveField = protoFieldInfo.getOneOfCaseField(appView, protoMessageInfo);
+            newlyLiveField = protoFieldInfo.getOneOfCaseField(protoMessageInfo);
           } else if (protoFieldInfo.hasHazzerBitField(protoMessageInfo)) {
-            newlyLiveField = protoFieldInfo.getHazzerBitField(appView, protoMessageInfo);
+            newlyLiveField = protoFieldInfo.getHazzerBitField(protoMessageInfo);
             worklist.enqueueTraceReflectiveFieldAccessAction(valueStorage, dynamicMethod);
           }
         } else {
@@ -473,14 +468,12 @@ public class ProtoEnqueuerExtension
           // for proto2 singular fields, mark the field as live if the corresponding hazzer-bit
           // field is live.
           if (protoFieldInfo.getType().isOneOf()) {
-            ProgramField oneOfCaseField =
-                protoFieldInfo.getOneOfCaseField(appView, protoMessageInfo);
+            ProgramField oneOfCaseField = protoFieldInfo.getOneOfCaseField(protoMessageInfo);
             if (oneOfCaseField != null && enqueuer.isFieldReferenced(oneOfCaseField)) {
               newlyLiveField = valueStorage;
             }
           } else if (protoFieldInfo.hasHazzerBitField(protoMessageInfo)) {
-            ProgramField hazzerBitField =
-                protoFieldInfo.getHazzerBitField(appView, protoMessageInfo);
+            ProgramField hazzerBitField = protoFieldInfo.getHazzerBitField(protoMessageInfo);
             if (hazzerBitField == null || !enqueuer.isFieldReferenced(hazzerBitField)) {
               continue;
             }
@@ -501,26 +494,32 @@ public class ProtoEnqueuerExtension
         if (newlyLiveField != null) {
           // Mark hazzer and one-of proto fields as read from dynamicMethod() if they are written in
           // the app. This is needed to ensure that field writes are not removed from the app.
-          Predicate<ProgramMethod> neitherDefaultConstructorNorDynamicMethod =
-              writer -> {
-                if (dynamicMethod.getHolder().hasDefaultInitializer()
-                    && writer.isStructurallyEqualTo(
-                        dynamicMethod.getHolder().getProgramDefaultInitializer())) {
-                  return false;
-                }
-                if (writer.isStructurallyEqualTo(dynamicMethod)) {
-                  return false;
-                }
-                return true;
-              };
-          if (enqueuer.isFieldWrittenInMethodSatisfying(
-              newlyLiveField, neitherDefaultConstructorNorDynamicMethod)) {
-            worklist.enqueueTraceReflectiveFieldReadAction(newlyLiveField, dynamicMethod);
+          FieldAccessInfoImpl fieldAccessInfo =
+              enqueuer.getFieldAccessInfoCollection().get(newlyLiveField.getReference());
+          if (fieldAccessInfo != null && !fieldAccessInfo.hasReflectiveRead()) {
+            Predicate<ProgramMethod> neitherDefaultConstructorNorDynamicMethod =
+                writer -> {
+                  if (dynamicMethod.getHolder().hasDefaultInitializer()
+                      && writer.isStructurallyEqualTo(
+                          dynamicMethod.getHolder().getProgramDefaultInitializer())) {
+                    return false;
+                  }
+                  if (writer.isStructurallyEqualTo(dynamicMethod)) {
+                    return false;
+                  }
+                  return true;
+                };
+            if (enqueuer.isFieldWrittenInMethodSatisfying(
+                newlyLiveField, neitherDefaultConstructorNorDynamicMethod)) {
+              worklist.enqueueTraceReflectiveFieldReadAction(newlyLiveField, dynamicMethod);
+            }
           }
 
           // Unconditionally register the hazzer and one-of proto fields as written from
           // dynamicMethod().
-          worklist.enqueueTraceReflectiveFieldWriteAction(newlyLiveField, dynamicMethod);
+          if (fieldAccessInfo == null || !fieldAccessInfo.hasReflectiveWrite()) {
+            worklist.enqueueTraceReflectiveFieldWriteAction(newlyLiveField, dynamicMethod);
+          }
         }
       }
 
@@ -550,7 +549,7 @@ public class ProtoEnqueuerExtension
         // NOTE: If `valueStorage` is not a live field, then code for it will not be emitted in the
         // schema, and therefore we do need to trace the const-class instructions that will be
         // emitted for it.
-        ProgramField valueStorage = protoFieldInfo.getValueStorage(appView, protoMessageInfo);
+        ProgramField valueStorage = protoFieldInfo.getValueStorage(protoMessageInfo);
         if (valueStorage != null && enqueuer.isFieldReferenced(valueStorage)) {
           for (ProtoObject object : objects) {
             traceProtoObject(object, dynamicMethod, worklist);
@@ -594,44 +593,31 @@ public class ProtoEnqueuerExtension
     }
 
     for (ProtoOneOfObjectPair oneOfObjectPair : protoMessageInfo.getOneOfObjects()) {
-      registerWriteToOneOfObjectIfOneOfCaseObjectIsLive(oneOfObjectPair, enqueuer, worklist);
+      registerWriteToOneOfObjectIfOneOfCaseObjectIsLive(
+          protoMessageInfo, oneOfObjectPair, enqueuer, worklist);
     }
   }
 
   /** Marks the given oneof field as being written if the corresponding oneof-case field is live. */
   @SuppressWarnings("ReferenceEquality")
   private void registerWriteToOneOfObjectIfOneOfCaseObjectIsLive(
-      ProtoOneOfObjectPair oneOfObjectPair, Enqueuer enqueuer, EnqueuerWorklist worklist) {
+      ProtoMessageInfo protoMessageInfo,
+      ProtoOneOfObjectPair oneOfObjectPair,
+      Enqueuer enqueuer,
+      EnqueuerWorklist worklist) {
     ProtoFieldObject oneOfCaseObject = oneOfObjectPair.getOneOfCaseObject();
     if (!oneOfCaseObject.isLiveProtoFieldObject()) {
       assert false;
       return;
     }
 
-    DexField oneOfCaseFieldReference = oneOfCaseObject.asLiveProtoFieldObject().getField();
-    FieldResolutionResult oneOfCaseFieldResolutionResult =
-        appView.appInfo().resolveField(oneOfCaseFieldReference);
-    if (!oneOfCaseFieldResolutionResult.isSingleProgramFieldResolutionResult()) {
-      assert false;
-      return;
-    }
-
-    ProgramField oneOfCaseField = oneOfCaseFieldResolutionResult.getProgramField();
-    if (oneOfCaseField == null) {
-      assert false;
-      return;
-    }
-
-    ProgramMethod dynamicMethod =
-        oneOfCaseField.getHolder().lookupProgramMethod(references.dynamicMethod);
-    if (dynamicMethod == null) {
-      assert false;
-      return;
-    }
-
+    ProgramField oneOfCaseField = oneOfCaseObject.asLiveProtoFieldObject().getField();
     if (!enqueuer.isFieldReferenced(oneOfCaseField)) {
       return;
     }
+
+    ProgramMethod dynamicMethod = protoMessageInfo.getDynamicMethod();
+    assert oneOfCaseField.getHolder() == dynamicMethod.getHolder();
 
     ProtoFieldObject oneOfObject = oneOfObjectPair.getOneOfObject();
     if (!oneOfObject.isLiveProtoFieldObject()) {
@@ -639,16 +625,8 @@ public class ProtoEnqueuerExtension
       return;
     }
 
-    DexField oneOfFieldReference = oneOfObject.asLiveProtoFieldObject().getField();
-    FieldResolutionResult oneOfFieldResolutionResult =
-        appView.appInfo().resolveField(oneOfFieldReference);
-    if (!oneOfFieldResolutionResult.isSingleProgramFieldResolutionResult()) {
-      assert false;
-      return;
-    }
-
-    ProgramField oneOfField = oneOfFieldResolutionResult.getProgramField();
-    if (oneOfField == null || oneOfField.getHolder() != oneOfCaseField.getHolder()) {
+    ProgramField oneOfField = oneOfObject.asLiveProtoFieldObject().getField();
+    if (oneOfField.getHolder() != oneOfCaseField.getHolder()) {
       assert false;
       return;
     }
@@ -661,8 +639,9 @@ public class ProtoEnqueuerExtension
    *
    * @return true if this proto field contains a map/required field directly or indirectly.
    */
-  private boolean reachesMapOrRequiredField(ProtoFieldInfo protoFieldInfo) {
-    return reachesMapOrRequiredField(protoFieldInfo, null);
+  private boolean reachesMapOrRequiredField(
+      ProtoFieldInfo protoFieldInfo, boolean checkMapOrRequiredFields) {
+    return checkMapOrRequiredFields && reachesMapOrRequiredField(protoFieldInfo, null);
   }
 
   private boolean reachesMapOrRequiredField(
