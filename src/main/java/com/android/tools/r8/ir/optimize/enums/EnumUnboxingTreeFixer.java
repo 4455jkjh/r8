@@ -525,6 +525,15 @@ class EnumUnboxingTreeFixer implements ProgramClassFixer {
           if (programField != null && isPrunedAfterEnumUnboxing(programField, enumData)) {
             instructionIterator.removeOrReplaceByDebugLocalRead();
           }
+        } else if (instruction.isStoreStoreFence()) {
+          Value value = instruction.getFirstOperand();
+          if (value.getType().isClassType()) {
+            DexType rewrittenType =
+                appView.graphLens().lookupType(value.getType().asClassType().getClassType());
+            if (enumDataMap.isAssignableTo(rewrittenType, unboxedEnum.getType())) {
+              instructionIterator.removeOrReplaceByDebugLocalRead();
+            }
+          }
         }
       }
     }

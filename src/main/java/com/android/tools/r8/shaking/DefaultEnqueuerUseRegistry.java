@@ -233,21 +233,45 @@ public class DefaultEnqueuerUseRegistry extends ComputeApiLevelUseRegistry {
       registerInvokeStatic(dexItemFactory().javaLangInvokeVarHandleMembers.storeStoreFence);
     } else {
       SyntheticUnsafeClass syntheticUnsafeClass = appView.getSyntheticUnsafeClass();
-      DexProgramClass clazz =
+      DexProgramClass storeStoreFenceClass =
+          appView.definitionFor(syntheticUnsafeClass.getStoreStoreFenceClass()).asProgramClass();
+      DexProgramClass unsafeClass =
           appView.definitionFor(syntheticUnsafeClass.getUnsafeClass()).asProgramClass();
       registerInvokeStatic(syntheticUnsafeClass.getStoreStoreFenceMethod());
+      // Keep the storeStoreFence class so that all descriptors remain unchanged.
       enqueuer.applyMinimumKeepInfoWhenLive(
-          clazz,
+          storeStoreFenceClass,
           KeepClassInfo.newEmptyJoiner()
               .disallowOptimization()
               .disallowShrinking()
               .addReason(KeepReason.invokedFrom(getContext())));
       enqueuer.applyMinimumKeepInfoWhenLiveOrTargeted(
-          clazz.lookupProgramMethod(syntheticUnsafeClass.getClassInitializer()),
+          storeStoreFenceClass.lookupProgramMethod(syntheticUnsafeClass.getStoreStoreFenceMethod()),
           KeepMethodInfo.newEmptyJoiner().disallowOptimization());
+      // Keep the Unsafe class so that all descriptors remain unchanged.
+      enqueuer.applyMinimumKeepInfoWhenLive(
+          unsafeClass,
+          KeepClassInfo.newEmptyJoiner()
+              .disallowOptimization()
+              .disallowShrinking()
+              .addReason(KeepReason.invokedFrom(getContext())));
       enqueuer.applyMinimumKeepInfoWhenLiveOrTargeted(
-          clazz.lookupProgramMethod(syntheticUnsafeClass.getStoreStoreFenceMethod()),
+          unsafeClass.lookupProgramMethod(syntheticUnsafeClass.getClassInitializer()),
           KeepMethodInfo.newEmptyJoiner().disallowOptimization());
+      // Update the profile before R8BackendDesugaring so that API outlining of
+      // VarHandle.storeStoreFence() from storeStoreFenceMethod is included in the profile.
+      if (enqueuer.getMode().isFinalTreeShaking()) {
+        enqueuer
+            .getProfileCollectionAdditions()
+            .applyIfContextIsInProfile(
+                getContext().getReference(),
+                additionsBuilder ->
+                    additionsBuilder
+                        .addClassRule(unsafeClass.getType())
+                        .addMethodRule(syntheticUnsafeClass.getClassInitializer())
+                        .addClassRule(storeStoreFenceClass.getType())
+                        .addMethodRule(syntheticUnsafeClass.getStoreStoreFenceMethod()));
+      }
     }
   }
 

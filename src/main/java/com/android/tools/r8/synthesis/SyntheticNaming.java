@@ -81,6 +81,8 @@ public class SyntheticNaming {
   public final SyntheticKind ENUM_UNBOXING_CHECK_NOT_ZERO_METHOD =
       generator.forSingleMethodWithGlobalMerging("CheckNotZero");
   public final SyntheticKind UNSAFE_HELPER = generator.forFixedClass("Unsafe", true);
+  public final SyntheticKind STORE_STORE_FENCE_HELPER =
+      generator.forFixedClass("StoreStoreFence", true);
   public final SyntheticKind RECORD_HELPER = generator.forSingleMethodWithGlobalMerging("Record");
   public final SyntheticKind BACKPORT = generator.forSingleMethodWithGlobalMerging("Backport");
   public final SyntheticKind BACKPORT_WITH_FORWARDING =

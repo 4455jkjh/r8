@@ -47,10 +47,12 @@ import java.util.Arrays;
 public final class SyntheticUnsafeMethods {
 
   public static void registerSynthesizedCodeReferences(DexItemFactory factory) {
+    factory.createSynthesizedType("Landroid/os/Build$VERSION;");
     factory.createSynthesizedType("Ljava/lang/IllegalAccessException;");
     factory.createSynthesizedType("Ljava/lang/NoSuchFieldException;");
     factory.createSynthesizedType("Ljava/lang/RuntimeException;");
     factory.createSynthesizedType("Ljava/lang/UnsupportedOperationException;");
+    factory.createSynthesizedType("Ljava/lang/invoke/VarHandle;");
     factory.createSynthesizedType("Ljava/lang/reflect/Field;");
     factory.createSynthesizedType("Ljava/lang/reflect/Modifier;");
     factory.createSynthesizedType("Lsun/misc/Unsafe;");
@@ -217,7 +219,7 @@ public final class SyntheticUnsafeMethods {
                           factory.createType("Ljava/lang/NoSuchFieldException;"))
                     })),
             new CfLoad(ValueType.OBJECT, 0),
-            new CfIf(IfType.EQ, ValueType.OBJECT, label13),
+            new CfIf(IfType.NE, ValueType.OBJECT, label13),
             label12,
             new CfNew(factory.createType("Ljava/lang/UnsupportedOperationException;")),
             new CfStackInstruction(CfStackInstruction.Opcode.Dup),
@@ -384,6 +386,55 @@ public final class SyntheticUnsafeMethods {
   }
 
   public static CfCode SyntheticUnsafeMethodTemplates_storeStoreFence(
+      DexItemFactory factory, DexMethod method) {
+    CfLabel label0 = new CfLabel();
+    CfLabel label1 = new CfLabel();
+    CfLabel label2 = new CfLabel();
+    CfLabel label3 = new CfLabel();
+    return new CfCode(
+        method.holder,
+        2,
+        0,
+        ImmutableList.of(
+            label0,
+            new CfStaticFieldRead(
+                factory.createField(
+                    factory.createType("Landroid/os/Build$VERSION;"),
+                    factory.intType,
+                    factory.createString("SDK_INT"))),
+            new CfConstNumber(33, ValueType.INT),
+            new CfIfCmp(IfType.LT, ValueType.INT, label2),
+            label1,
+            new CfInvoke(
+                184,
+                factory.createMethod(
+                    factory.createType("Ljava/lang/invoke/VarHandle;"),
+                    factory.createProto(factory.voidType),
+                    factory.createString("storeStoreFence")),
+                false),
+            new CfGoto(label3),
+            label2,
+            new CfFrame(),
+            new CfStaticFieldRead(
+                factory.createField(
+                    method.getHolderType(),
+                    factory.createType("Lsun/misc/Unsafe;"),
+                    factory.createString("unsafe"))),
+            new CfInvoke(
+                182,
+                factory.createMethod(
+                    factory.createType("Lsun/misc/Unsafe;"),
+                    factory.createProto(factory.voidType),
+                    factory.createString("storeFence")),
+                false),
+            label3,
+            new CfFrame(),
+            new CfReturnVoid()),
+        ImmutableList.of(),
+        ImmutableList.of());
+  }
+
+  public static CfCode SyntheticUnsafeMethodTemplates_storeStoreFenceWithUnsafe(
       DexItemFactory factory, DexMethod method) {
     CfLabel label0 = new CfLabel();
     CfLabel label1 = new CfLabel();

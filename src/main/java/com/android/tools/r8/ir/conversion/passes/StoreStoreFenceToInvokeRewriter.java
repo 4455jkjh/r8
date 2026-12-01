@@ -13,16 +13,11 @@ import com.android.tools.r8.ir.code.StoreStoreFence;
 import com.android.tools.r8.ir.conversion.MethodProcessor;
 import com.android.tools.r8.ir.conversion.passes.result.CodeRewriterResult;
 import com.android.tools.r8.ir.optimize.unsafe.SyntheticUnsafeClass;
-import com.android.tools.r8.profile.rewriting.ProfileCollectionAdditions;
 
 public class StoreStoreFenceToInvokeRewriter extends CodeRewriterPass<AppInfo> {
 
-  private final ProfileCollectionAdditions profileCollectionAdditions;
-
-  public StoreStoreFenceToInvokeRewriter(
-      AppView<?> appView, ProfileCollectionAdditions profileCollectionAdditions) {
+  public StoreStoreFenceToInvokeRewriter(AppView<?> appView) {
     super(appView);
-    this.profileCollectionAdditions = profileCollectionAdditions;
   }
 
   @Override
@@ -58,22 +53,10 @@ public class StoreStoreFenceToInvokeRewriter extends CodeRewriterPass<AppInfo> {
                   .setMethod(syntheticUnsafeClass.getStoreStoreFenceMethod())
                   .setPosition(storeStoreFence)
                   .build());
-          includeSyntheticUnsafeClassInProfile(code, syntheticUnsafeClass);
         }
         hasChanged = true;
       }
     }
     return CodeRewriterResult.hasChanged(hasChanged);
-  }
-
-  private void includeSyntheticUnsafeClassInProfile(
-      IRCode code, SyntheticUnsafeClass syntheticUnsafeClass) {
-    profileCollectionAdditions.applyIfContextIsInProfile(
-        code.context().getReference(),
-        additionsBuilder ->
-            additionsBuilder
-                .addClassRule(syntheticUnsafeClass.getUnsafeClass())
-                .addMethodRule(syntheticUnsafeClass.getClassInitializer())
-                .addMethodRule(syntheticUnsafeClass.getStoreStoreFenceMethod()));
   }
 }

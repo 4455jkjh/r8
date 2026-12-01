@@ -431,7 +431,7 @@ public class AndroidApiLevelUtils {
    * comparison with the computed api level.
    */
   public static boolean isOutlinedAtSameOrLowerLevel(
-      DexProgramClass clazz, ComputedApiLevel apiLevel) {
+      DexProgramClass clazz, ComputedApiLevel apiLevel, AppView<?> appView) {
     assert apiLevel.isKnownApiLevel();
     if (!clazz.getType().getDescriptor().startsWith("Landroidx/")) {
       return false;
@@ -455,8 +455,16 @@ public class AndroidApiLevelUtils {
       return false;
     }
     AndroidApiLevel knownApiLevel = apiLevel.asKnownApiLevel().getApiLevel();
-    return knownApiLevel.getMajor() < apiLevelAsInt
-        || (knownApiLevel.getMajor() == apiLevelAsInt && knownApiLevel.getMinor() == 0);
+    if (knownApiLevel.getMajor() < apiLevelAsInt
+        || (knownApiLevel.getMajor() == apiLevelAsInt && knownApiLevel.getMinor() == 0)) {
+      // Force-base-split synthetics (e.g., STORE_STORE_FENCE_HELPER) inherit their package and
+      // name prefix from an arbitrarily chosen deterministic context class, so an androidx
+      // ApiXXImpl prefix does not mean the synthetic is guarded at API XX.
+      return !appView
+          .getSyntheticItems()
+          .hasKindThatMatches(clazz, (kind, naming) -> kind.getForceBaseSplit());
+    }
+    return false;
   }
 
   public static boolean isApiLevelLessThanOrEqualToG(ComputedApiLevel apiLevel) {

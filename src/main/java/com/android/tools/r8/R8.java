@@ -622,7 +622,11 @@ public class R8 {
           EnqueuerResult enqueuerResult =
               enqueuer.traceApplication(appView.rootSet(), executorService, timing);
           appView.setAppInfo(enqueuerResult.getAppInfo());
-          appView.dissallowFurtherInitClassUses();
+          appView.disallowFurtherInitClassUses();
+          // Disallow further uses of StoreStoreFence since we want the StoreStoreFence and Unsafe
+          // helper classes to be removed by tree shaking if there are no StoreStoreFence
+          // instructions at this point.
+          appView.disallowFurtherStoreStoreFenceUses();
 
           // Rerunning the enqueuer should not give rise to any method rewritings.
           MutableMethodConversionOptions conversionOptions =

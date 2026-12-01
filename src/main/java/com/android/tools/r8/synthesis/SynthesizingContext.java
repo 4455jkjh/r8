@@ -130,6 +130,13 @@ class SynthesizingContext implements Comparable<SynthesizingContext> {
     return featureSplit;
   }
 
+  SynthesizingContext toBaseSplit() {
+    return featureSplit.isBase()
+        ? this
+        : new SynthesizingContext(
+            synthesizingContextType, inputContextType, inputContextOrigin, FeatureSplit.BASE);
+  }
+
   @SuppressWarnings("ReferenceEquality")
   SynthesizingContext rewrite(NonIdentityGraphLens lens) {
     DexType rewrittenInputContextType = lens.lookupType(inputContextType);

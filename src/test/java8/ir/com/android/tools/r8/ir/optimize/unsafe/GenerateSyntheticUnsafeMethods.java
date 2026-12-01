@@ -17,7 +17,9 @@ import com.android.tools.r8.graph.DexEncodedMethod;
 import com.android.tools.r8.graph.DexProto;
 import com.android.tools.r8.graph.DexType;
 import com.android.tools.r8.graph.DexTypeList;
+import com.android.tools.r8.ir.optimize.unsafe.SyntheticUnsafeMethodTemplates.AndroidOsBuildVersionStub;
 import com.android.tools.r8.ir.optimize.unsafe.SyntheticUnsafeMethodTemplates.UnsafeStub;
+import com.android.tools.r8.ir.optimize.unsafe.SyntheticUnsafeMethodTemplates.VarHandleStub;
 import com.android.tools.r8.utils.DescriptorUtils;
 import com.google.common.collect.ImmutableList;
 import com.google.common.collect.ImmutableMap;
@@ -80,16 +82,21 @@ public class GenerateSyntheticUnsafeMethods extends MethodGenerationBase {
 
   @Override
   protected CfCode getCode(String holderName, String methodName, CfCode code) {
-    // Rewrite UnsafeStub into sun.misc.Unsafe.
+    // Rewrite stubs into android.os.Build$VERSION, sun.misc.Unsafe, and java.lang.invoke.VarHandle.
     InstructionTypeMapper instructionTypeMapper =
         new InstructionTypeMapper(
             factory,
             ImmutableMap.of(
                 factory.createType(
+                    DescriptorUtils.javaClassToDescriptor(AndroidOsBuildVersionStub.class)),
+                factory.androidOsBuildVersionType,
+                factory.createType(
                     DescriptorUtils.javaClassToDescriptor(SyntheticUnsafeMethodTemplates.class)),
                 GENERATED_TYPE,
                 factory.createType(DescriptorUtils.javaClassToDescriptor(UnsafeStub.class)),
-                factory.sunMiscUnsafeType),
+                factory.sunMiscUnsafeType,
+                factory.createType(DescriptorUtils.javaClassToDescriptor(VarHandleStub.class)),
+                factory.varHandleType),
             Function.identity());
     code.setInstructions(
         code.getInstructions().stream()
