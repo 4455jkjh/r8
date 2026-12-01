@@ -29,8 +29,8 @@ import java.util.function.Supplier;
  * <p>The {@link #get(DexType)} operation for loading the type of a class is non-locking if a class
  * was loaded before but may block if a class has not yet been loaded.
  *
- * <p>{@link #forceLoad(Predicate)} can be used to load all classes available from the given class
- * provider. Only after
+ * <p>{@link #forceLoad} can be used to load all classes available from the given class provider.
+ * Only after
  */
 public abstract class ClassMap<T extends DexClass> {
 

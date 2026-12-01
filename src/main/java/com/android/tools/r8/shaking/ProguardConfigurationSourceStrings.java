@@ -16,7 +16,7 @@ public class ProguardConfigurationSourceStrings implements ProguardConfiguration
   private final Origin origin;
 
   /**
-   * Creates {@link ProguardConfigurationSource} with raw {@param config}, along with {@param
+   * Creates {@link ProguardConfigurationSource} with raw {@code config}, along with {@code
    * basePath}, which allows all other options that use a relative path to reach out to desired
    * paths appropriately.
    */

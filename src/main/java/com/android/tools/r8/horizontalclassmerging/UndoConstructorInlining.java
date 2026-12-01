@@ -361,7 +361,7 @@ public class UndoConstructorInlining {
 
     /**
      * Returns non-null for constructor calls that need to be rewritten to a constructor call on the
-     * new-instance type. When this returns null, the current instruction is written to the {@param
+     * new-instance type. When this returns null, the current instruction is written to the {@code
      * lirWriter}.
      */
     // TODO(b/225838009): Look into making it easier to "peek" data in the LirInstructionView to

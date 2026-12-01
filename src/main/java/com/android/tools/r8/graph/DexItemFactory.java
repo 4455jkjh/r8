@@ -4745,7 +4745,7 @@ public class DexItemFactory {
   /**
    * Tries to find a method name for insertion into the class {@code target} of the form baseName$n,
    * where {@code baseName} is supplied by the user, and {@code n} is picked to be the first number
-   * starting from {@param index} so that {@code isFresh.apply(method)} returns {@code true}.
+   * starting from {@code index} so that {@code isFresh.apply(method)} returns {@code true}.
    */
   public DexMethod createFreshMethodNameWithoutHolder(
       String baseName, DexProto proto, DexType target, Predicate<DexMethod> isFresh, int index) {
@@ -4763,7 +4763,7 @@ public class DexItemFactory {
 
   /**
    * Used to find a fresh method name of the from {@code baseName$n}, or {@code baseName$holder$n}
-   * if {@param holder} is non-null.
+   * if {@code holder} is non-null.
    */
   private DexMethod internalCreateFreshMethodNameWithHolder(
       String baseName,

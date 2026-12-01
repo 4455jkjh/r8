@@ -117,7 +117,7 @@ public class LibraryMemberOptimizer implements CodeOptimization {
   }
 
   /**
-   * Returns true if {@param type} is a library type that is modeled in the compiler.
+   * Returns true if {@code type} is a library type that is modeled in the compiler.
    *
    * <p>In order for library modeling to work in D8, we return a definition for invoke instructions
    * that are guaranteed to dispatch to a library method in {@link

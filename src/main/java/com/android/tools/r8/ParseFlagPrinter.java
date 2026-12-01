@@ -119,7 +119,7 @@ public class ParseFlagPrinter {
    * Set the separator to use to split the help information from the flag info.
    *
    * <p>This is prefixed to every help line and thus extends the size of each help line. The help
-   * separator will always start at exactly the help column ({@see setHelpColumn(int)}.
+   * separator will always start at exactly the help column (see {@link #setHelpColumn(int)}).
    */
   public ParseFlagPrinter setHelpSeparator(String helpSeparator) {
     this.helpSeparator = helpSeparator;

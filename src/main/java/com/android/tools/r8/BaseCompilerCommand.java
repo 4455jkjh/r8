@@ -936,8 +936,8 @@ public abstract class BaseCompilerCommand extends BaseCommand {
      * <p>There is no guarantee of the order inspections are called or on which thread they are
      * called.
      *
-     * <p>The validity of an {@code Inspector} and all of its sub-inspectors, eg,
-     * {@MethodInspector}, is that of the callback. If any inspector object escapes the scope of the
+     * <p>The validity of an {@code Inspector} and all of its sub-inspectors, eg, {@code
+     * MethodInspector}, is that of the callback. If any inspector object escapes the scope of the
      * callback, the behavior of that inspector is undefined.
      *
      * @param inspection Inspection callback receiving inspectors denoting parts of the output.

@@ -118,7 +118,7 @@ public abstract class TypeElement {
    *
    * @param other {@link TypeElement} to join.
    * @param appView {@link DexDefinitionSupplier}.
-   * @return {@link TypeElement}, a least upper bound of {@param this} and {@param other}.
+   * @return {@link TypeElement}, a least upper bound of {@param this} and {@code other}.
    */
   @SuppressWarnings("ReferenceEquality")
   public TypeElement join(TypeElement other, AppView<?> appView) {
@@ -156,7 +156,7 @@ public abstract class TypeElement {
    * @param other expected to be *strictly* bigger than {@param this}
    * @param appView {@link DexDefinitionSupplier} to compute the least upper bound of {@link
    *     TypeElement}
-   * @return {@code true} if {@param this} is strictly less than {@param other}.
+   * @return {@code true} if {@param this} is strictly less than {@code other}.
    */
   public boolean strictlyLessThan(TypeElement other, AppView<?> appView) {
     return !equals(other) && internalLessThan(other, appView);
@@ -168,7 +168,7 @@ public abstract class TypeElement {
    * @param other expected to be bigger than or equal to {@param this}
    * @param appView {@link DexDefinitionSupplier} to compute the least upper bound of {@link
    *     TypeElement}
-   * @return {@code true} if {@param this} is less than or equal to {@param other}.
+   * @return {@code true} if {@param this} is less than or equal to {@code other}.
    */
   public boolean lessThanOrEqual(TypeElement other, AppView<?> appView) {
     return equals(other) || internalLessThan(other, appView);
@@ -185,7 +185,7 @@ public abstract class TypeElement {
    * up to nullability.
    *
    * @param other to check for equality with this
-   * @return {@code true} if {@param this} is equal up to nullability with {@param other}.
+   * @return {@code true} if {@param this} is equal up to nullability with {@code other}.
    */
   @SuppressWarnings("ReferenceEquality")
   public boolean lessThanOrEqualUpToNullability(TypeElement other, AppView<?> appView) {
@@ -220,7 +220,7 @@ public abstract class TypeElement {
    * Determines if the {@link TypeElement}s are equal up to nullability.
    *
    * @param other to check for equality with this
-   * @return {@code true} if {@param this} is equal up to nullability with {@param other}.
+   * @return {@code true} if {@param this} is equal up to nullability with {@code other}.
    */
   @SuppressWarnings("ReferenceEquality")
   public boolean equalUpToNullability(TypeElement other) {
@@ -244,8 +244,7 @@ public abstract class TypeElement {
   /**
    * Determines if this type is based on a missing class, directly or indirectly.
    *
-   * @return {@code} true if this type is based on a missing class.
-   * @param appView
+   * @return {@code true} if this type is based on a missing class.
    */
   public boolean isBasedOnMissingClass(AppView<? extends AppInfoWithClassHierarchy> appView) {
     return false;

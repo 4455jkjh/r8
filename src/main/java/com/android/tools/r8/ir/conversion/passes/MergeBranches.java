@@ -128,11 +128,11 @@ public class MergeBranches extends CodeRewriterPass<AppInfo> {
   }
 
   /**
-   * Walks backward along single-predecessor blocks starting from {@param pred} to find an earlier
-   * {@link If} instruction that evaluates the same condition as {@param ifInstruction}.
+   * Walks backward along single-predecessor blocks starting from {@code pred} to find an earlier
+   * {@link If} instruction that evaluates the same condition as {@code ifInstruction}.
    *
-   * @return the target basic block that {@param ifInstruction} is guaranteed to jump to when coming
-   *     from {@param pred}, or {@code null} if the outcome cannot be determined.
+   * @return the target basic block that {@code ifInstruction} is guaranteed to jump to when coming
+   *     from {@code pred}, or {@code null} if the outcome cannot be determined.
    */
   @SuppressWarnings("ReferenceEquality")
   private BasicBlock getKnownTargetForPredecessor(If ifInstruction, BasicBlock pred) {

@@ -16,7 +16,7 @@ import com.android.tools.r8.keepanno.annotations.KeepForApi;
 public interface HumanReadableArtProfileParserBuilder {
 
   /**
-   * Only include rules from the ART profile that satisfies the given {@param rulePredicate}.
+   * Only include rules from the ART profile that satisfies the given {@code rulePredicate}.
    *
    * <p>By default, all rules from the ART profile are included.
    */

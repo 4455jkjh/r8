@@ -330,7 +330,7 @@ public class IRCode implements IRControlFlowGraph, ValueFactory {
    * returned, then the control flow of this code object does not depend on the environment if none
    * of the values passed to the given consumer depend on the environment.
    *
-   * <p>It is the responsibility of the client to prove that none of the values passed to {@param
+   * <p>It is the responsibility of the client to prove that none of the values passed to {@code
    * valueRequiredToBeIndependentOfEnvironmentConsumer} may depend on the environment.
    */
   public boolean controlFlowMayDependOnEnvironment(
@@ -540,6 +540,8 @@ public class IRCode implements IRControlFlowGraph, ValueFactory {
   public interface BasicBlockIteratorCallback {
 
     /**
+     * Visits a block along with its neighboring blocks in iteration order.
+     *
      * @param current Current block. Always non-null.
      * @param previous Null if current block is the entry block, otherwise previous in iteration.
      * @param next Null if current block is the last block, otherwise next in iteration.

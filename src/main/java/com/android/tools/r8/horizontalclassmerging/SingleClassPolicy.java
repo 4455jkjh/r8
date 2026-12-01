@@ -9,7 +9,7 @@ import com.android.tools.r8.graph.DexProgramClass;
 
 public abstract class SingleClassPolicy extends Policy {
   /**
-   * Determine if {@param program} can be merged with any other classes.
+   * Determine if {@code program} can be merged with any other classes.
    *
    * @return {@code false} if the class should not be merged, otherwise {@code true}.
    */

@@ -245,12 +245,12 @@ public class AndroidApp {
     return new Builder(reporter);
   }
 
-  /** Create a new builder initialized with the resources from @code{app}. */
+  /** Create a new builder initialized with the resources from {@code app}. */
   public static Builder builder(AndroidApp app) {
     return builder(app, defaultReporter());
   }
 
-  /** Create a new builder initialized with the resources from @code{app}. */
+  /** Create a new builder initialized with the resources from {@code app}. */
   public static Builder builder(AndroidApp app, Reporter reporter) {
     return new Builder(reporter, app);
   }
@@ -438,7 +438,7 @@ public class AndroidApp {
         ImmutableList.of());
   }
 
-  /** Write the dex program resources and proguard resource to @code{output}. */
+  /** Write the dex program resources and proguard resource to {@code output}. */
   public void writeForTesting(Path output, OutputMode outputMode) throws IOException {
     if (isArchive(output)) {
       writeToZipForTesting(output, outputMode);
@@ -447,7 +447,7 @@ public class AndroidApp {
     }
   }
 
-  /** Write the program resources and data resources to @code{directory}. */
+  /** Write the program resources and data resources to {@code directory}. */
   public void writeToDirectory(Path directory, OutputMode outputMode) throws IOException {
     try {
       if (outputMode == OutputMode.ClassFile) {
@@ -468,7 +468,7 @@ public class AndroidApp {
     }
   }
 
-  /** Write the dex program resources to @code{archive}. */
+  /** Write the dex program resources to {@code archive}. */
   public void writeToZipForTesting(Path archive, OutputMode outputMode) throws IOException {
     try {
       if (outputMode == OutputMode.DexIndexed) {

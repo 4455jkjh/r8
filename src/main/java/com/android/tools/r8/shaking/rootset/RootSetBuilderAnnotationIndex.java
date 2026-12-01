@@ -216,7 +216,7 @@ public class RootSetBuilderAnnotationIndex {
    *   @**org.jni_zero.CalledByNative <methods>;
    * }
    * -keepclassmembers class * {
-   *   @com.google.android.filament.proguard.UsedBy* *;
+   *   {@literal @}com.google.android.filament.proguard.UsedBy* *;
    * }
    * </pre>
    */

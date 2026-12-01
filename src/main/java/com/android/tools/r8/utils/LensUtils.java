@@ -29,8 +29,8 @@ public class LensUtils {
    *     original unrewritten map should never be used after calling this method.
    * @param mapFactory Function that given a capacity returns a Map with the given capacity.
    * @param preprocessing Function that given a (key, value) pair returns some data that is passed
-   *     to the rewriting of the key using {@param keyRewriter} and to the rewriting of the value
-   *     using {@param valueRewriter}. This can be used if the key and value shares some common data
+   *     to the rewriting of the key using {@code keyRewriter} and to the rewriting of the value
+   *     using {@code valueRewriter}. This can be used if the key and value shares some common data
    *     that needs rewriting.
    * @param keyRewriter Function that rewrites a key.
    * @param valueRewriter Function that rewrites a value.

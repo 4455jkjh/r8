@@ -83,8 +83,8 @@ public interface TraceReferencesConsumer {
    * <p>The calls to all acceptXXX methods can happen concurrently.
    *
    * <p>The consumer is expected not to throw, but instead report any errors via the diagnostics
-   * {@param handler}. If an error is reported via {@param handler} and no exceptions are thrown,
-   * then trace references guaranties to exit with an error.
+   * {@code handler}. If an error is reported via {@code handler} and no exceptions are thrown, then
+   * trace references guaranties to exit with an error.
    *
    * @param tracedClass Traced class
    * @param handler Diagnostics handler for reporting.
@@ -97,8 +97,8 @@ public interface TraceReferencesConsumer {
    * <p>The calls to all acceptXXX methods can happen concurrently.
    *
    * <p>The consumer is expected not to throw, but instead report any errors via the diagnostics
-   * {@param handler}. If an error is reported via {@param handler} and no exceptions are thrown,
-   * then trace references guaranties to exit with an error.
+   * {@code handler}. If an error is reported via {@code handler} and no exceptions are thrown, then
+   * trace references guaranties to exit with an error.
    *
    * @param tracedField Traced field
    * @param handler Diagnostics handler for reporting.
@@ -111,8 +111,8 @@ public interface TraceReferencesConsumer {
    * <p>The calls to all acceptXXX methods can happen concurrently.
    *
    * <p>The consumer is expected not to throw, but instead report any errors via the diagnostics
-   * {@param handler}. If an error is reported via {@param handler} and no exceptions are thrown,
-   * then trace references guaranties to exit with an error.
+   * {@code handler}. If an error is reported via {@code handler} and no exceptions are thrown, then
+   * trace references guaranties to exit with an error.
    *
    * @param tracedMethod Traced method
    * @param handler Diagnostics handler for reporting.
@@ -125,8 +125,8 @@ public interface TraceReferencesConsumer {
    * <p>The calls to all acceptXXX methods can happen concurrently.
    *
    * <p>The consumer is expected not to throw, but instead report any errors via the diagnostics
-   * {@param handler}. If an error is reported via {@param handler} and no exceptions are thrown,
-   * then trace references guaranties to exit with an error.
+   * {@code handler}. If an error is reported via {@code handler} and no exceptions are thrown, then
+   * trace references guaranties to exit with an error.
    *
    * @param pkg Traced package
    * @param handler Diagnostics handler for reporting.
@@ -137,8 +137,8 @@ public interface TraceReferencesConsumer {
    * Tracing has finished. There will be no more calls to any of the <code>acceptXXX</code> methods.
    *
    * <p>The consumer is expected not to throw, but instead report any errors via the diagnostics
-   * {@param handler}. If an error is reported via {@param handler} and no exceptions are thrown,
-   * then trace references guaranties to exit with an error.
+   * {@code handler}. If an error is reported via {@code handler} and no exceptions are thrown, then
+   * trace references guaranties to exit with an error.
    *
    * @param handler Diagnostics handler for reporting.
    */

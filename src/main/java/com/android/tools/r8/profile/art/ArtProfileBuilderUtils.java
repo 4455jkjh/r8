@@ -17,7 +17,7 @@ import java.util.function.Consumer;
 public class ArtProfileBuilderUtils {
 
   /**
-   * Helper for creating an {@link ArtProfileBuilder} that performs callbacks on the given {@param
+   * Helper for creating an {@link ArtProfileBuilder} that performs callbacks on the given {@code
    * startupProfileBuilder}.
    */
   public static ArtProfileBuilder createBuilderForArtProfileToStartupProfileConversion(

@@ -322,7 +322,7 @@ public abstract class GraphLens {
    *     lookup procedure will not recurse beyond this graph lens to ensure that each mapping is
    *     applied at most once.
    *     <p>Note: since the compiler currently inserts {@link ClearCodeRewritingGraphLens} it is
-   *     generally valid to pass null for the {@param codeLens}. The removal of {@link
+   *     generally valid to pass null for the {@code codeLens}. The removal of {@link
    *     ClearCodeRewritingGraphLens} is tracked by b/202368283. After this is removed, the compiler
    *     should generally use the result of calling {@link AppView#codeLens()}.
    */

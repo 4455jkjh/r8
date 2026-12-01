@@ -45,7 +45,7 @@ public class ArtProfileProviderUtils {
     };
   }
 
-  /** Serialize the given {@param artProfileProvider} to a string for writing it to a dump. */
+  /** Serialize the given {@code artProfileProvider} to a string for writing it to a dump. */
   @SuppressWarnings("DefaultCharset")
   public static String serializeToString(ArtProfileProvider artProfileProvider) throws IOException {
     ByteArrayOutputStream baos = new ByteArrayOutputStream();

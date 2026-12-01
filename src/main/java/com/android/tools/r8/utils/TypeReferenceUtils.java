@@ -52,7 +52,7 @@ public class TypeReferenceUtils {
   }
 
   /**
-   * Converts the given {@param formalTypes} and {@param returnType} to a {@link DexProto}.
+   * Converts the given {@code formalTypes} and {@code returnType} to a {@link DexProto}.
    *
    * @param classReferenceConverter is used to convert {@link ClassReference} instances into {@link
    *     DexType}, to allow caching of intermediate results at the call site.
@@ -77,7 +77,7 @@ public class TypeReferenceUtils {
   }
 
   /**
-   * Converts the given {@param typeReference} to a {@link DexType}.
+   * Converts the given {@code typeReference} to a {@link DexType}.
    *
    * @param classReferenceConverter is used to convert {@link ClassReference} instances into {@link
    *     DexType}, to allow caching of intermediate results at the call site.

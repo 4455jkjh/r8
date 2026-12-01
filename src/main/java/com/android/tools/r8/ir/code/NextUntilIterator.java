@@ -11,7 +11,7 @@ public interface NextUntilIterator<T> extends Iterator<T> {
   /**
    * Continue to call {@link #next} while {@code predicate} tests {@code false}.
    *
-   * @returns the item that matched the predicate or {@code null} if all items fail the predicate
+   * @return the item that matched the predicate or {@code null} if all items fail the predicate
    *     test
    */
   @SuppressWarnings({"TypeParameterUnusedInFormals", "unchecked"})
@@ -28,7 +28,7 @@ public interface NextUntilIterator<T> extends Iterator<T> {
   /**
    * Continue to call {@link #next} until it returns the given item.
    *
-   * @returns item if it was found, null otherwise.
+   * @return item if it was found, null otherwise.
    */
   @SuppressWarnings({"TypeParameterUnusedInFormals", "unchecked", "ReferenceEquality"})
   default <S extends T> S nextUntil(T item) {

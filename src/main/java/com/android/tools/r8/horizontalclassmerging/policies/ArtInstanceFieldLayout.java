@@ -42,7 +42,7 @@ class ArtInstanceFieldLayout {
   static final int UNKNOWN_OFFSET = -1;
 
   /**
-   * Returns the offset right after the last instance field of {@param type}, or its supertypes.
+   * Returns the offset right after the last instance field of {@code type}, or its supertypes.
    *
    * <p>Returns {@link #UNKNOWN_OFFSET} if a supertype other than java.lang.Object is not a program
    * class, since the private fields of library classes are not known.
@@ -71,7 +71,7 @@ class ArtInstanceFieldLayout {
 
   /**
    * Returns the offset right after the last field, when laying out fields of the given types
-   * starting at {@param startOffset}.
+   * starting at {@code startOffset}.
    */
   static int getInstanceFieldsEndOffset(int startOffset, Iterable<DexType> fieldTypes) {
     int referenceFieldCount = 0;
@@ -105,7 +105,7 @@ class ArtInstanceFieldLayout {
   }
 
   /**
-   * Aligns {@param offset} to {@param alignment}, and fills the gaps skipped by the alignment with
+   * Aligns {@code offset} to {@code alignment}, and fills the gaps skipped by the alignment with
    * the remaining primitive fields that fit.
    */
   private static int alignAndFillGaps(int offset, int alignment, int[] primitiveFieldCountBySize) {
@@ -118,7 +118,7 @@ class ArtInstanceFieldLayout {
     return offset;
   }
 
-  /** Removes the primitive fields that are placed in a gap of {@param gapSize} bytes. */
+  /** Removes the primitive fields that are placed in a gap of {@code gapSize} bytes. */
   private static void fillGap(int gapSize, int[] primitiveFieldCountBySize) {
     int remainingGapSize = gapSize;
     for (int size = gapSize; size >= 1; size /= 2) {

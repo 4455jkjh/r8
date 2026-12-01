@@ -314,7 +314,7 @@ public class InterfaceDesugaringSyntheticHelper {
   /**
    * In the {@link ClassProcessor}, we only conditionally add the synthesized methods to the program
    * in {@link ClassProcessor#resolveForwardingMethods}. Therefore, we do not report the synthesis
-   * to the given {@param eventConsumer} at this point, as this would lead to over-reporting.
+   * to the given {@code eventConsumer} at this point, as this would lead to over-reporting.
    */
   // TODO(b/267144253): Avoid over-synthesizing in the ClassProcessor. Then we should be able to
   //  always report the synthesized method to the InterfaceProcessingDesugaringEventConsumer at this
@@ -401,7 +401,7 @@ public class InterfaceDesugaringSyntheticHelper {
   /**
    * In the {@link ClassProcessor}, we only conditionally add the synthesized methods to the program
    * in {@link ClassProcessor#resolveForwardingMethods}. Therefore, we do not report the synthesis
-   * to the given {@param eventConsumer} at this point, as this would lead to over-reporting.
+   * to the given {@code eventConsumer} at this point, as this would lead to over-reporting.
    */
   // TODO(b/267144253): Avoid over-synthesizing in the ClassProcessor. Then we should be able to
   //  always report the synthesized method to the InterfaceProcessingDesugaringEventConsumer at this

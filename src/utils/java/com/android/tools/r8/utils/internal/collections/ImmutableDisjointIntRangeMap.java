@@ -106,6 +106,8 @@ public class ImmutableDisjointIntRangeMap<V> {
     private final TreeMap<Integer, RangeEntry<V>> ranges = new TreeMap<>();
 
     /**
+     * Adds an inclusive range mapping to this builder.
+     *
      * @param start start of the range (inclusive)
      * @param end end of the range (inclusive)
      * @param value value of the range (non-null)

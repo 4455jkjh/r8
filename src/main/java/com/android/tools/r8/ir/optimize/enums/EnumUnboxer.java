@@ -213,9 +213,9 @@ public class EnumUnboxer implements ReprocessingOptimization {
   }
 
   /**
-   * Returns true if {@param enumClass} was marked as being unboxable.
+   * Returns true if {@code enumClass} was marked as being unboxable.
    *
-   * <p>Note that, if debug logging is enabled, {@param enumClass} is not marked unboxable until the
+   * <p>Note that, if debug logging is enabled, {@code enumClass} is not marked unboxable until the
    * enum unboxing analysis has finished. This is to ensure completeness of the reason reporting.
    */
   private boolean markEnumAsUnboxable(Reason reason, DexProgramClass enumClass) {

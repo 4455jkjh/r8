@@ -17,8 +17,8 @@ public abstract class CfJumpInstruction extends CfInstruction {
   }
 
   /**
-   * @return true if this jump instruction has fallthrough, i.e., this is {@link CfIf} or {@link
-   *     CfIfCmp}.
+   * Returns true if this jump instruction has fallthrough, i.e., this is {@link CfIf} or {@link
+   * CfIfCmp}.
    */
   public boolean hasFallthrough() {
     return false;

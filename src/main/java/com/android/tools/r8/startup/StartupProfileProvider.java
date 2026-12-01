@@ -11,6 +11,6 @@ import com.android.tools.r8.keepanno.annotations.KeepForApi;
 @KeepForApi
 public interface StartupProfileProvider extends Resource {
 
-  /** Provides the startup profile by callbacks to the given {@param startupProfileBuilder}. */
+  /** Provides the startup profile by callbacks to the given {@code startupProfileBuilder}. */
   void getStartupProfile(StartupProfileBuilder startupProfileBuilder);
 }

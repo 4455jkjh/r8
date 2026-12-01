@@ -21,7 +21,7 @@ public final class ByteDataView {
   /**
    * Create a view of a byte array.
    *
-   * <p>The view starts at {@param offset} and runs {@param length} bytes.
+   * <p>The view starts at {@code offset} and runs {@code length} bytes.
    */
   public ByteDataView(byte[] buffer, int offset, int length) {
     assert offset >= 0;

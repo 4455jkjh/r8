@@ -378,7 +378,7 @@ public class DexProgramClass extends DexClass
     return toProgramMethodOrNull(getInitializer(types));
   }
 
-  /** Find member in this class matching {@param member}. */
+  /** Find member in this class matching {@code member}. */
   @SuppressWarnings("unchecked")
   public <D extends DexEncodedMember<D, R>, R extends DexMember<D, R>>
       ProgramMember<D, R> lookupProgramMember(DexMember<D, R> member) {

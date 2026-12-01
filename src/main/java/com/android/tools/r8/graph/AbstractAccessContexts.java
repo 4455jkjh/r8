@@ -38,14 +38,10 @@ public abstract class AbstractAccessContexts {
 
   abstract void forEachAccessContext(Consumer<ProgramMethod> consumer);
 
-  /**
-   * Returns true if this field is written by a method for which {@param predicate} returns true.
-   */
+  /** Returns true if this field is written by a method for which {@code predicate} returns true. */
   abstract boolean isAccessedInMethodSatisfying(Predicate<ProgramMethod> predicate);
 
-  /**
-   * Returns true if this field is written by a method in the program other than {@param method}.
-   */
+  /** Returns true if this field is written by a method in the program other than {@code method}. */
   abstract boolean isAccessedOutside(DexEncodedMethod method);
 
   public final boolean hasAccesses() {
@@ -166,7 +162,7 @@ public abstract class AbstractAccessContexts {
     }
 
     /**
-     * Returns true if this field is written by a method for which {@param predicate} returns true.
+     * Returns true if this field is written by a method for which {@code predicate} returns true.
      */
     @Override
     public boolean isAccessedInMethodSatisfying(Predicate<ProgramMethod> predicate) {
@@ -181,7 +177,7 @@ public abstract class AbstractAccessContexts {
     }
 
     /**
-     * Returns true if this field is written by a method in the program other than {@param method}.
+     * Returns true if this field is written by a method in the program other than {@code method}.
      */
     @SuppressWarnings("ReferenceEquality")
     @Override

@@ -30,7 +30,7 @@ import java.util.List;
 
 /**
  * A short-lived piece of code that will be converted into {@link LirCode} using {@link
- * #toLirCode(AppView, VerticalClassMergerGraphLens, ClassMergerMode)}.
+ * #toLirCode(AppView)}.
  */
 public class IncompleteVerticalClassMergerBridgeCode extends Code {
 

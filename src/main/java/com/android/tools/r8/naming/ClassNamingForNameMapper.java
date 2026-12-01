@@ -617,7 +617,7 @@ public class ClassNamingForNameMapper implements ClassNaming {
    * "x:y:a(...):u:v -> b"
    *
    * <p>3. The source line of a method is the inlining caller of the previous {@code MappedRange}.
-   * In this case the {@link MappedRange@originalRange} is either an {@code int} or null, indicating
+   * In this case the {@link MappedRange#originalRange} is either an {@code int} or null, indicating
    * that the original source line is unknown, or may be identical to a line of the minified range.
    * The corresponding Proguard-map syntax is "x:y:a(...) -> b" or "x:y:a(...):u -> b"
    */

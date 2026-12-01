@@ -109,6 +109,8 @@ public class CliParserBase<B> {
   }
 
   /**
+   * Registers a zero-argument option.
+   *
    * @param name must be unique and non-overlapping
    */
   public CliParserBase<B> option0(String name, String description, Consumer<B> action) {
@@ -118,6 +120,8 @@ public class CliParserBase<B> {
   }
 
   /**
+   * Registers a zero-argument option with a shorthand alias.
+   *
    * @param name must be unique and non-overlapping
    * @param shorthand must be unique and non-overlapping
    */
@@ -130,6 +134,8 @@ public class CliParserBase<B> {
   }
 
   /**
+   * Registers a one-argument option.
+   *
    * @param name must be unique and non-overlapping
    */
   public CliParserBase<B> option1(
@@ -140,6 +146,8 @@ public class CliParserBase<B> {
   }
 
   /**
+   * Registers a one-argument option with a shorthand alias.
+   *
    * @param name must be unique and non-overlapping
    * @param shorthand must be unique and non-overlapping
    */
@@ -156,6 +164,8 @@ public class CliParserBase<B> {
   }
 
   /**
+   * Registers a two-argument option.
+   *
    * @param name must be unique and non-overlapping
    */
   public CliParserBase<B> option2(
@@ -170,6 +180,8 @@ public class CliParserBase<B> {
   }
 
   /**
+   * Registers a two-argument option with a shorthand alias.
+   *
    * @param name must be unique and non-overlapping
    * @param shorthand must be unique and non-overlapping
    */
@@ -187,6 +199,8 @@ public class CliParserBase<B> {
   }
 
   /**
+   * Registers a zero-argument prefix option.
+   *
    * @param prefix must start with {@code --} and must be unique and non-overlapping
    */
   public CliParserBase<B> prefix0(
@@ -197,6 +211,8 @@ public class CliParserBase<B> {
   }
 
   /**
+   * Registers a zero-argument prefix option with a shorthand alias.
+   *
    * @param prefix must start with {@code --} and must be unique and non-overlapping
    * @param shorthand must be unique and non-overlapping
    */
@@ -213,6 +229,8 @@ public class CliParserBase<B> {
   }
 
   /**
+   * Registers a one-argument prefix option.
+   *
    * @param prefix must start with {@code --} and must be unique and non-overlapping
    */
   public CliParserBase<B> prefix1(
@@ -227,6 +245,8 @@ public class CliParserBase<B> {
   }
 
   /**
+   * Registers a one-argument prefix option with a shorthand alias.
+   *
    * @param prefix must start with {@code --} and must be unique and non-overlapping
    * @param shorthand must be unique and non-overlapping
    */
@@ -244,6 +264,8 @@ public class CliParserBase<B> {
   }
 
   /**
+   * Registers a two-argument prefix option.
+   *
    * @param prefix must start with {@code --} and must be unique and non-overlapping
    */
   public CliParserBase<B> prefix2(
@@ -259,6 +281,8 @@ public class CliParserBase<B> {
   }
 
   /**
+   * Registers a two-argument prefix option with a shorthand alias.
+   *
    * @param prefix must start with {@code --} and must be unique and non-overlapping
    * @param shorthand must be unique and non-overlapping
    */
@@ -278,6 +302,8 @@ public class CliParserBase<B> {
   }
 
   /**
+   * Registers the handler for positional arguments.
+   *
    * @param action only one positional handler can be bound
    */
   public CliParserBase<B> positional(BiConsumer<B, String> action) {

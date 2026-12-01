@@ -49,7 +49,7 @@ class AccessModifierTraversal extends DepthFirstTopDownClassHierarchyTraversal {
         supertype -> asProgramClassOrNull(appView.definitionFor(supertype)) == null);
   }
 
-  /** Called when {@param clazz} is visited for the first time during the downwards traversal. */
+  /** Called when {@code clazz} is visited for the first time during the downwards traversal. */
   @Override
   public void visit(DexProgramClass clazz) {
     // TODO(b/279126633): Store a top down traversal state for the current class, which contains the
@@ -58,7 +58,7 @@ class AccessModifierTraversal extends DepthFirstTopDownClassHierarchyTraversal {
     states.put(clazz, TopDownTraversalState.empty());
   }
 
-  /** Called during backtracking when all subclasses of {@param clazz} have been processed. */
+  /** Called during backtracking when all subclasses of {@code clazz} have been processed. */
   @Override
   public void prune(DexProgramClass clazz) {
     BottomUpTraversalState state = getOrCreateBottomUpTraversalState(clazz);

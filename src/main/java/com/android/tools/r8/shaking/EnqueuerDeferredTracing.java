@@ -39,10 +39,11 @@ public abstract class EnqueuerDeferredTracing {
   }
 
   /**
-   * @return true if the {@link Enqueuer} should not trace the given field reference.
-   *     <p>If for some reason the field reference should be traced after all, a worklist item will
-   *     be enqueued upon reaching a (preliminary) fixpoint in {@link
-   *     #enqueueWorklistActions(EnqueuerWorklist)}, which will cause tracing to continue.
+   * Returns true if the {@link Enqueuer} should not trace the given field reference.
+   *
+   * <p>If for some reason the field reference should be traced after all, a worklist item will be
+   * enqueued upon reaching a (preliminary) fixpoint in {@link
+   * EnqueuerDeferredTracingImpl#notifyFixpoint}, which will cause tracing to continue.
    */
   public abstract boolean deferTracingOfFieldAccess(
       DexField fieldReference,

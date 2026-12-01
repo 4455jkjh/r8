@@ -104,7 +104,6 @@ public class PhiOptimizations {
   /**
    * Try to move all phis for all blocks to the stack.
    *
-   * @param code
    * @return true if it could move one or more phi's to the stack.
    */
   private static boolean tryMovePhisToStack(IRCode code) {

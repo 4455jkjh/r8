@@ -147,7 +147,7 @@ public class DefaultFieldValueJoiner {
   }
 
   /**
-   * For each of the classes in the key set of the given {@param fieldsOfInterest}, this computes
+   * For each of the classes in the key set of the given {@code fieldsOfInterest}, this computes
    * whether the class is kept or has a kept subclass.
    */
   private Map<DexProgramClass, Boolean> computeClassesWithKeptSubclasses(

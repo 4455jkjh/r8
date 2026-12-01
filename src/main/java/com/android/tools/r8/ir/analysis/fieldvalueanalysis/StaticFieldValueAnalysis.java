@@ -248,12 +248,12 @@ public class StaticFieldValueAnalysis extends FieldValueAnalysis {
   }
 
   /**
-   * If {@param value} is defined by a new-instance instruction that instantiates the enclosing enum
+   * If {@code value} is defined by a new-instance instruction that instantiates the enclosing enum
    * class, and the value is assigned into exactly one static enum field on the enclosing enum
    * class, then returns a {@link SingleFieldValue} instance. Otherwise, returns {@code null}.
    *
    * <p>Note that enum constructors also store the newly instantiated enums in the {@code $VALUES}
-   * array field on the enum. Therefore, this code also allows {@param value} to be stored into an
+   * array field on the enum. Therefore, this code also allows {@code value} to be stored into an
    * array as long as the array is identified as being the {@code $VALUES} array.
    */
   private SingleFieldValue computeSingleEnumFieldValue(DexClassAndField field, Value value) {

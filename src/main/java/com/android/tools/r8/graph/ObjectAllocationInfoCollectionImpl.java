@@ -404,9 +404,9 @@ public abstract class ObjectAllocationInfoCollectionImpl implements ObjectAlloca
     }
 
     /**
-     * Records that {@param clazz} is instantiated in {@param context}.
+     * Records that {@code clazz} is instantiated in {@code context}.
      *
-     * @return true if {@param clazz} was not instantiated before.
+     * @return true if {@code clazz} was not instantiated before.
      */
     public boolean recordDirectAllocationSite(
         DexProgramClass clazz,

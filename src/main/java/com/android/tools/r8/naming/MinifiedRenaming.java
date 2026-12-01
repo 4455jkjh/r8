@@ -97,8 +97,8 @@ class MinifiedRenaming extends NonIdentityNamingLens {
   }
 
   /**
-   * Checks that the renaming of the method reference {@param method} is consistent with the
-   * renaming of the resolution target of {@param method}.
+   * Checks that the renaming of the method reference {@code method} is consistent with the renaming
+   * of the resolution target of {@code method}.
    */
   @Override
   @SuppressWarnings("ReferenceEquality")

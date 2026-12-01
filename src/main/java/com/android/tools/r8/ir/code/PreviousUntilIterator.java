@@ -11,7 +11,7 @@ public interface PreviousUntilIterator<T> extends ListIterator<T> {
   /**
    * Continue to call {@link #previous} while {@code predicate} tests {@code false}.
    *
-   * @returns the item that matched the predicate or {@code null} if all items fail the predicate
+   * @return the item that matched the predicate or {@code null} if all items fail the predicate
    *     test
    */
   default T previousUntil(Predicate<T> predicate) {

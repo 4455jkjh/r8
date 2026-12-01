@@ -326,16 +326,12 @@ public class FieldAccessInfoImpl implements MutableFieldAccessInfo {
     flags |= FLAG_IS_WRITTEN_FROM_METHOD_HANDLE;
   }
 
-  /**
-   * Returns true if this field is written by a method for which {@param predicate} returns true.
-   */
+  /** Returns true if this field is written by a method for which {@code predicate} returns true. */
   public boolean isWrittenInMethodSatisfying(Predicate<ProgramMethod> predicate) {
     return writesWithContexts.isAccessedInMethodSatisfying(predicate);
   }
 
-  /**
-   * Returns true if this field is written by a method in the program other than {@param method}.
-   */
+  /** Returns true if this field is written by a method in the program other than {@code method}. */
   public boolean isWrittenOutside(DexEncodedMethod method) {
     return writesWithContexts.isAccessedOutside(method) || isWrittenIndirectly();
   }

@@ -35,10 +35,10 @@ public interface DexIndexedConsumer extends ProgramConsumer, ByteBufferProvider 
    * <p>There is no guaranteed order and files might be written concurrently.
    *
    * <p>The consumer is expected not to throw, but instead report any errors via the diagnostics
-   * {@param handler}. If an error is reported via {@param handler} and no exceptions are thrown,
-   * then the compiler guaranties to exit with an error.
+   * {@code handler}. If an error is reported via {@code handler} and no exceptions are thrown, then
+   * the compiler guaranties to exit with an error.
    *
-   * <p>The {@link ByteDataView} {@param data} object can only be assumed valid during the duration
+   * <p>The {@link ByteDataView} {@code data} object can only be assumed valid during the duration
    * of the accept. If the bytes are needed beyond that, a copy must be made elsewhere.
    *
    * @param fileIndex Index of the DEX file for multi-dexing. Files are zero-indexed.

@@ -10,14 +10,10 @@ import com.android.tools.r8.keepanno.annotations.KeepItemKind;
 public interface D8R8OptionsMetadata<
     ApiModelingMetadata, LibraryDesugaringMetadata extends D8R8LibraryDesugaringMetadata> {
 
-  /**
-   * @return null if API modeling is disabled.
-   */
+  /** Returns API modeling metadata, or null if API modeling is disabled. */
   ApiModelingMetadata getApiModelingMetadata();
 
-  /**
-   * @return null if library desugaring is disabled.
-   */
+  /** Returns library desugaring metadata, or null if library desugaring is disabled. */
   LibraryDesugaringMetadata getLibraryDesugaringMetadata();
 
   @Deprecated

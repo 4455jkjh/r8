@@ -219,9 +219,9 @@ public class ValueIsDeadAnalysis {
     private final Map<Value, Set<Value>> predecessors = new IdentityHashMap<>();
 
     /**
-     * Records that the removal of {@param value} depends on the removal of {@param
-     * valueRequiredToBeDead} by adding an edge from {@param value} to {@param
-     * valueRequiredToBeDead} in this graph.
+     * Records that the removal of {@code value} depends on the removal of {@code
+     * valueRequiredToBeDead} by adding an edge from {@code value} to {@code valueRequiredToBeDead}
+     * in this graph.
      */
     void addDependenceEdge(Value value, Value valueRequiredToBeDead) {
       successors

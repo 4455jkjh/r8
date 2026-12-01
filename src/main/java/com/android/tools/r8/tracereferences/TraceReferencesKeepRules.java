@@ -45,7 +45,7 @@ public class TraceReferencesKeepRules extends TraceReferencesConsumer.Forwarding
   }
 
   /**
-   * Builder for constructing a {@link TraceReferencesKeepRules].
+   * Builder for constructing a {@link TraceReferencesKeepRules}.
    *
    * <p>A builder is obtained by calling {@link TraceReferencesKeepRules#builder}.
    */

@@ -1707,7 +1707,6 @@ public abstract class Instruction
    *
    * @param value the value representing an object that may be null at runtime execution.
    * @param appView where pre-defined descriptors are retrieved
-   * @param context
    * @return true if the instruction throws NullPointerException if value is null at runtime, false
    *     otherwise.
    */

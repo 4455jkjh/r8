@@ -21,10 +21,10 @@ public interface AbstractFunction extends InFlow {
    * <p>It is guaranteed by the caller that the given {@param state} is the abstract state for the
    * field or parameter that caused this function to be reevaluated. If this abstract function takes
    * a single input, then {@param state} is guaranteed to be the state for the node returned by
-   * {@link #traverseBaseInFlow}, and {@param flowGraphStateProvider} should never be used.
+   * {@link #traverseBaseInFlow}, and {@code flowGraphStateProvider} should never be used.
    *
    * <p>Abstract functions that depend on multiple inputs can lookup the state for each input in
-   * {@param flowGraphStateProvider}. Attempting to lookup the state of a non-declared input is an
+   * {@code flowGraphStateProvider}. Attempting to lookup the state of a non-declared input is an
    * error.
    */
   ValueState apply(
@@ -55,7 +55,7 @@ public interface AbstractFunction extends InFlow {
     return false;
   }
 
-  /** Verifies that {@param stoppingCriterion} is a declared input of this abstract function. */
+  /** Verifies that {@code stoppingCriterion} is a declared input of this abstract function. */
   default boolean verifyContainsBaseInFlow(BaseInFlow stoppingCriterion) {
     assert traverseBaseInFlow(
             inFlow -> TraversalContinuation.breakIf(inFlow.equals(stoppingCriterion)))

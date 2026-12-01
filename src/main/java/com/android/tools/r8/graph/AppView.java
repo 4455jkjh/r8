@@ -721,9 +721,7 @@ public class AppView<T extends AppInfo> implements DexDefinitionSupplier, Librar
     return graphLens;
   }
 
-  /**
-   * @return true if the graph lens changed, otherwise false.
-   */
+  /** Returns true if the graph lens changed, otherwise false. */
   @SuppressWarnings("ReferenceEquality")
   public boolean setGraphLens(GraphLens graphLens) {
     if (graphLens != this.graphLens) {

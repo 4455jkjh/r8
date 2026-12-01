@@ -55,9 +55,9 @@ public interface ClassInstanceFieldsMerger {
   }
 
   /**
-   * Maps each field of {@param source} to a field in {@param mergedFields}, the fields of the
-   * merged class. Fields of {@param source} that have no matching field are added to {@param
-   * mergedFields} and mapped to themselves.
+   * Maps each field of {@code source} to a field in {@code mergedFields}, the fields of the merged
+   * class. Fields of {@code source} that have no matching field are added to {@code mergedFields}
+   * and mapped to themselves.
    */
   static void mapFields(
       AppView<? extends AppInfoWithClassHierarchy> appView,
@@ -172,8 +172,8 @@ public interface ClassInstanceFieldsMerger {
     }
 
     /**
-     * Merges {@param fieldsToMerge}, which contains at most one field from each class in the group,
-     * including {@param targetField}, into a single field on the target class.
+     * Merges {@code fieldsToMerge}, which contains at most one field from each class in the group,
+     * including {@code targetField}, into a single field on the target class.
      */
     private DexEncodedField mergeFields(
         DexEncodedField targetField, Set<DexEncodedField> fieldsToMerge) {

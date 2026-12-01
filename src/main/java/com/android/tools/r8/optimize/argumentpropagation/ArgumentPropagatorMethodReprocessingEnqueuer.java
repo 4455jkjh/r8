@@ -71,7 +71,7 @@ public class ArgumentPropagatorMethodReprocessingEnqueuer {
 
   /**
    * Called indirectly from {@link IRConverter} to add all methods that require reprocessing to
-   * {@param postMethodProcessorBuilder}.
+   * {@code postMethodProcessorBuilder}.
    */
   public void enqueueAndPrepareMethodsForReprocessing(
       ArgumentPropagatorGraphLens graphLens,
