@@ -8,7 +8,14 @@ import static com.android.tools.r8.ir.analysis.proto.ProtoUtils.getInfoValueFrom
 import static com.android.tools.r8.ir.analysis.proto.ProtoUtils.getObjectsArrayValuesFromMessageInfoConstructionInvoke;
 
 import com.android.tools.r8.errors.CompilationError;
-import com.android.tools.r8.graph.*;
+import com.android.tools.r8.graph.DexField;
+import com.android.tools.r8.graph.DexItemFactory;
+import com.android.tools.r8.graph.DexMethod;
+import com.android.tools.r8.graph.DexProgramClass;
+import com.android.tools.r8.graph.DexReference;
+import com.android.tools.r8.graph.DexString;
+import com.android.tools.r8.graph.ProgramField;
+import com.android.tools.r8.graph.ProgramMethod;
 import com.android.tools.r8.ir.analysis.proto.schema.DeadProtoFieldObject;
 import com.android.tools.r8.ir.analysis.proto.schema.LiveProtoFieldObject;
 import com.android.tools.r8.ir.analysis.proto.schema.ProtoBoxedBooleanObject;
@@ -38,7 +45,11 @@ import com.android.tools.r8.ir.code.StaticGet;
 import com.android.tools.r8.ir.code.Value;
 import com.android.tools.r8.naming.dexitembasedstring.NameComputationInfo;
 import com.android.tools.r8.utils.ValueUtils.ArrayValues;
-import com.android.tools.r8.utils.internal.*;
+import com.android.tools.r8.utils.internal.Box;
+import com.android.tools.r8.utils.internal.ThrowingCharIterator;
+import com.android.tools.r8.utils.internal.ThrowingIntIterator;
+import com.android.tools.r8.utils.internal.ThrowingIterator;
+import com.android.tools.r8.utils.internal.TraversalContinuation;
 import java.io.UTFDataFormatException;
 import java.util.ArrayList;
 import java.util.List;
