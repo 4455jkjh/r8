@@ -53,7 +53,7 @@ public class EnumValuesNewArrayFilledUnboxingTest extends EnumUnboxingTestBase i
             "-neverinline class " + HelperEnum.class.getTypeName() + " { static *** $values(); }")
         .enableProguardTestOptions()
         .enableInliningAnnotations()
-        .addEnumUnboxingInspector(inspector -> inspector.assertNotUnboxed(HelperEnum.class))
+        .addEnumUnboxingInspector(inspector -> inspector.assertUnboxed(HelperEnum.class))
         .run(parameters.getRuntime(), HelperMain.class)
         .assertSuccessWithOutputLines("0", "1", "1");
   }
@@ -66,7 +66,7 @@ public class EnumValuesNewArrayFilledUnboxingTest extends EnumUnboxingTestBase i
         .addKeepMainRule(MixedClinitMain.class)
         .addOptionsModification(options -> options.enableRedundantLoadAndStoreElimination = false)
         .enableInliningAnnotations()
-        .addEnumUnboxingInspector(inspector -> inspector.assertNotUnboxed(MixedClinitEnum.class))
+        .addEnumUnboxingInspector(inspector -> inspector.assertUnboxed(MixedClinitEnum.class))
         .run(parameters.getRuntime(), MixedClinitMain.class)
         .assertSuccessWithOutputLines("0", "1", "1");
   }
