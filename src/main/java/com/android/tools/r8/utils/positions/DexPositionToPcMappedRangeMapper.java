@@ -5,6 +5,7 @@
 package com.android.tools.r8.utils.positions;
 
 import com.android.tools.r8.debuginfo.DebugRepresentation;
+import com.android.tools.r8.dex.code.DexInstruction;
 import com.android.tools.r8.graph.AppView;
 import com.android.tools.r8.graph.DexCode;
 import com.android.tools.r8.graph.DexDebugEvent;
@@ -47,6 +48,7 @@ public class DexPositionToPcMappedRangeMapper {
     EventBasedDebugInfo debugInfo = getEventBasedDebugInfo(method.getDefinition(), code, appView);
     timing.end();
     IntBox firstDefaultEventPc = new IntBox(-1);
+    IntBox nextInstructionIndex = new IntBox(0);
     Pair<Integer, Position> lastPosition = new Pair<>();
     DexDebugEventVisitor visitor =
         new DexDebugPositionState(
@@ -63,6 +65,8 @@ public class DexPositionToPcMappedRangeMapper {
             Position currentPosition = getPosition();
             if (lastPosition.getSecond() != null) {
               remapAndAddForPc(
+                  code,
+                  nextInstructionIndex,
                   pcBasedDebugInfo,
                   lastPosition.getFirst(),
                   getCurrentPc(),
@@ -86,6 +90,8 @@ public class DexPositionToPcMappedRangeMapper {
     int lastInstructionPc = DebugRepresentation.getLastExecutableInstruction(code).getOffset();
     if (lastPosition.getSecond() != null) {
       remapAndAddForPc(
+          code,
+          nextInstructionIndex,
           pcBasedDebugInfo,
           lastPosition.getFirst(),
           lastInstructionPc + 1,
@@ -111,6 +117,8 @@ public class DexPositionToPcMappedRangeMapper {
   }
 
   private static void remapAndAddForPc(
+      DexCode code,
+      IntBox nextInstructionIndex,
       PcBasedDebugInfoRecorder debugInfoProvider,
       int startPc,
       int endPc,
@@ -124,14 +132,51 @@ public class DexPositionToPcMappedRangeMapper {
     timing.begin("Update mapped positions");
     Position oldPosition = remappedPosition.getFirst();
     if (startPc < endPc) {
-      // All PCs in [startPc, endPc) share the same Position and have consecutive PC encodings, so
-      // emitting only the first and last PC in the interval produces the exact same coalesced
-      // MappedRange in MappedPositionToClassNameMapperBuilder as emitting every PC in the range.
-      mappedPositions.add(
-          new MappedPosition(oldPosition, debugInfoProvider.getPcEncoding(startPc)));
-      if (endPc > startPc + 1) {
+      if (oldPosition.getOutermostCaller().isOutline()) {
+        // OutlineFixupBuilder builds each caller's OutlineCallsiteMappingInformation by mapping
+        // each individual MappedPosition's obfuscated PC to the caller's placeholder line, and
+        // retrace queries that map by exact throwing PC rather than by range. When a method is
+        // inlined into an outline, multiple throwing instructions can share the same position
+        // interval [startPc, endPc), so emitting only the interval endpoints would miss interior
+        // throwing PCs (and endPc - 1 may not even be an instruction offset). Scan
+        // code.instructions across [startPc, endPc) (resuming from nextInstructionIndex across
+        // intervals) and emit a MappedPosition for every throwing instruction so every throwing PC
+        // in the outline is present in the outline callsite map without bloating it with
+        // non-throwing or mid-instruction PCs.
+        DexInstruction[] instructions = code.instructions;
+        int i = nextInstructionIndex.get();
+        while (i < instructions.length && instructions[i].getOffset() < startPc) {
+          i++;
+        }
+        int addedCount = 0;
+        while (i < instructions.length && instructions[i].getOffset() < endPc) {
+          if (instructions[i].canThrow()) {
+            mappedPositions.add(
+                new MappedPosition(
+                    oldPosition, debugInfoProvider.getPcEncoding(instructions[i].getOffset())));
+            addedCount++;
+          }
+          i++;
+        }
+        nextInstructionIndex.set(i);
+        if (addedCount == 0) {
+          // Retain at least one MappedPosition (e.g., for an outline left with no throwing
+          // instructions whose preamble OutlinePosition was preserved) so its outline method key
+          // is still registered in MappedPositionToClassNameMapperBuilder.
+          mappedPositions.add(
+              new MappedPosition(oldPosition, debugInfoProvider.getPcEncoding(startPc)));
+        }
+      } else {
+        // All PCs in [startPc, endPc) share the same Position and have consecutive PC encodings, so
+        // emitting only the first and last PC in the interval produces the exact same coalesced
+        // MappedRange in MappedPositionToClassNameMapperBuilder as emitting every PC in the
+        // range.
         mappedPositions.add(
-            new MappedPosition(oldPosition, debugInfoProvider.getPcEncoding(endPc - 1)));
+            new MappedPosition(oldPosition, debugInfoProvider.getPcEncoding(startPc)));
+        if (endPc > startPc + 1) {
+          mappedPositions.add(
+              new MappedPosition(oldPosition, debugInfoProvider.getPcEncoding(endPc - 1)));
+        }
       }
     }
     timing.end();

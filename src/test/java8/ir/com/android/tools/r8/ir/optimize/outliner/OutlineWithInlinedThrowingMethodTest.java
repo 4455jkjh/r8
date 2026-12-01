@@ -3,21 +3,13 @@
 // BSD-style license that can be found in the LICENSE file.
 package com.android.tools.r8.ir.optimize.outliner;
 
-import static com.android.tools.r8.DiagnosticsMatcher.diagnosticException;
-import static com.android.tools.r8.DiagnosticsMatcher.diagnosticMessage;
 import static com.android.tools.r8.utils.codeinspector.Matchers.isAbsent;
 import static com.android.tools.r8.utils.codeinspector.Matchers.isPresent;
-import static org.hamcrest.CoreMatchers.allOf;
-import static org.hamcrest.CoreMatchers.containsString;
 import static org.hamcrest.MatcherAssert.assertThat;
 import static org.junit.Assert.assertEquals;
-import static org.junit.Assert.assertNotEquals;
-import static org.junit.Assert.assertThrows;
 import static org.junit.Assert.assertTrue;
 
-import com.android.tools.r8.CompilationFailedException;
 import com.android.tools.r8.NeverInline;
-import com.android.tools.r8.R8TestCompileResultBase;
 import com.android.tools.r8.TestBase;
 import com.android.tools.r8.TestParameters;
 import com.android.tools.r8.TestParametersCollection;
@@ -63,95 +55,63 @@ public class OutlineWithInlinedThrowingMethodTest extends TestBase {
 
   @Test
   public void test() throws Exception {
-    R8TestCompileResultBase<?> compileResult =
-        testForR8(parameters)
-            .addInnerClasses(getClass())
-            .addKeepMainRule(Main.class)
-            .addKeepAttributeSourceFile()
-            .addOptionsModification(
-                options -> {
-                  options.outline.threshold = 2;
-                  options.outline.minSize = 3;
-                })
-            .collectSyntheticItems()
-            .enableInliningAnnotations()
-            .compile()
-            .inspectWithSyntheticItems(
-                (inspector, syntheticItems) -> {
-                  ClassSubject helperClass = inspector.clazz(Helper.class);
-                  assertThat(helperClass, isAbsent());
+    testForR8(parameters)
+        .addInnerClasses(getClass())
+        .addKeepMainRule(Main.class)
+        .addKeepAttributeSourceFile()
+        .addOptionsModification(
+            options -> {
+              options.outline.threshold = 2;
+              options.outline.minSize = 3;
+            })
+        .collectSyntheticItems()
+        .enableInliningAnnotations()
+        .compile()
+        .inspectWithSyntheticItems(
+            (inspector, syntheticItems) -> {
+              ClassSubject helperClass = inspector.clazz(Helper.class);
+              assertThat(helperClass, isAbsent());
 
-                  ClassSubject outlineClass =
-                      inspector.clazz(syntheticItems.syntheticOutlineClass(Main.class, 0));
-                  assertThat(outlineClass, isPresent());
+              ClassSubject outlineClass =
+                  inspector.clazz(syntheticItems.syntheticOutlineClass(Main.class, 0));
+              assertThat(outlineClass, isPresent());
 
-                  MethodSubject outlineMethod = outlineClass.uniqueMethod();
-                  assertThat(outlineMethod, isPresent());
-                  assertTrue(
-                      outlineMethod
-                          .streamInstructions()
-                          .filter(InstructionSubject::isInvoke)
-                          .allMatch(
-                              i ->
-                                  i.getMethod()
-                                      .getHolderType()
-                                      .getTypeName()
-                                      .equals(RuntimeException.class.getTypeName())));
-                });
-
-    compileResult
+              MethodSubject outlineMethod = outlineClass.uniqueMethod();
+              assertThat(outlineMethod, isPresent());
+              assertTrue(
+                  outlineMethod
+                      .streamInstructions()
+                      .filter(InstructionSubject::isInvoke)
+                      .allMatch(
+                          i ->
+                              i.getMethod()
+                                  .getHolderType()
+                                  .getTypeName()
+                                  .equals(RuntimeException.class.getTypeName())));
+            })
         .run(parameters.getRuntime(), Main.class)
         .assertFailureWithErrorThatThrows(RuntimeException.class)
-        .inspectStackTrace(
-            (stackTrace, inspector) -> {
-              // TODO(b/591984380): Should equal expectedStackTrace with Helper.mix -> Main.m1 ->
-              //  Main.main. Currently MappedPositionToClassNameMapperBuilder.canStripOuterFrame
-              //  strips the synthetic outline frame and OutlineFixupBuilder fails to match outline
-              //  positions, dropping the Helper.mix frame and producing a wrong line for Main.m1.
-              assertNotEquals(expectedStackTrace, stackTrace);
-              assertEquals(2, stackTrace.getStackTraceLines().size());
-              // On CF, line 1 falls inside Main.m1's range (wrong line); on DEX, the outline PC
-              // falls outside Main.m1's PC range so Main.m1 is not even retraced from its minified
-              // name.
-              assertEquals(
-                  parameters.isCfRuntime()
-                      ? "m1"
-                      : inspector
-                          .clazz(Main.class)
-                          .uniqueMethodWithOriginalName("m1")
-                          .getFinalName(),
-                  stackTrace.get(0).methodName);
-              assertNotEquals(expectedStackTrace.get(1).lineNumber, stackTrace.get(0).lineNumber);
-              assertEquals("main", stackTrace.get(1).methodName);
-              assertThat(compileResult.getProguardMap(), containsString("\"positions\":{}"));
-            });
+        .inspectStackTrace(stackTrace -> assertEquals(expectedStackTrace, stackTrace));
   }
 
   @Test
-  public void testMovedOutline() {
-    // TODO(b/591984380): Should not fail with AssertionError: Mapped outline positions is null.
-    assertThrows(
-        CompilationFailedException.class,
-        () ->
-            testForR8(parameters)
-                .addInnerClasses(getClass())
-                .addKeepMainRule(Main.class)
-                .addKeepMethodRules(Main.class, "static long keepProto(long, long, int, int)")
-                .addKeepAttributeLineNumberTable()
-                .addKeepAttributeSourceFile()
-                .addOptionsModification(
-                    options -> {
-                      options.outline.threshold = 2;
-                      options.outline.minSize = 3;
-                    })
-                .enableInliningAnnotations()
-                .compileWithExpectedDiagnostics(
-                    diagnostics ->
-                        diagnostics.assertErrorsMatch(
-                            allOf(
-                                diagnosticException(AssertionError.class),
-                                diagnosticMessage(
-                                    containsString("Mapped outline positions is null"))))));
+  public void testMovedOutline() throws Exception {
+    testForR8(parameters)
+        .addInnerClasses(getClass())
+        .addKeepMainRule(Main.class)
+        .addKeepMethodRules(Main.class, "static long keepProto(long, long, int, int)")
+        .addKeepAttributeLineNumberTable()
+        .addKeepAttributeSourceFile()
+        .addOptionsModification(
+            options -> {
+              options.outline.threshold = 2;
+              options.outline.minSize = 3;
+            })
+        .enableInliningAnnotations()
+        .compile()
+        .run(parameters.getRuntime(), Main.class)
+        .assertFailureWithErrorThatThrows(RuntimeException.class)
+        .inspectStackTrace(stackTrace -> assertEquals(expectedStackTrace, stackTrace));
   }
 
   static class Main {

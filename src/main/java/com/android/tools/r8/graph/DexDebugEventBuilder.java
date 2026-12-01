@@ -49,7 +49,8 @@ public class DexDebugEventBuilder {
   private Int2ReferenceMap<DebugLocalInfo> pendingLocals = null;
 
   // The method's preamble position. This is used in release mode to preserve the preamble position
-  // for methods without throwing instructions that have been moved (i.e., have a caller position).
+  // for methods without throwing instructions that have been moved (i.e., have a caller position)
+  // or are outlines (whose outline method key must be retained in the mapping file).
   private Position preamblePosition;
 
   // Conservative pending-state of locals to avoid some equality checks on locals.
@@ -93,6 +94,11 @@ public class DexDebugEventBuilder {
     assert pendingLocals != null;
 
     Position position = instruction.getPosition();
+    if (startLine == NO_LINE_INFO
+        && !preamblePosition.getOutermostCaller().isOutline()
+        && position.getOutermostCaller().isOutline()) {
+      preamblePosition = position.getOutermostCaller();
+    }
     boolean pcAdvancing = pc != postPc;
 
     // In debug mode check that all non-nop instructions have positions.
@@ -126,7 +132,7 @@ public class DexDebugEventBuilder {
     assert !pendingLocalChanges;
     assert preamblePosition != null;
     if (startLine == NO_LINE_INFO) {
-      if (!preamblePosition.hasCallerPosition()) {
+      if (!preamblePosition.hasCallerPosition() && !preamblePosition.isOutline()) {
         return null;
       }
       return new EventBasedDebugInfo(

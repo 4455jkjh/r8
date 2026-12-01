@@ -500,7 +500,7 @@ public class MappedPositionToClassNameMapperBuilder {
           // At least one position has only the synthetic method as its frame, so we can't strip it.
           return false;
         }
-        if (position.isOutline()) {
+        if (position.getOutermostCaller().isOutline()) {
           // Outline methods have synthetic positions that must be preserved for retracing.
           // Note that OutlineCallerPositions (and their outlinePositions) can have their synthetic
           // outer frame stripped as long as they have a callerPosition (checked above) and all
@@ -769,8 +769,6 @@ public class MappedPositionToClassNameMapperBuilder {
 
   private static class OutlineFixupBuilder {
 
-    private static final int MINIFIED_POSITION_REMOVED = -1;
-
     private final MethodReference outlineMethod;
     private List<MappedPosition> mappedOutlinePositions = null;
     private final List<Pair<MappedRange, Int2IntMap>> mappedOutlineCalleePositions =
@@ -802,25 +800,16 @@ public class MappedPositionToClassNameMapperBuilder {
         Int2IntSortedMap map = new Int2IntLinkedOpenHashMap();
         positions.forEach(
             (outlinePosition, calleePosition) -> {
-              int minifiedLinePosition =
-                  getMinifiedLinePosition(outlinePosition, mappedOutlinePositions);
-              if (minifiedLinePosition != MINIFIED_POSITION_REMOVED) {
-                map.put(minifiedLinePosition, (int) calleePosition);
+              for (MappedPosition mappedPosition : mappedOutlinePositions) {
+                if (mappedPosition.getPosition().getOutermostCaller().getLine()
+                    == outlinePosition) {
+                  map.put(mappedPosition.getObfuscatedLine(), (int) calleePosition);
+                }
               }
             });
         mappedRange.addMappingInformation(
             OutlineCallsiteMappingInformation.create(map, outlineMethod), Unreachable::raise);
       }
-    }
-
-    private int getMinifiedLinePosition(
-        int originalPosition, List<MappedPosition> mappedPositions) {
-      for (MappedPosition mappedPosition : mappedPositions) {
-        if (mappedPosition.getPosition().getLine() == originalPosition) {
-          return mappedPosition.getObfuscatedLine();
-        }
-      }
-      return MINIFIED_POSITION_REMOVED;
     }
   }
 }
