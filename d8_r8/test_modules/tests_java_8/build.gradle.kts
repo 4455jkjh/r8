@@ -140,6 +140,7 @@ dependencies {
     partialTestClassesScope(project(childProject.path, "partialTestClasses"))
     runtimeOnlyDataFrom(childProject.path)
     add("jacocoExecScope", project(childProject.path, "jacocoExecElements"))
+    add("testSourceDirsScope", project(childProject.path, "testSourceDirsElements"))
     childExternalDepsScope(project(childProject.path))
   }
 }

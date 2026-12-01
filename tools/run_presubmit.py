@@ -4,6 +4,7 @@
 # BSD-style license that can be found in the LICENSE file.
 
 import argparse
+import os
 import shutil
 import subprocess
 import sys
@@ -83,7 +84,21 @@ def main(argv=None):
     ]
 
     utils.print_cmd(cmd)
-    return subprocess.call(cmd, cwd=utils.REPO_ROOT)
+    rc = subprocess.call(cmd, cwd=utils.REPO_ROOT)
+    if rc != 0:
+        return rc
+    if utils.is_bot():
+        gradle_cmd = [
+            sys.executable,
+            os.path.join(utils.REPO_ROOT, 'tools', 'gradle.py'),
+            '--no-daemon',
+            ':project_testing:check',
+        ]
+        utils.print_cmd(gradle_cmd)
+        return subprocess.call(gradle_cmd,
+                               cwd=utils.REPO_ROOT,
+                               stdin=subprocess.DEVNULL)
+    return 0
 
 
 if __name__ == '__main__':

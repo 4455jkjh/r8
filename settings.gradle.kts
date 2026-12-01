@@ -101,6 +101,8 @@ includeProject(":swissarmyknife")
 
 includeProject(":test")
 
+includeProject(":project_testing")
+
 includeProject(":tools")
 
 includeTestProject(":testbase")

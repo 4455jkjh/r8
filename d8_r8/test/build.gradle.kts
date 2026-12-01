@@ -101,6 +101,10 @@ val jdk25HomeConfig =
 val coverageExecScope = configurations.dependencyScope("coverageExecScope")
 val coverageExecConfig =
   configurations.resolvable("coverageExecConfig") { extendsFrom(coverageExecScope.get()) }
+val testSourceDirsScope = configurations.dependencyScope("testSourceDirsScope")
+
+configurations.consumable("testSourceDirsElements") { extendsFrom(testSourceDirsScope.get()) }
+
 val internalClassesConfig = configurations.named("internalClassesConfig")
 val internalSourcesConfig = configurations.named("internalSourcesConfig")
 
@@ -122,6 +126,12 @@ dependencies {
   coverageExecScope(project(":tests_java_21", "jacocoExecElements"))
   coverageExecScope(project(":tests_java_25", "jacocoExecElements"))
   coverageExecScope(project(":tests_bootstrap", "jacocoExecElements"))
+  testSourceDirsScope(project(":tests_java_8", "testSourceDirsElements"))
+  testSourceDirsScope(project(":tests_java_11", "testSourceDirsElements"))
+  testSourceDirsScope(project(":tests_java_17", "testSourceDirsElements"))
+  testSourceDirsScope(project(":tests_java_21", "testSourceDirsElements"))
+  testSourceDirsScope(project(":tests_java_25", "testSourceDirsElements"))
+  testSourceDirsScope(project(":tests_bootstrap", "testSourceDirsElements"))
   testJarsScope(project(":tests_java_8", "testJar"))
   testJarsScope(project(":tests_java_11", "testJar"))
   testJarsScope(project(":tests_java_17", "testJar"))
