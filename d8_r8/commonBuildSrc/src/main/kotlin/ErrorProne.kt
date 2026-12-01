@@ -21,6 +21,7 @@ public fun Project.configureErrorProneForJavaCompile() {
       enableCheck(this, "MultipleTopLevelClasses", treatWarningsAsErrors)
       enableCheck(this, "NarrowingCompoundAssignment", treatWarningsAsErrors)
       enableCheck(this, "UnnecessarilyFullyQualified", treatWarningsAsErrors)
+      enableCheck(this, "WildcardImport", treatWarningsAsErrors)
 
       // Warnings that cause unwanted edits (e.g., inability to write informative asserts).
       options.errorprone.disable("AlreadyChecked")
