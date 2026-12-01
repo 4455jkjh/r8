@@ -18,6 +18,9 @@ val partialTestClassesConfig =
   configurations.resolvable("partialTestClassesConfig") {
     extendsFrom(partialTestClassesScope.get())
   }
+val childExternalDepsScope = configurations.dependencyScope("childExternalDepsScope")
+
+configurations.named("externalElements") { extendsFrom(childExternalDepsScope.get()) }
 
 java {
   sourceSets.test.configure { java { srcDir(root.resolveAll("src", "test", "java")) } }
@@ -47,9 +50,8 @@ dependencies {
   distProtoJarScope(project(":dist", "protoJar"))
   r8AssistantLibScope(project(":dist", "r8AssistantLib"))
   mainResourcesScope(project(":main", "mainResources"))
-  implementation(project(":libanalyzer"))
-  implementation(project(":main"))
-  runtimeOnly(project(":main", "mainResources"))
+  implementationInternal(project(":libanalyzer"))
+  implementationInternal(project(":main"))
   testCompileOnly(libs.androidxTracingDriverWire)
   testCompileOnly(libs.asmCommons)
   testCompileOnly(libs.toolsCommon)
@@ -136,6 +138,7 @@ dependencies {
     partialTestClassesScope(project(childProject.path, "partialTestClasses"))
     runtimeOnlyDataFrom(childProject.path)
     add("jacocoExecScope", project(childProject.path, "jacocoExecElements"))
+    childExternalDepsScope(project(childProject.path))
   }
 }
 
@@ -251,10 +254,7 @@ subprojects {
     toolchain { languageVersion = JavaLanguageVersion.of(11) }
   }
 
-  dependencies {
-    add("implementation", project(":main"))
-    add("runtimeOnly", project(":main", "mainResources"))
-  }
+  dependencies { implementationInternal(project(":main")) }
 
   tasks.withType<Test> { setupTestTask() }
 

@@ -37,7 +37,7 @@ val testbaseTestJars =
 
 val testDepsJarsScope = configurations.dependencyScope("testDepsJarsScope")
 val testDepsJars =
-  configurations.resolvable("testDepsJars") { extendsFrom(testDepsJarsScope.get()) }
+  configurations.resolvableFlavor("testDepsJars", R8Flavor.EXTERNAL, testDepsJarsScope)
 
 val mainDepsJarFilesScope = configurations.dependencyScope("mainDepsJarFilesScope")
 val mainDepsJarFilesConfig =
@@ -52,12 +52,9 @@ val assistantJarConfig =
 val r8AssistantLibScope = configurations.dependencyScope("r8AssistantLibScope")
 val r8AssistantLibConfig =
   configurations.resolvable("r8AssistantLibConfig") { extendsFrom(r8AssistantLibScope.get()) }
-val keepAnnoAndroidXAnnotationsJarScope =
-  configurations.dependencyScope("keepAnnoAndroidXAnnotationsJarScope")
-val keepAnnoAndroidXAnnotationsJarConfig =
-  configurations.resolvable("keepAnnoAndroidXAnnotationsJarConfig") {
-    extendsFrom(keepAnnoAndroidXAnnotationsJarScope.get())
-  }
+val keepAnnoJarScope = configurations.dependencyScope("keepAnnoJarScope")
+val keepAnnoJarConfig =
+  configurations.resolvable("keepAnnoJarConfig") { extendsFrom(keepAnnoJarScope.get()) }
 val jdk25HomeScope = configurations.dependencyScope("jdk25HomeScope")
 val jdk25HomeConfig =
   configurations.resolvable("jdk25HomeConfig") { extendsFrom(jdk25HomeScope.get()) }
@@ -76,7 +73,7 @@ dependencies {
   mainProtoJarScope(project(":dist", "protoJar"))
   assistantJarScope(project(":assistant", "assistantJar"))
   r8AssistantLibScope(project(":dist", "r8AssistantLib"))
-  keepAnnoAndroidXAnnotationsJarScope(project(":keepanno", "keepannoAndroidXAnnotationsJar"))
+  keepAnnoJarScope(project(":keepanno", "keepannoJar"))
   jdk25HomeScope(project(":third_party", "jdk25Home"))
   coverageExecScope(project(":tests_java_8", "jacocoExecElements"))
   coverageExecScope(project(":tests_java_11", "jacocoExecElements"))
@@ -91,7 +88,12 @@ dependencies {
   testJarsScope(project(":tests_java_25", "testJar"))
   testJarsScope(project(":tests_bootstrap", "testJar"))
   testbaseTestJarsScope(project(":testbase", "testJar"))
-  testDepsJarsScope(project(":testbase", "depsJar"))
+  testDepsJarsScope(project(":tests_java_8"))
+  testDepsJarsScope(project(":tests_java_11"))
+  testDepsJarsScope(project(":tests_java_17"))
+  testDepsJarsScope(project(":tests_java_21"))
+  testDepsJarsScope(project(":tests_java_25"))
+  testDepsJarsScope(project(":tests_bootstrap"))
   runtimeOnlyDataFrom(":testbase")
   runtimeOnlyDataFrom(":tests_java_8")
   runtimeOnlyDataFrom(":tests_java_11")
@@ -133,7 +135,11 @@ tasks {
   val packageTestDeps =
     register<Jar>("packageTestDeps") {
       from(zipTrees(testDepsJars))
-      from(zipTrees(keepAnnoAndroidXAnnotationsJarConfig))
+      from(zipTrees(keepAnnoJarConfig))
+      exclude("**/*.proto")
+      exclude("versions-offline/**")
+      exclude("META-INF/*.SF", "META-INF/*.DSA", "META-INF/*.RSA")
+      exclude("com/android/tools/r8/keepanno/annotations/**")
       exclude("META-INF/*.kotlin_module", "**/*.kotlin_metadata", "org/jspecify/**", "org/jspecify")
       duplicatesStrategy = DuplicatesStrategy.EXCLUDE
       destinationDirectory.set(getRoot().resolveAll("build", "libs"))

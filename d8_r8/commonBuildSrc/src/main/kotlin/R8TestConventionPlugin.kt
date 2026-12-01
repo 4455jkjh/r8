@@ -24,7 +24,7 @@ public class R8TestConventionPlugin : Plugin<Project> {
     target.pluginManager.apply("r8-dependency-flavors")
     target.pluginManager.apply("test-runtime-data-dep")
     target.dependencies.apply {
-      add("implementation", project(":testbase"))
+      implementationInternal(project(":testbase"))
       runtimeOnlyDataFrom(":testbase")
     }
     // Java 8 test modules compile targeting Java 8 for test inputs, while running against Java 11

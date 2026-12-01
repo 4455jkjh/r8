@@ -18,10 +18,7 @@ import org.gradle.kotlin.dsl.withType
 public class R8NonJava8TestConventionPlugin : Plugin<Project> {
   override fun apply(target: Project) {
     target.pluginManager.apply("r8-test-conventions")
-    target.dependencies.apply {
-      add("implementation", project(":main"))
-      add("runtimeOnly", project(":main", "mainResources"))
-    }
+    target.dependencies.apply { implementationInternal(project(":main")) }
 
     target.tasks.withType<Test>().configureEach {
       TestingState.setUpTestingState(this)
