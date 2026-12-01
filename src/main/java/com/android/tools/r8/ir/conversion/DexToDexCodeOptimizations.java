@@ -8,8 +8,9 @@ import com.android.tools.r8.dex.code.DexSget;
 import com.android.tools.r8.graph.AppView;
 import com.android.tools.r8.graph.DexCode;
 import com.android.tools.r8.graph.DexField;
-import com.android.tools.r8.graph.DexItemFactory.AndroidOsBuildVersionMembers;
+import com.android.tools.r8.graph.DexType;
 import com.android.tools.r8.graph.ProgramMethod;
+import com.android.tools.r8.shaking.assume.AssumeInfoCollection;
 
 public class DexToDexCodeOptimizations {
 
@@ -21,13 +22,16 @@ public class DexToDexCodeOptimizations {
     if (!appView.options().enableDexToDexCodeOptimizations) {
       return false;
     }
-    AndroidOsBuildVersionMembers androidOsBuildVersionMembers =
-        appView.dexItemFactory().androidOsBuildVersionMembers;
+    AssumeInfoCollection assumeInfoCollection = appView.getAssumeInfoCollection();
+    if (assumeInfoCollection.isEmpty()) {
+      return false;
+    }
+    DexType androidOsBuildVersionType = appView.dexItemFactory().androidOsBuildVersionType;
     for (DexInstruction instruction : code.getInstructions()) {
       if (instruction instanceof DexSget) {
-        DexSget sget = (DexSget) instruction;
-        DexField field = sget.getField();
-        if (field.isIdenticalTo(androidOsBuildVersionMembers.SDK_INT)) {
+        DexField field = ((DexSget) instruction).getField();
+        if (field.getHolderType().isIdenticalTo(androidOsBuildVersionType)
+            && !assumeInfoCollection.getField(field).isEmpty()) {
           return true;
         }
       }

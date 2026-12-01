@@ -9,8 +9,9 @@ import static org.hamcrest.CoreMatchers.containsString;
 import static org.hamcrest.CoreMatchers.not;
 import static org.hamcrest.MatcherAssert.assertThat;
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertNotNull;
+import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
-import static org.junit.Assert.fail;
 import static org.junit.Assume.assumeTrue;
 
 import com.android.tools.r8.D8;
@@ -22,6 +23,7 @@ import com.android.tools.r8.TestBase;
 import com.android.tools.r8.TestParameters;
 import com.android.tools.r8.TestParametersCollection;
 import com.android.tools.r8.ThrowableConsumer;
+import com.android.tools.r8.ToolHelper;
 import com.android.tools.r8.ToolHelper.DexVm.Version;
 import com.android.tools.r8.jasmin.JasminBuilder;
 import com.android.tools.r8.jasmin.JasminBuilder.ClassBuilder;
@@ -145,14 +147,8 @@ public class SynthesizedRulesFromApiLevelTest extends TestBase {
 
   private void checkSynthesizedRuleExpectation(
       List<ProguardConfigurationRule> synthesizedRules, SynthesizedRule expected) {
-    for (ProguardConfigurationRule rule : synthesizedRules) {
-      if (rule instanceof ProguardAssumeNoSideEffectRule
-          && rule.getOrigin().part().contains("SYNTHESIZED_FROM_API_LEVEL")) {
-        assertEquals(expected, SynthesizedRule.PRESENT);
-        return;
-      }
-    }
-    assertEquals(expected, SynthesizedRule.NOT_PRESENT);
+    assertEquals(
+        expected == SynthesizedRule.PRESENT, findSynthesizedApiLevelRule(synthesizedRules) != null);
   }
 
   private void noSynthesizedRules(List<ProguardConfigurationRule> synthesizedRules) {
@@ -367,17 +363,101 @@ public class SynthesizedRulesFromApiLevelTest extends TestBase {
             .setMinApi(AndroidApiLevel.ANDROID_PLATFORM_CONSTANT)
             .compile()
             .getSyntheticProguardRules();
-    for (ProguardConfigurationRule rule : rules) {
-      String ruleText = rule.toString();
-      if (ruleText.contains("SDK_INT")) {
-        assertThat(
-            ruleText,
-            containsString(
-                "return " + AndroidApiLevel.UNKNOWN.getMajor() + ".." + Integer.MAX_VALUE));
-        return;
+    ProguardConfigurationRule rule = findSynthesizedApiLevelRule(rules);
+    assertNotNull("Expected to find rule for SDK_INT value range", rule);
+    String ruleText = rule.toString();
+    assertThat(
+        ruleText,
+        containsString(
+            "SDK_INT return " + AndroidApiLevel.UNKNOWN.getMajor() + ".." + Integer.MAX_VALUE));
+    assertThat(ruleText, not(containsString("SDK_INT_FULL")));
+  }
+
+  private ProguardConfigurationRule findSynthesizedApiLevelRule(
+      List<ProguardConfigurationRule> synthesizedRules) {
+    for (ProguardConfigurationRule rule : synthesizedRules) {
+      if (rule instanceof ProguardAssumeNoSideEffectRule
+          && rule.getOrigin().part().contains("SYNTHESIZED_FROM_API_LEVEL")) {
+        return rule;
       }
     }
-    fail("Expected to find rule for SDK_INT value range");
+    return null;
+  }
+
+  private ProguardConfigurationRule getSynthesizedApiLevelRule(
+      AndroidApiLevel minApi, String... keepRules) throws Exception {
+    return findSynthesizedApiLevelRule(
+        testForR8(parameters.getBackend())
+            .addProgramClasses(TestClass.class)
+            .addLibraryFiles(ToolHelper.getLatestAndroidJar())
+            .addKeepRules(keepRules)
+            .addKeepMainRule(TestClass.class)
+            .setMinApi(minApi)
+            .compile()
+            .getSyntheticProguardRules());
+  }
+
+  @Test
+  public void testSdkIntFullSynthesizedRules() throws Exception {
+    parameters.assumeDexRuntime();
+    // Below BAKLAVA, only SDK_INT is synthesized (SDK_INT_FULL is backported).
+    ProguardConfigurationRule ruleV = getSynthesizedApiLevelRule(AndroidApiLevel.V);
+    assertNotNull(ruleV);
+    assertEquals("<SYNTHESIZED_FROM_API_LEVEL_35>", ruleV.getOrigin().part());
+    assertThat(ruleV.toString(), containsString("SDK_INT return 35.." + Integer.MAX_VALUE));
+    assertThat(ruleV.toString(), not(containsString("SDK_INT_FULL")));
+
+    // At BAKLAVA (36.0), both SDK_INT and SDK_INT_FULL are synthesized.
+    ProguardConfigurationRule ruleBaklava = getSynthesizedApiLevelRule(AndroidApiLevel.BAKLAVA);
+    assertNotNull(ruleBaklava);
+    assertEquals("<SYNTHESIZED_FROM_API_LEVEL_36>", ruleBaklava.getOrigin().part());
+    assertThat(ruleBaklava.toString(), containsString("SDK_INT return 36.." + Integer.MAX_VALUE));
+    assertThat(
+        ruleBaklava.toString(),
+        containsString("SDK_INT_FULL return 3600000.." + Integer.MAX_VALUE));
+
+    // At BAKLAVA_1 (36.1), SDK_INT uses major (36) while SDK_INT_FULL uses encoded 36.1 (3600001).
+    ProguardConfigurationRule ruleBaklava1 = getSynthesizedApiLevelRule(AndroidApiLevel.BAKLAVA_1);
+    assertNotNull(ruleBaklava1);
+    assertEquals("<SYNTHESIZED_FROM_API_LEVEL_36.1>", ruleBaklava1.getOrigin().part());
+    assertThat(ruleBaklava1.toString(), containsString("SDK_INT return 36.." + Integer.MAX_VALUE));
+    assertThat(
+        ruleBaklava1.toString(),
+        containsString("SDK_INT_FULL return 3600001.." + Integer.MAX_VALUE));
+  }
+
+  @Test
+  public void testExplicitAssumeValuesRulesForSdkIntAndSdkIntFull() throws Exception {
+    parameters.assumeDexRuntime();
+    // Explicit SDK_INT rule suppresses only SDK_INT; SDK_INT_FULL is still synthesized.
+    ProguardConfigurationRule ruleExplicitSdkInt =
+        getSynthesizedApiLevelRule(
+            AndroidApiLevel.BAKLAVA_1,
+            "-assumevalues class android.os.Build$VERSION { public static final int SDK_INT"
+                + " return 1..1000; }");
+    assertNotNull(ruleExplicitSdkInt);
+    assertThat(ruleExplicitSdkInt.toString(), not(containsString("SDK_INT return")));
+    assertThat(
+        ruleExplicitSdkInt.toString(),
+        containsString("SDK_INT_FULL return 3600001.." + Integer.MAX_VALUE));
+
+    // Explicit SDK_INT_FULL rule suppresses only SDK_INT_FULL; SDK_INT is still synthesized.
+    ProguardConfigurationRule ruleExplicitSdkIntFull =
+        getSynthesizedApiLevelRule(
+            AndroidApiLevel.BAKLAVA_1,
+            "-assumevalues class android.os.Build$VERSION { public static final int"
+                + " SDK_INT_FULL return 1..10000000; }");
+    assertNotNull(ruleExplicitSdkIntFull);
+    assertThat(
+        ruleExplicitSdkIntFull.toString(),
+        containsString("SDK_INT return 36.." + Integer.MAX_VALUE));
+    assertThat(ruleExplicitSdkIntFull.toString(), not(containsString("SDK_INT_FULL")));
+
+    // Wildcard rule matching both fields suppresses the entire synthesized rule.
+    assertNull(
+        getSynthesizedApiLevelRule(
+            AndroidApiLevel.BAKLAVA_1,
+            "-assumevalues class android.os.Build$VERSION { int * return 1..10000000; }"));
   }
 
   static class TestClass {

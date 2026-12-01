@@ -56,6 +56,7 @@ import com.android.tools.r8.graph.DexClass;
 import com.android.tools.r8.graph.DexClassAndMethod;
 import com.android.tools.r8.graph.DexClasspathClass;
 import com.android.tools.r8.graph.DexDefinitionSupplier;
+import com.android.tools.r8.graph.DexField;
 import com.android.tools.r8.graph.DexItem;
 import com.android.tools.r8.graph.DexItemFactory;
 import com.android.tools.r8.graph.DexLibraryClass;
@@ -160,6 +161,7 @@ import java.util.function.BiFunction;
 import java.util.function.BiPredicate;
 import java.util.function.Consumer;
 import java.util.function.Function;
+import java.util.function.ObjIntConsumer;
 import java.util.function.Predicate;
 import java.util.function.Supplier;
 import java.util.stream.Collectors;
@@ -3199,6 +3201,26 @@ public class InternalOptions implements GlobalKeepInfoConfiguration {
 
   public boolean canUseCanonicalizedCodeObjects() {
     return hasFeaturePresentFrom(AndroidApiLevel.S);
+  }
+
+  public boolean canAssumeSdkIntFull() {
+    // TODO(b/450775431): Support modeling SDK_INT_FULL below BAKLAVA via delayed backporting.
+    return isGeneratingDex()
+        && hasMinApi(AndroidApiLevel.BAKLAVA)
+        && getMinApiLevel().isLessThanOrEqualTo(AndroidApiLevel.LATEST);
+  }
+
+  public void forEachSynthesizedMinApiField(ObjIntConsumer<DexField> consumer) {
+    if (!isGeneratingDex()) {
+      return;
+    }
+    AndroidApiLevel minApi = getMinApiLevel();
+    consumer.accept(dexItemFactory().androidOsBuildVersionMembers.SDK_INT, minApi.getMajor());
+    if (canAssumeSdkIntFull()) {
+      consumer.accept(
+          dexItemFactory().androidOsBuildVersionMembers.SDK_INT_FULL,
+          AndroidSdkIntFullEncoding.encode(minApi));
+    }
   }
 
   public CfVersion classFileVersionAfterDesugaring(CfVersion version) {
