@@ -825,11 +825,13 @@ public class IRConverter {
       removeVerificationErrorForUnknownReturnedValues.run(context, code, timing);
     }
 
-    timing.begin("Canonicalize idempotent calls");
-    idempotentFunctionCallCanonicalizer.canonicalize(code);
-    timing.end();
-    previous =
-        printMethod(code, "IR after idempotent function call canonicalization (SSA)", previous);
+    if (!isDebugMode) {
+      timing.begin("Canonicalize idempotent calls");
+      idempotentFunctionCallCanonicalizer.canonicalize(code);
+      timing.end();
+      previous =
+          printMethod(code, "IR after idempotent function call canonicalization (SSA)", previous);
+    }
 
     assert code.verifyTypes(appView);
 
