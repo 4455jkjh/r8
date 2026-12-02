@@ -41,8 +41,9 @@ public class KeepRadiusTitlePlaywrightTest extends PlaywrightTestBase {
                   KeepRadiusContainer.parseFrom(compileResult.getConfigurationAnalysisData());
               assertEquals("R8 Configuration Analyzer", proto.getTitle());
             })
-        .inspectKeepRadiusHtmlReport(
-            this::getPage, inspector -> inspector.assertTitle("R8 Configuration Analyzer"))
+        .apply(
+            inspectKeepRadiusHtmlReport(
+                inspector -> inspector.assertTitle("R8 Configuration Analyzer")))
         .apply(
             compileResult -> {
               KeepRadiusContainer proto =
@@ -50,10 +51,10 @@ public class KeepRadiusTitlePlaywrightTest extends PlaywrightTestBase {
                       .toBuilder()
                       .setTitle("Hello, world!")
                       .build();
-              compileResult.inspectKeepRadiusHtmlReport(
-                  this::getPage,
-                  KeepRadiusHtmlReportGenerator.generateHtmlReport(proto),
-                  inspector -> inspector.assertTitle("Hello, world!"));
+              compileResult.apply(
+                  inspectKeepRadiusHtmlReport(
+                      KeepRadiusHtmlReportGenerator.generateHtmlReport(proto),
+                      inspector -> inspector.assertTitle("Hello, world!")));
             });
   }
 

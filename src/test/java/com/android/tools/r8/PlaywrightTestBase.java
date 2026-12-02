@@ -7,6 +7,8 @@ import static org.junit.Assert.assertTrue;
 import static org.junit.Assert.fail;
 import static org.junit.Assume.assumeFalse;
 
+import com.android.tools.r8.keepradius.ui.KeepRadiusInspector;
+import com.android.tools.r8.utils.internal.FileUtils;
 import com.microsoft.playwright.Browser;
 import com.microsoft.playwright.BrowserType;
 import com.microsoft.playwright.ConsoleMessage;
@@ -39,6 +41,28 @@ public class PlaywrightTestBase extends TestBase {
       initPage(headful);
     }
     return page;
+  }
+
+  public KeepRadiusInspector keepRadiusInspector(TestState state, String htmlReport)
+      throws IOException {
+    Path tempFile = state.getNewTempFolder().resolve("report.html");
+    FileUtils.writeTextFile(tempFile, htmlReport);
+    Page page = getPage(state.isHeadful());
+    page.navigate(tempFile.toUri().toString());
+    return new KeepRadiusInspector(page);
+  }
+
+  public ThrowableConsumer<R8TestCompileResultBase<?>> inspectKeepRadiusHtmlReport(
+      ThrowableConsumer<KeepRadiusInspector> consumer) {
+    return compileResult ->
+        consumer.accept(
+            keepRadiusInspector(
+                compileResult.state, compileResult.getConfigurationAnalysisHtmlReport()));
+  }
+
+  public ThrowableConsumer<R8TestCompileResultBase<?>> inspectKeepRadiusHtmlReport(
+      String htmlReport, ThrowableConsumer<KeepRadiusInspector> consumer) {
+    return compileResult -> consumer.accept(keepRadiusInspector(compileResult.state, htmlReport));
   }
 
   private static synchronized void initBrowser(boolean headful) {

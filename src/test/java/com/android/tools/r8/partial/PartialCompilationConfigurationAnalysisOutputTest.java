@@ -52,12 +52,12 @@ public class PartialCompilationConfigurationAnalysisOutputTest extends Playwrigh
         .setMinApi(AndroidApiLevel.N)
         .setR8PartialConfiguration(b -> b.excludeClasses(Main.class).includeClasses(A.class))
         .compile()
-        .inspectKeepRadiusHtmlReport(
-            this::getPage,
-            inspector -> {
-              Locator shrinkingScoreCard = page.locator("#card-total-shrinking");
-              assertThat(shrinkingScoreCard).hasText("0.0%");
-            });
+        .apply(
+            inspectKeepRadiusHtmlReport(
+                inspector -> {
+                  Locator shrinkingScoreCard = page.locator("#card-total-shrinking");
+                  assertThat(shrinkingScoreCard).hasText("0.0%");
+                }));
   }
 
   public static class Main {
