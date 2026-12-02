@@ -27,6 +27,7 @@ import com.android.tools.r8.compilerapi.maindex.MainDexRulesTest;
 import com.android.tools.r8.compilerapi.mapid.CustomMapIdTest;
 import com.android.tools.r8.compilerapi.mockdata.MockClass;
 import com.android.tools.r8.compilerapi.mockdata.MockClassWithAssertion;
+import com.android.tools.r8.compilerapi.mockdata.MockClassWithLambda;
 import com.android.tools.r8.compilerapi.mockdata.MockClassWithPrivateMethod;
 import com.android.tools.r8.compilerapi.mockdata.PostStartupMockClass;
 import com.android.tools.r8.compilerapi.partitionmap.PartitionMapCommandTest;
@@ -110,6 +111,7 @@ public class CompilerApiTestCollection extends BinaryCompatibilityTestCollection
         CompilerApiTest.class,
         MockClass.class,
         MockClassWithAssertion.class,
+        MockClassWithLambda.class,
         MockClassWithPrivateMethod.class,
         PostStartupMockClass.class);
   }
