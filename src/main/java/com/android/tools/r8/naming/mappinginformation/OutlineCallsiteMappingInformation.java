@@ -14,7 +14,11 @@ import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonPrimitive;
 import it.unimi.dsi.fastutil.ints.Int2IntLinkedOpenHashMap;
+import it.unimi.dsi.fastutil.ints.Int2IntMap;
 import it.unimi.dsi.fastutil.ints.Int2IntSortedMap;
+import java.util.Collections;
+import java.util.LinkedHashMap;
+import java.util.Map;
 import java.util.function.Consumer;
 
 public class OutlineCallsiteMappingInformation extends PositionalMappingInformation {
@@ -130,6 +134,14 @@ public class OutlineCallsiteMappingInformation extends PositionalMappingInformat
 
   public Int2IntSortedMap getPositions() {
     return positions;
+  }
+
+  public Map<Integer, Integer> getPositionsForTesting() {
+    Map<Integer, Integer> result = new LinkedHashMap<>(positions.size());
+    for (Int2IntMap.Entry entry : positions.int2IntEntrySet()) {
+      result.put(entry.getIntKey(), entry.getIntValue());
+    }
+    return Collections.unmodifiableMap(result);
   }
 
   public void setPositionsInternal(Int2IntSortedMap positions) {

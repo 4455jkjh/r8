@@ -217,6 +217,11 @@ public class DexInstructionSubject implements InstructionSubject {
   }
 
   @Override
+  public boolean canThrow() {
+    return instruction.canThrow();
+  }
+
+  @Override
   public boolean isDexInstruction() {
     return true;
   }
