@@ -523,10 +523,8 @@ def test(options, args):
         elif not options.no_r8lib:
             gradle_args.append(utils.GRADLE_TASK_PREPARE_TEST_ARTIFACTS)
         else:
-            gradle_args.append('testClasses')
-            gradle_args.append(utils.GRADLE_TASK_R8)
-            gradle_args.append(utils.GRADLE_TASK_TEST_DEPS_JAR)
-            gradle_args.append(utils.GRADLE_TASK_SWISS_ARMY_KNIFE)
+            gradle_args.append(
+                utils.GRADLE_TASK_PREPARE_TEST_ARTIFACTS_NO_R8LIB)
         return_code = gradle.run_gradle(gradle_args, throw_on_failure=False)
         return archive_and_return(return_code, options)
 

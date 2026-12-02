@@ -600,6 +600,24 @@ tasks {
       )
     }
 
+  // Prepares all build and test artifacts required for running --no-r8lib tests.
+  register("prepareTestArtifactsNoR8Lib") {
+    dependsOn(
+      ":tests_java_8:testClassesAll",
+      ":tests_java_11:testClasses",
+      ":tests_java_17:testClasses",
+      ":tests_java_21:testClasses",
+      ":tests_java_25:testClasses",
+      ":tests_bootstrap:testClasses",
+      r8WithRelocatedDepsTask,
+      swissArmyKnifeTask,
+      r8AssistantLibConfig,
+      mainProtoJarConfig,
+      mainDepsJarFilesConfig,
+      testDepsJars,
+    )
+  }
+
   register<Jar>("packageSources") {
     from(zipTrees(internalSourcesConfig))
     archiveClassifier.set("sources")

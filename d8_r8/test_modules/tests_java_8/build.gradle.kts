@@ -244,6 +244,11 @@ tasks.register("testAll") {
   childProjects.values.forEach { childProject -> dependsOn("${childProject.path}:test") }
 }
 
+tasks.register("testClassesAll") {
+  dependsOn(tasks.named("testClasses"))
+  childProjects.values.forEach { childProject -> dependsOn("${childProject.path}:testClasses") }
+}
+
 // Setup child-project boilerplate, only requiring them to set their java source set.
 subprojects {
   apply(plugin = "java-library")
