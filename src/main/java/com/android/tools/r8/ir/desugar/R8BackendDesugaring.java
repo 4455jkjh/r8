@@ -1,13 +1,14 @@
 // Copyright (c) 2025, the R8 project authors. Please see the AUTHORS file
 // for details. All rights reserved. Use of this source code is governed by a
 // BSD-style license that can be found in the LICENSE file.
-package com.android.tools.r8.ir.desugar.desugaredlibrary;
+package com.android.tools.r8.ir.desugar;
 
 import com.android.tools.r8.contexts.CompilationContext.MethodProcessingContext;
 import com.android.tools.r8.contexts.CompilationContext.ProcessorContext;
 import com.android.tools.r8.graph.AppInfoWithClassHierarchy;
 import com.android.tools.r8.graph.AppView;
 import com.android.tools.r8.graph.Code;
+import com.android.tools.r8.graph.DexProgramClass;
 import com.android.tools.r8.graph.ProgramMethod;
 import com.android.tools.r8.graph.bytecodemetadata.BytecodeMetadataProvider;
 import com.android.tools.r8.ir.code.IRCode;
@@ -15,11 +16,9 @@ import com.android.tools.r8.ir.conversion.LensCodeRewriterUtils;
 import com.android.tools.r8.ir.conversion.LirConverter;
 import com.android.tools.r8.ir.conversion.MethodConversionOptions;
 import com.android.tools.r8.ir.conversion.finalizer.IRFinalizer;
-import com.android.tools.r8.ir.desugar.CfInstructionDesugaringEventConsumer;
-import com.android.tools.r8.ir.desugar.CfPostProcessingDesugaringCollection;
-import com.android.tools.r8.ir.desugar.CfPostProcessingDesugaringEventConsumer;
 import com.android.tools.r8.ir.desugar.apimodel.ApiInvokeOutlinerDesugaring;
 import com.android.tools.r8.ir.desugar.apimodel.LirToLirApiInvokeOutlinerDesugaring;
+import com.android.tools.r8.ir.desugar.desugaredlibrary.R8LibraryDesugaringGraphLens;
 import com.android.tools.r8.ir.desugar.desugaredlibrary.apiconversion.DesugaredLibraryAPIConverter;
 import com.android.tools.r8.ir.desugar.desugaredlibrary.apiconversion.LirToLirDesugaredLibraryApiConverter;
 import com.android.tools.r8.ir.desugar.desugaredlibrary.disabledesugarer.DesugaredLibraryDisableDesugarer;
@@ -41,12 +40,12 @@ import java.util.List;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.ExecutorService;
 
-public class R8LibraryDesugaring {
+public class R8BackendDesugaring {
 
   private final AppView<? extends AppInfoWithClassHierarchy> appView;
   private final InternalOptions options;
 
-  public R8LibraryDesugaring(AppView<? extends AppInfoWithClassHierarchy> appView) {
+  public R8BackendDesugaring(AppView<? extends AppInfoWithClassHierarchy> appView) {
     this.appView = appView;
     this.options = appView.options();
   }
@@ -56,19 +55,25 @@ public class R8LibraryDesugaring {
       ExecutorService executorService,
       Timing timing)
       throws ExecutionException {
-    InternalOptions options = appView.options();
-    if (options.isDesugaring()) {
-      boolean needsApiModeling =
-          options.apiModelingOptions().isApiModelingEnabled()
-              && options.apiModelingOptions().isLirToLirApiOutliningEnabled(appView);
-      boolean needsLibraryDesugaring =
-          options.getLibraryDesugaringOptions().isEnabled()
-              && options.getLibraryDesugaringOptions().isLirToLirLibraryDesugaringEnabled(appView);
-      if (needsApiModeling || needsLibraryDesugaring) {
-        assert options.isGeneratingDex();
-        new R8LibraryDesugaring(appView).run(executorService, timing);
-      }
+    if (needsApiModeling(appView) || needsLibraryDesugaring(appView)) {
+      assert appView.options().isGeneratingDex();
+      new R8BackendDesugaring(appView).run(executorService, timing);
     }
+  }
+
+  private static boolean needsApiModeling(AppView<?> appView) {
+    InternalOptions options = appView.options();
+    return options.apiModelingOptions().isApiModelingEnabled()
+        && options.apiModelingOptions().isLirToLirApiOutliningEnabled(appView);
+  }
+
+  private static boolean needsLibraryDesugaring(AppView<?> appView) {
+    InternalOptions options = appView.options();
+    if (options.isDesugaring() && options.getLibraryDesugaringOptions().isEnabled()) {
+      assert options.getLibraryDesugaringOptions().isLirToLirLibraryDesugaringEnabled(appView);
+      return true;
+    }
+    return false;
   }
 
   private void run(ExecutorService executorService, Timing timing) throws ExecutionException {
@@ -85,8 +90,10 @@ public class R8LibraryDesugaring {
     ConcurrentProgramMethodSet synthesizedMethods = ProgramMethodSet.createConcurrent();
     runInstructionDesugaring(
         profileCollectionAdditions, synthesizedMethods, executorService, timing);
-    runPostProcessingDesugaring(
-        profileCollectionAdditions, synthesizedMethods, executorService, timing);
+    if (needsLibraryDesugaring(appView)) {
+      runPostProcessingDesugaring(
+          profileCollectionAdditions, synthesizedMethods, executorService, timing);
+    }
 
     // Commit profile updates and convert synthesized methods to DEX.
     profileCollectionAdditions.commit(appView, timing);
@@ -114,51 +121,40 @@ public class R8LibraryDesugaring {
         CfInstructionDesugaringEventConsumer.createForR8LibraryDesugaring(
             appView, profileCollectionAdditions, synthesizedMethods);
     LirToLirApiInvokeOutlinerDesugaring apiOutliner =
-        ApiInvokeOutlinerDesugaring.createLirToLir(
-            appView, appView.apiLevelCompute(), eventConsumer);
-    LirToLirDesugaredLibraryDisableDesugarer desugaredLibraryDisableDesugarer =
-        DesugaredLibraryDisableDesugarer.createLirToLir(appView);
-    LirToLirDesugaredLibraryLibRewriter desugaredLibraryLibRewriter =
-        DesugaredLibraryLibRewriter.createLirToLir(appView, eventConsumer);
-    LirToLirDesugaredLibraryRetargeter desugaredLibraryRetargeter =
-        LirToLirDesugaredLibraryRetargeter.createLirToLir(appView, eventConsumer);
-    LirToLirInterfaceMethodRewriter interfaceMethodRewriter =
-        InterfaceMethodRewriter.createLirToLir(appView, eventConsumer);
-    LirToLirDesugaredLibraryApiConverter desugaredLibraryApiConverter =
-        DesugaredLibraryAPIConverter.createForLirToLir(
-            appView, eventConsumer, interfaceMethodRewriter);
+        needsApiModeling(appView)
+            ? ApiInvokeOutlinerDesugaring.createLirToLir(
+                appView, appView.apiLevelCompute(), eventConsumer)
+            : null;
+    LirToLirDesugaredLibraryDisableDesugarer desugaredLibraryDisableDesugarer = null;
+    LirToLirDesugaredLibraryLibRewriter desugaredLibraryLibRewriter = null;
+    LirToLirDesugaredLibraryRetargeter desugaredLibraryRetargeter = null;
+    LirToLirInterfaceMethodRewriter interfaceMethodRewriter = null;
+    LirToLirDesugaredLibraryApiConverter desugaredLibraryApiConverter = null;
+    if (needsLibraryDesugaring(appView)) {
+      desugaredLibraryDisableDesugarer = DesugaredLibraryDisableDesugarer.createLirToLir(appView);
+      desugaredLibraryLibRewriter =
+          DesugaredLibraryLibRewriter.createLirToLir(appView, eventConsumer);
+      desugaredLibraryRetargeter =
+          LirToLirDesugaredLibraryRetargeter.createLirToLir(appView, eventConsumer);
+      interfaceMethodRewriter = InterfaceMethodRewriter.createLirToLir(appView, eventConsumer);
+      desugaredLibraryApiConverter =
+          DesugaredLibraryAPIConverter.createForLirToLir(
+              appView, eventConsumer, interfaceMethodRewriter);
+    }
     ProcessorContext processorContext = appView.createProcessorContext();
-    LensCodeRewriterUtils emptyRewriterUtils = LensCodeRewriterUtils.empty();
     timing.end();
-    ThreadUtils.processItems(
-        appView.appInfo().classes(),
-        clazz -> {
-          clazz.forEachProgramMethodMatching(
-              method -> method.hasCode() && method.getCode().isLirCode(),
-              method -> {
-                Timing threadTiming = timing.createThreadTiming(method, options).begin("Desugar");
-                MethodProcessingContext methodProcessingContext =
-                    processorContext.createMethodProcessingContext(method);
-                R8LibraryDesugaringGraphLens libraryDesugaringGraphLens =
-                    new R8LibraryDesugaringGraphLens(
-                        appView,
-                        apiOutliner,
-                        desugaredLibraryApiConverter,
-                        desugaredLibraryDisableDesugarer,
-                        desugaredLibraryLibRewriter,
-                        desugaredLibraryRetargeter,
-                        interfaceMethodRewriter,
-                        eventConsumer,
-                        method,
-                        methodProcessingContext);
-                LirConverter.rewriteLirMethodWithLens(
-                    method, appView, libraryDesugaringGraphLens, emptyRewriterUtils, threadTiming);
-                threadTiming.endAll().notifyThreadTimingFinished();
-              });
-        },
-        options.getThreadingModule(),
-        executorService);
-    appView.getTypeElementFactory().clearTypeElementsCache();
+
+    runInstructionDesugaringOnClasses(
+        apiOutliner,
+        desugaredLibraryDisableDesugarer,
+        desugaredLibraryLibRewriter,
+        desugaredLibraryRetargeter,
+        interfaceMethodRewriter,
+        desugaredLibraryApiConverter,
+        eventConsumer,
+        processorContext,
+        executorService,
+        timing);
 
     // Move the pending methods and mark them live and ready for tracing.
     timing.begin("Postlude");
@@ -173,6 +169,74 @@ public class R8LibraryDesugaring {
     appView.rebuildAppInfo(timing);
     assert !appView.getSyntheticItems().hasPendingSyntheticClasses();
     timing.end().end();
+  }
+
+  private void runInstructionDesugaringOnClasses(
+      LirToLirApiInvokeOutlinerDesugaring apiOutliner,
+      LirToLirDesugaredLibraryDisableDesugarer desugaredLibraryDisableDesugarer,
+      LirToLirDesugaredLibraryLibRewriter desugaredLibraryLibRewriter,
+      LirToLirDesugaredLibraryRetargeter desugaredLibraryRetargeter,
+      LirToLirInterfaceMethodRewriter interfaceMethodRewriter,
+      LirToLirDesugaredLibraryApiConverter desugaredLibraryApiConverter,
+      CfInstructionDesugaringEventConsumer eventConsumer,
+      ProcessorContext processorContext,
+      ExecutorService executorService,
+      Timing timing)
+      throws ExecutionException {
+    ThreadUtils.processItems(
+        appView.appInfo().classes(),
+        clazz -> {
+          Timing threadTiming =
+              timing.createThreadTiming(clazz, c -> "Desugar " + c.getTypeName(), options);
+          runInstructionDesugaringOnClass(
+              clazz,
+              apiOutliner,
+              desugaredLibraryDisableDesugarer,
+              desugaredLibraryLibRewriter,
+              desugaredLibraryRetargeter,
+              interfaceMethodRewriter,
+              desugaredLibraryApiConverter,
+              eventConsumer,
+              processorContext,
+              threadTiming);
+          threadTiming.end().notifyThreadTimingFinished();
+        },
+        options.getThreadingModule(),
+        executorService);
+    appView.getTypeElementFactory().clearTypeElementsCache();
+  }
+
+  private void runInstructionDesugaringOnClass(
+      DexProgramClass clazz,
+      LirToLirApiInvokeOutlinerDesugaring apiOutliner,
+      LirToLirDesugaredLibraryDisableDesugarer desugaredLibraryDisableDesugarer,
+      LirToLirDesugaredLibraryLibRewriter desugaredLibraryLibRewriter,
+      LirToLirDesugaredLibraryRetargeter desugaredLibraryRetargeter,
+      LirToLirInterfaceMethodRewriter interfaceMethodRewriter,
+      LirToLirDesugaredLibraryApiConverter desugaredLibraryApiConverter,
+      CfInstructionDesugaringEventConsumer eventConsumer,
+      ProcessorContext processorContext,
+      Timing timing) {
+    clazz.forEachProgramMethodMatching(
+        method -> method.hasCode() && method.getCode().isLirCode(),
+        method -> {
+          MethodProcessingContext methodProcessingContext =
+              processorContext.createMethodProcessingContext(method);
+          R8LibraryDesugaringGraphLens libraryDesugaringGraphLens =
+              new R8LibraryDesugaringGraphLens(
+                  appView,
+                  apiOutliner,
+                  desugaredLibraryApiConverter,
+                  desugaredLibraryDisableDesugarer,
+                  desugaredLibraryLibRewriter,
+                  desugaredLibraryRetargeter,
+                  interfaceMethodRewriter,
+                  eventConsumer,
+                  method,
+                  methodProcessingContext);
+          LirConverter.rewriteLirMethodWithLens(
+              method, appView, libraryDesugaringGraphLens, LensCodeRewriterUtils.empty(), timing);
+        });
   }
 
   private void runPostProcessingDesugaring(

@@ -36,7 +36,7 @@ import com.android.tools.r8.utils.internal.SetUtils;
 import com.android.tools.r8.utils.internal.exceptions.Unreachable;
 import com.google.common.collect.ImmutableList;
 import com.google.common.collect.ImmutableList.Builder;
-import com.google.common.collect.Sets;
+import it.unimi.dsi.fastutil.objects.ReferenceOpenHashSet;
 import java.util.Collection;
 import java.util.Collections;
 import java.util.Deque;
@@ -82,7 +82,7 @@ public class GraphReporter {
   public boolean verifyRootedPath(DexProgramClass liveType) {
     assert verificationGraphConsumer != null;
     ClassGraphNode node = getClassGraphNode(liveType.type);
-    Set<GraphNode> seen = Sets.newIdentityHashSet();
+    Set<GraphNode> seen = new ReferenceOpenHashSet<>();
     Deque<GraphNode> targets = DequeUtils.newArrayDeque(node);
     while (!targets.isEmpty()) {
       GraphNode item = targets.pop();

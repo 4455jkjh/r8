@@ -163,7 +163,7 @@ public class InstanceInitializerMerger {
       List<ProgramMethod> instanceInitializers,
       int parameterIndex,
       ProgramMethodMap<ArgumentPermutation> argumentPermutations) {
-    return SetUtils.newIdentityHashSet(
+    return SetUtils.newReferenceOpenHashSet(
         builder ->
             instanceInitializers.forEach(
                 instanceInitializer ->

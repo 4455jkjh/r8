@@ -8,7 +8,7 @@ import com.android.tools.r8.utils.internal.PredicateUtils;
 import com.android.tools.r8.utils.internal.TraversalContinuation;
 import com.google.common.base.MoreObjects;
 import com.google.common.collect.Iterables;
-import com.google.common.collect.Sets;
+import it.unimi.dsi.fastutil.objects.ReferenceOpenHashSet;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collection;
@@ -35,7 +35,7 @@ public class MethodArrayBacking extends MethodCollectionBacking {
   }
 
   private boolean verifyNoDuplicateMethods() {
-    Set<DexMethod> unique = Sets.newIdentityHashSet();
+    Set<DexMethod> unique = new ReferenceOpenHashSet<>();
     forEachMethod(
         method -> {
           boolean changed = unique.add(method.getReference());

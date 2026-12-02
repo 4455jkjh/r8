@@ -19,7 +19,7 @@ import com.android.tools.r8.shaking.AppInfoWithLiveness;
 import com.android.tools.r8.utils.internal.ConsumerUtils;
 import com.android.tools.r8.utils.internal.collections.WorkList;
 import com.android.tools.r8.utils.internal.exceptions.Unreachable;
-import com.google.common.collect.Sets;
+import it.unimi.dsi.fastutil.objects.ReferenceOpenHashSet;
 import java.util.Set;
 import java.util.function.Consumer;
 
@@ -127,7 +127,7 @@ public class TypeAnalysis {
 
   private void removeRedundantAssumeInstructions(Consumer<Instruction> redundantAssumeConsumer) {
     if (assumeRemover.hasAffectedAssumeInstructions()) {
-      Set<Value> affectedValuesFromAssumeRemoval = Sets.newIdentityHashSet();
+      Set<Value> affectedValuesFromAssumeRemoval = new ReferenceOpenHashSet<>();
       while (assumeRemover.removeRedundantAssumeInstructions(
           affectedValuesFromAssumeRemoval, redundantAssumeConsumer)) {
         widening(affectedValuesFromAssumeRemoval);

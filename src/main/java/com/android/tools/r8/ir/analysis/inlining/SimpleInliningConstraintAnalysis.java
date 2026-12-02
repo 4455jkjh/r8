@@ -26,7 +26,7 @@ import com.android.tools.r8.ir.code.StringSwitch;
 import com.android.tools.r8.ir.code.Value;
 import com.android.tools.r8.shaking.AppInfoWithLiveness;
 import com.android.tools.r8.utils.InternalOptions;
-import com.google.common.collect.Sets;
+import it.unimi.dsi.fastutil.objects.ReferenceOpenHashSet;
 import java.util.OptionalLong;
 import java.util.Set;
 
@@ -53,7 +53,7 @@ public class SimpleInliningConstraintAnalysis {
   private final InternalOptions options;
   private final int simpleInliningConstraintThreshold;
 
-  private final Set<BasicBlock> seen = Sets.newIdentityHashSet();
+  private final Set<BasicBlock> seen = new ReferenceOpenHashSet<>();
 
   public SimpleInliningConstraintAnalysis(
       AppView<AppInfoWithLiveness> appView, ProgramMethod method) {

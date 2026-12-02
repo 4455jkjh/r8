@@ -43,9 +43,9 @@ import com.android.tools.r8.utils.internal.exceptions.Unreachable;
 import com.android.tools.r8.utils.timing.Timing;
 import com.android.tools.r8.verticalclassmerging.VerticalClassMergerGraphLens;
 import com.google.common.collect.ImmutableSet;
-import com.google.common.collect.Sets;
 import it.unimi.dsi.fastutil.objects.Reference2IntMap;
 import it.unimi.dsi.fastutil.objects.Reference2IntOpenHashMap;
+import it.unimi.dsi.fastutil.objects.ReferenceOpenHashSet;
 import java.util.ArrayList;
 import java.util.IdentityHashMap;
 import java.util.List;
@@ -223,7 +223,7 @@ public class LirLensCodeRewriter<EV> extends LirParsedInstructionCallback<EV> {
   @SuppressWarnings("ReferenceEquality")
   private void addFieldInstructionToRewrite(DexField field) {
     if (fieldInstructionsToRewrite == NO_FIELD_INSTRUCTIONS_TO_REWRITE) {
-      fieldInstructionsToRewrite = Sets.newIdentityHashSet();
+      fieldInstructionsToRewrite = new ReferenceOpenHashSet<>();
     }
     fieldInstructionsToRewrite.add(field);
   }
@@ -249,7 +249,7 @@ public class LirLensCodeRewriter<EV> extends LirParsedInstructionCallback<EV> {
   @SuppressWarnings("ReferenceEquality")
   private void addInvokeInstructionToRewrite(DexMethod method) {
     if (invokeInstructionsToRewrite == NO_INVOKE_INSTRUCTIONS_TO_REWRITE) {
-      invokeInstructionsToRewrite = Sets.newIdentityHashSet();
+      invokeInstructionsToRewrite = new ReferenceOpenHashSet<>();
     }
     invokeInstructionsToRewrite.add(method);
   }
@@ -257,7 +257,7 @@ public class LirLensCodeRewriter<EV> extends LirParsedInstructionCallback<EV> {
   @SuppressWarnings("ReferenceEquality")
   private void addTypeInstructionToRewrite(DexType type) {
     if (typeInstructionsToRewrite == NO_TYPE_INSTRUCTIONS_TO_REWRITE) {
-      typeInstructionsToRewrite = Sets.newIdentityHashSet();
+      typeInstructionsToRewrite = new ReferenceOpenHashSet<>();
     }
     typeInstructionsToRewrite.add(type);
   }

@@ -6,7 +6,7 @@ package com.android.tools.r8.utils.internal.collections;
 
 import com.android.tools.r8.utils.internal.SetUtils;
 import com.android.tools.r8.utils.internal.TraversalContinuation;
-import com.google.common.collect.Sets;
+import it.unimi.dsi.fastutil.objects.ReferenceOpenHashSet;
 import java.util.ArrayDeque;
 import java.util.Deque;
 import java.util.HashSet;
@@ -64,7 +64,7 @@ public class WorkList<T> {
   }
 
   private WorkList(EqualityTest equalityTest) {
-    this(equalityTest == EqualityTest.EQUALS ? new HashSet<>() : Sets.newIdentityHashSet());
+    this(equalityTest == EqualityTest.EQUALS ? new HashSet<>() : new ReferenceOpenHashSet<>());
   }
 
   private WorkList(Set<T> seen) {

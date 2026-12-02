@@ -7,8 +7,8 @@ package com.android.tools.r8.utils.collections;
 import com.android.tools.r8.graph.DexClassAndField;
 import com.android.tools.r8.graph.DexEncodedField;
 import com.android.tools.r8.graph.DexField;
-import com.android.tools.r8.utils.internal.SetUtils;
 import com.android.tools.r8.utils.internal.collections.KeyedSetBase;
+import it.unimi.dsi.fastutil.objects.ReferenceOpenHashSet;
 import java.util.IdentityHashMap;
 import java.util.Map;
 import java.util.Set;
@@ -57,7 +57,7 @@ public abstract class DexClassAndFieldSetBase<T extends DexClassAndField>
 
   public Set<DexEncodedField> toDefinitionSet() {
     assert backing instanceof IdentityHashMap;
-    return toDefinitionSet(SetUtils::newIdentityHashSet);
+    return toDefinitionSet(ReferenceOpenHashSet::new);
   }
 
   public Set<DexEncodedField> toDefinitionSet(IntFunction<Set<DexEncodedField>> factory) {

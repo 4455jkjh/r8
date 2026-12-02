@@ -23,11 +23,11 @@ import com.android.tools.r8.utils.ExceptionDiagnostic;
 import com.android.tools.r8.utils.Reporter;
 import com.android.tools.r8.utils.StringDiagnostic;
 import com.android.tools.r8.utils.UncheckedApiLevel;
-import com.google.common.collect.Sets;
 import com.google.gson.JsonArray;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
+import it.unimi.dsi.fastutil.objects.ReferenceOpenHashSet;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
@@ -449,7 +449,7 @@ public class HumanDesugaredLibrarySpecificationParser {
     JsonObject jsonObject = value.getAsJsonObject();
     DexType rewrittenType =
         stringDescriptorToDexType(required(jsonObject, REWRITTEN_TYPE_KEY).getAsString());
-    Set<DexMethod> emulatedMethods = Sets.newIdentityHashSet();
+    Set<DexMethod> emulatedMethods = new ReferenceOpenHashSet<>();
     if (jsonObject.has(EMULATED_METHODS_KEY)) {
       JsonArray methods = jsonObject.get(EMULATED_METHODS_KEY).getAsJsonArray();
       for (JsonElement method : methods) {
@@ -461,7 +461,7 @@ public class HumanDesugaredLibrarySpecificationParser {
   }
 
   private Set<DexMethod> parseMethods(JsonArray array) {
-    Set<DexMethod> methods = Sets.newIdentityHashSet();
+    Set<DexMethod> methods = new ReferenceOpenHashSet<>();
     for (JsonElement method : array) {
       methods.add(parseMethod(method.getAsString()));
     }

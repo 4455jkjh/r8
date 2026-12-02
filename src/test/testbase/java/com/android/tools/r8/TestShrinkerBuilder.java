@@ -18,7 +18,7 @@ import com.android.tools.r8.utils.UncheckedApiLevel;
 import com.android.tools.r8.utils.internal.FileUtils;
 import com.android.tools.r8.utils.internal.StringUtils;
 import com.google.common.collect.ImmutableList;
-import com.google.common.collect.Sets;
+import it.unimi.dsi.fastutil.objects.ReferenceOpenHashSet;
 import java.io.IOException;
 import java.lang.annotation.Annotation;
 import java.nio.file.Path;
@@ -36,7 +36,7 @@ public abstract class TestShrinkerBuilder<
     extends TestCompilerBuilder<C, B, CR, RR, T> {
 
   private final Set<Class<? extends Annotation>> addedTestingAnnotations =
-      Sets.newIdentityHashSet();
+      new ReferenceOpenHashSet<>();
 
   TestShrinkerBuilder(TestState state, B builder, Backend backend) {
     super(state, builder, backend);

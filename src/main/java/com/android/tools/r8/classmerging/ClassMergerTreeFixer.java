@@ -32,7 +32,7 @@ import com.android.tools.r8.utils.internal.collections.MutableBidirectionalOneTo
 import com.android.tools.r8.utils.internal.exceptions.Unreachable;
 import com.android.tools.r8.utils.timing.Timing;
 import com.google.common.collect.Iterables;
-import com.google.common.collect.Sets;
+import it.unimi.dsi.fastutil.objects.ReferenceOpenHashSet;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.IdentityHashMap;
@@ -81,7 +81,7 @@ public abstract class ClassMergerTreeFixer<
     AppView<AppInfoWithLiveness> appViewWithLiveness = appView.withLiveness();
     preprocess();
     Collection<DexProgramClass> classes = appView.appInfo().classesWithDeterministicOrder();
-    Set<DexProgramClass> seen = Sets.newIdentityHashSet();
+    Set<DexProgramClass> seen = new ReferenceOpenHashSet<>();
     Iterables.filter(classes, DexProgramClass::isInterface)
         .forEach(itf -> fixupInterfaceClass(itf, seen));
     classes.forEach(this::fixupAttributes);
@@ -181,7 +181,7 @@ public abstract class ClassMergerTreeFixer<
             method ->
                 fixupDirectMethod(clazz, method, remappedClassVirtualMethods, newMethodSignatures));
 
-    Set<DexField> newFieldReferences = Sets.newIdentityHashSet();
+    Set<DexField> newFieldReferences = new ReferenceOpenHashSet<>();
     DexEncodedField[] instanceFields = clazz.clearInstanceFields();
     DexEncodedField[] staticFields = clazz.clearStaticFields();
     clazz.setInstanceFields(fixupFields(instanceFields, newFieldReferences));
@@ -250,7 +250,7 @@ public abstract class ClassMergerTreeFixer<
 
     assert !iface.hasInstanceFields();
 
-    Set<DexField> newFieldReferences = Sets.newIdentityHashSet();
+    Set<DexField> newFieldReferences = new ReferenceOpenHashSet<>();
     DexEncodedField[] staticFields = iface.clearStaticFields();
     iface.setStaticFields(fixupFields(staticFields, newFieldReferences));
 
@@ -258,7 +258,7 @@ public abstract class ClassMergerTreeFixer<
   }
 
   private DexTypeList fixupInterfaces(DexProgramClass clazz, DexTypeList interfaceTypes) {
-    Set<DexType> seen = Sets.newIdentityHashSet();
+    Set<DexType> seen = new ReferenceOpenHashSet<>();
     return interfaceTypes.map(
         interfaceType -> {
           DexType rewrittenInterfaceType = mapClassType(interfaceType);

@@ -7,7 +7,6 @@ import com.android.tools.r8.TestBase;
 import com.android.tools.r8.TestParameters;
 import com.android.tools.r8.TestParametersCollection;
 import com.android.tools.r8.ToolHelper;
-import com.android.tools.r8.ToolHelper.DexVm.Version;
 import com.android.tools.r8.utils.AndroidApiLevel;
 import org.junit.Test;
 import org.junit.runner.RunWith;
@@ -47,11 +46,9 @@ public class RecordOnlyReferencedFromCodeTest extends TestBase {
         .run(parameters.getRuntime(), Main.class)
         // TODO(b/193004879): The Enqueuer should "prepare" all methods, even if they do not
         //  require desugaring.
-        .applyIfDexRuntime(
-            version ->
-                version.isEqualTo(Version.V14_0_0)
-                    && parameters.getApiLevel().equals(AndroidApiLevel.U)
-                    && parameters.getPartialCompilationTestParameters().isNone(),
+        .applyIf(
+            parameters.getApiLevel().isLessThanOrEqualTo(AndroidApiLevel.U)
+                && parameters.getPartialCompilationTestParameters().isNone(),
             rr -> rr.assertFailureWithErrorThatThrows(NoClassDefFoundError.class),
             rr -> rr.assertSuccessWithOutputLines("false"));
   }

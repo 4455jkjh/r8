@@ -120,7 +120,7 @@ import com.android.tools.r8.utils.internal.LazyBox;
 import com.android.tools.r8.utils.timing.Timing;
 import com.android.tools.r8.verticalclassmerging.InterfaceTypeToClassTypeLensCodeRewriterHelper;
 import com.google.common.collect.ImmutableList;
-import com.google.common.collect.Sets;
+import it.unimi.dsi.fastutil.objects.ReferenceOpenHashSet;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -248,9 +248,9 @@ public class LensCodeRewriter {
       RewrittenPrototypeDescription prototypeChanges) {
     // Rewriting types that affects phi can cause us to compute TOP for cyclic phi's. To solve this
     // we track all phi's that needs to be re-computed.
-    Set<Phi> affectedPhis = Sets.newIdentityHashSet();
+    Set<Phi> affectedPhis = new ReferenceOpenHashSet<>();
     AffectedValues affectedValues = new AffectedValues();
-    Set<UnusedArgument> unusedArguments = Sets.newIdentityHashSet();
+    Set<UnusedArgument> unusedArguments = new ReferenceOpenHashSet<>();
     argumentRewriter.rewriteArguments(
         code,
         originalMethodReference,

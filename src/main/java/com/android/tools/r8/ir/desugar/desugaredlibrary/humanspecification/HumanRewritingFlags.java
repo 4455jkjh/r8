@@ -16,6 +16,7 @@ import com.android.tools.r8.utils.StringDiagnostic;
 import com.google.common.collect.ImmutableMap;
 import com.google.common.collect.ImmutableSet;
 import com.google.common.collect.Sets;
+import it.unimi.dsi.fastutil.objects.ReferenceOpenHashSet;
 import java.util.Collections;
 import java.util.HashMap;
 import java.util.IdentityHashMap;
@@ -334,8 +335,8 @@ public class HumanRewritingFlags {
           reporter,
           origin,
           new HashMap<>(),
-          Sets.newIdentityHashSet(),
-          Sets.newIdentityHashSet(),
+          new ReferenceOpenHashSet<>(),
+          new ReferenceOpenHashSet<>(),
           new HashMap<>(),
           new IdentityHashMap<>(),
           new IdentityHashMap<>(),
@@ -347,9 +348,9 @@ public class HumanRewritingFlags {
           new IdentityHashMap<>(),
           new IdentityHashMap<>(),
           new IdentityHashMap<>(),
-          Sets.newIdentityHashSet(),
+          new ReferenceOpenHashSet<>(),
           new IdentityHashMap<>(),
-          Sets.newIdentityHashSet(),
+          new ReferenceOpenHashSet<>(),
           new IdentityHashMap<>(),
           new IdentityHashMap<>());
     }
@@ -394,10 +395,10 @@ public class HumanRewritingFlags {
       this.apiGenericTypesConversion = new IdentityHashMap<>(apiConversionCollection);
       this.legacyBackport = new IdentityHashMap<>(backportCoreLibraryMember);
       this.customConversions = new IdentityHashMap<>(customConversions);
-      this.dontRetarget = Sets.newIdentityHashSet();
+      this.dontRetarget = new ReferenceOpenHashSet<>();
       this.dontRetarget.addAll(dontRetargetLibMember);
       this.wrapperConversions = new IdentityHashMap<>(wrapperConversions);
-      this.neverOutlineApi = Sets.newIdentityHashSet();
+      this.neverOutlineApi = new ReferenceOpenHashSet<>();
       this.neverOutlineApi.addAll(neverOutlineApi);
       this.amendLibraryMethod = new IdentityHashMap<>(amendLibraryMethod);
       this.amendLibraryField = new IdentityHashMap<>(amendLibraryField);

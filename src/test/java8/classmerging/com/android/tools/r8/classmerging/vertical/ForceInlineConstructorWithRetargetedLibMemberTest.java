@@ -5,7 +5,7 @@ package com.android.tools.r8.classmerging.vertical;
 
 import static com.android.tools.r8.desugar.desugaredlibrary.test.CompilationSpecification.R8_L8DEBUG;
 import static com.android.tools.r8.desugar.desugaredlibrary.test.LibraryDesugaringSpecification.getJdk8Jdk11;
-import static com.android.tools.r8.utils.codeinspector.Matchers.isAbsentIf;
+import static com.android.tools.r8.utils.codeinspector.Matchers.isAbsent;
 import static com.android.tools.r8.utils.codeinspector.Matchers.isPresent;
 import static org.hamcrest.MatcherAssert.assertThat;
 
@@ -53,18 +53,11 @@ public class ForceInlineConstructorWithRetargetedLibMemberTest extends Desugared
         .enableInliningAnnotations()
         // Arrays#stream was introduced in API 24.
         .addVerticallyMergedClassesInspector(
-            inspector ->
-                inspector
-                    .applyIf(
-                        parameters.canUseDefaultAndStaticInterfaceMethods(),
-                        i -> i.assertMergedIntoSubtype(A.class))
-                    .assertNoOtherClassesMerged())
+            inspector -> inspector.assertMergedIntoSubtype(A.class).assertNoOtherClassesMerged())
         .compile()
         .inspect(
             inspector -> {
-              assertThat(
-                  inspector.clazz(A.class),
-                  isAbsentIf(parameters.canUseDefaultAndStaticInterfaceMethods()));
+              assertThat(inspector.clazz(A.class), isAbsent());
               assertThat(inspector.clazz(B.class), isPresent());
             });
   }

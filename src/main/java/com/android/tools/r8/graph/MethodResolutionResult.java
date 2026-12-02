@@ -24,10 +24,9 @@ import com.android.tools.r8.utils.internal.Box;
 import com.android.tools.r8.utils.internal.ConsumerUtils;
 import com.android.tools.r8.utils.internal.ListUtils;
 import com.android.tools.r8.utils.internal.OptionalBool;
-import com.android.tools.r8.utils.internal.SetUtils;
 import com.android.tools.r8.utils.internal.exceptions.Unreachable;
 import com.google.common.collect.Iterables;
-import com.google.common.collect.Sets;
+import it.unimi.dsi.fastutil.objects.ReferenceOpenHashSet;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Collections;
@@ -1764,7 +1763,7 @@ public abstract class MethodResolutionResult
           new ArrayList<>();
       List<SingleLibraryResolutionResult> libraryResults = new ArrayList<>();
       List<FailedResolutionResult> failedResults = new ArrayList<>();
-      Set<NoSuchMethodResult> noSuchMethodResults = Sets.newIdentityHashSet();
+      Set<NoSuchMethodResult> noSuchMethodResults = new ReferenceOpenHashSet<>();
       allResults.forEach(
           otherResult -> {
             otherResult.visitMethodResolutionResults(
@@ -1838,7 +1837,7 @@ public abstract class MethodResolutionResult
     @SuppressWarnings("ReferenceEquality")
     private NoSuchMethodResult mergeNoSuchMethodErrors(
         Set<NoSuchMethodResult> noSuchMethodErrors, Collection<DexType> typesCausingErrorsHere) {
-      Set<DexType> typesCausingError = SetUtils.newIdentityHashSet(typesCausingErrorsHere);
+      Set<DexType> typesCausingError = new ReferenceOpenHashSet<>(typesCausingErrorsHere);
       noSuchMethodErrors.forEach(
           failedResolutionResult -> {
             assert failedResolutionResult == NoSuchMethodResult.INSTANCE

@@ -7,7 +7,7 @@ import com.android.tools.r8.graph.DexProgramClass;
 import com.android.tools.r8.graph.DexType;
 import com.android.tools.r8.graph.lens.GraphLens;
 import com.android.tools.r8.utils.internal.SetUtils;
-import com.google.common.collect.Sets;
+import it.unimi.dsi.fastutil.objects.ReferenceOpenHashSet;
 import java.util.Set;
 
 public class SmallMethodInlinerResult {
@@ -15,7 +15,7 @@ public class SmallMethodInlinerResult {
   public Set<DexType> classesWithFullyInlinedInstanceInitializers;
 
   public SmallMethodInlinerResult() {
-    this(Sets.newIdentityHashSet());
+    this(new ReferenceOpenHashSet<>());
   }
 
   public SmallMethodInlinerResult(Set<DexType> classesWithFullyInlinedInstanceInitializers) {
@@ -32,7 +32,7 @@ public class SmallMethodInlinerResult {
 
   public SmallMethodInlinerResult rewrittenWithLens(GraphLens lens, GraphLens appliedLens) {
     return new SmallMethodInlinerResult(
-        SetUtils.mapIdentityHashSet(
+        SetUtils.mapReferenceOpenHashSet(
             classesWithFullyInlinedInstanceInitializers,
             type -> lens.lookupClassType(type, appliedLens)));
   }

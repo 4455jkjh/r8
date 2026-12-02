@@ -30,15 +30,14 @@ import com.android.tools.r8.synthesis.SyntheticNaming;
 import com.android.tools.r8.utils.DescriptorUtils;
 import com.android.tools.r8.utils.internal.ArrayUtils;
 import com.android.tools.r8.utils.internal.ListUtils;
-import com.android.tools.r8.utils.internal.SetUtils;
 import com.android.tools.r8.utils.internal.exceptions.Unreachable;
 import com.google.common.collect.BiMap;
 import com.google.common.collect.HashBiMap;
 import com.google.common.collect.ImmutableList;
 import com.google.common.collect.ImmutableMap;
 import com.google.common.collect.ImmutableSet;
-import com.google.common.collect.Sets;
 import it.unimi.dsi.fastutil.ints.Int2ReferenceArrayMap;
+import it.unimi.dsi.fastutil.objects.ReferenceOpenHashSet;
 import java.util.ArrayDeque;
 import java.util.Arrays;
 import java.util.Collection;
@@ -89,7 +88,7 @@ public class DexItemFactory {
       "Lcom/android/tools/r8/annotations/LambdaMethod;";
 
   /** Set of types that may be synthesized during compilation. */
-  private final Set<DexType> possibleCompilerSynthesizedTypes = Sets.newIdentityHashSet();
+  private final Set<DexType> possibleCompilerSynthesizedTypes = new ReferenceOpenHashSet<>();
 
   private Map<DexString, DexString> markers = new ConcurrentHashMap<>();
 
@@ -1065,9 +1064,9 @@ public class DexItemFactory {
           .build();
 
   public final Set<DexMethod> boxPrimitiveMethods =
-      SetUtils.newIdentityHashSet(boxedValueOfMethods());
+      new ReferenceOpenHashSet<>(boxedValueOfMethods());
   public final Set<DexMethod> unboxPrimitiveMethods =
-      SetUtils.newIdentityHashSet(unboxPrimitiveMethod.values());
+      new ReferenceOpenHashSet<>(unboxPrimitiveMethod.values());
 
   private DexMethod createUnboxMethod(DexType primitiveType, DexString unboxMethodName) {
     DexProto proto = createProto(primitiveType);
@@ -4887,7 +4886,7 @@ public class DexItemFactory {
         Set<DexType> usedExtraTypes) {
       this.protoWithoutExtraType = protoWithoutExtraType;
       this.extraTypeSupplier = extraTypeSupplier;
-      this.usedExtraTypes = SetUtils.newIdentityHashSet(usedExtraTypes);
+      this.usedExtraTypes = new ReferenceOpenHashSet<>(usedExtraTypes);
     }
 
     DexProto createProto() {

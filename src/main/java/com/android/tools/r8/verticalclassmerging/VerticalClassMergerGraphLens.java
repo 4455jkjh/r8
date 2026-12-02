@@ -36,8 +36,8 @@ import com.android.tools.r8.utils.internal.collections.BidirectionalOneToOneMap;
 import com.android.tools.r8.utils.internal.collections.MutableBidirectionalManyToOneRepresentativeMap;
 import com.android.tools.r8.utils.internal.collections.MutableBidirectionalOneToOneMap;
 import com.google.common.collect.Iterables;
-import com.google.common.collect.Sets;
 import com.google.common.collect.Streams;
+import it.unimi.dsi.fastutil.objects.ReferenceOpenHashSet;
 import java.util.Collection;
 import java.util.Collections;
 import java.util.IdentityHashMap;
@@ -433,7 +433,7 @@ public class VerticalClassMergerGraphLens extends ClassMergerGraphLens {
     private final Map<DexMethod, DexMethod> pendingExtraNewMethodSignatureUpdates =
         new IdentityHashMap<>();
 
-    private final Set<DexMethod> staticizedMethods = Sets.newIdentityHashSet();
+    private final Set<DexMethod> staticizedMethods = new ReferenceOpenHashSet<>();
     private final Map<DexMethod, DexMethod> pendingStaticizedMethodUpdates =
         new IdentityHashMap<>();
 

@@ -164,21 +164,28 @@ public class TwrCloseResourceDuplicationTest extends TestBase {
                     syntheticItems
                         .syntheticApiOutlineClass(Reference.classFromTypeName(BAR), 0)
                         .getTypeName());
+                classOutputWithSynthetics.add(
+                    syntheticItems
+                        .syntheticTwrCloseResourceClass(Reference.classFromTypeName(BAR), 1)
+                        .getTypeName());
                 assertEquals(classOutputWithSynthetics, foundClasses);
               } else {
                 Set<String> classOutputWithSynthetics = new HashSet<>(nonSyntheticClassOutput);
-                if (parameters.getApiLevel().isLessThan(AndroidApiLevel.N)) {
-                  // Above N, the forwarder is inlined in the dispatcher.
+                boolean hasApiOutline = parameters.getApiLevel().isLessThan(AndroidApiLevel.N);
+                if (hasApiOutline) {
+                  // Above N, ExecutorServiceMethods#closeExecutorService does not reference
+                  // ForkJoinPool#commonPool(). Below N, ForkJoinPool#commonPool() is outlined, and
+                  // the forwarder is inlined in the dispatcher.
                   classOutputWithSynthetics.add(
                       syntheticItems
-                          .syntheticAutoCloseableForwarderClass(Reference.classFromTypeName(BAR), 1)
+                          .syntheticApiOutlineClass(Reference.classFromTypeName(BAR), 0)
                           .getTypeName());
                 }
                 if (!parameters.corelibWithExecutorServiceImplementingAutoClosable()) {
                   classOutputWithSynthetics.add(
                       syntheticItems
                           .syntheticAutoCloseableDispatcherClass(
-                              Reference.classFromTypeName(BAR), 0)
+                              Reference.classFromTypeName(BAR), hasApiOutline ? 1 : 0)
                           .getTypeName());
                 }
                 assertEquals(classOutputWithSynthetics, foundClasses);

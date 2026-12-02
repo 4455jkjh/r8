@@ -23,6 +23,7 @@ import com.android.tools.r8.utils.ClassReferenceUtils;
 import com.android.tools.r8.utils.internal.SetUtils;
 import com.android.tools.r8.utils.internal.StringUtils;
 import com.google.common.collect.Sets;
+import it.unimi.dsi.fastutil.objects.ReferenceOpenHashSet;
 import java.util.Arrays;
 import java.util.Collection;
 import java.util.HashSet;
@@ -61,7 +62,7 @@ public class HorizontallyMergedClassesInspector {
     Set<Set<DexType>> mergeGroups = Sets.newLinkedHashSet();
     forEachMergeGroup(
         (sources, target) -> {
-          Set<DexType> mergeGroup = SetUtils.newIdentityHashSet(sources);
+          Set<DexType> mergeGroup = new ReferenceOpenHashSet<>(sources);
           mergeGroup.add(target);
           mergeGroups.add(mergeGroup);
         });
@@ -75,7 +76,7 @@ public class HorizontallyMergedClassesInspector {
   public Set<DexType> getNonRepackagedSourcesForNonRepackagedClass(DexType clazz) {
     DexType repackagedClass = getRepackagedType(clazz);
     Set<DexType> repackagedSources = horizontallyMergedClasses.getSourcesFor(repackagedClass);
-    return SetUtils.mapIdentityHashSet(repackagedSources, this::getNonRepackagedType);
+    return SetUtils.mapReferenceOpenHashSet(repackagedSources, this::getNonRepackagedType);
   }
 
   public ClassReference getTarget(ClassReference classReference) {

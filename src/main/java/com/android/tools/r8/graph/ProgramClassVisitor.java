@@ -3,7 +3,7 @@
 // BSD-style license that can be found in the LICENSE file.
 package com.android.tools.r8.graph;
 
-import com.google.common.collect.Sets;
+import it.unimi.dsi.fastutil.objects.ReferenceOpenHashSet;
 import java.util.Set;
 
 /**
@@ -28,7 +28,7 @@ public abstract class ProgramClassVisitor {
 
   final AppView<?> appView;
 
-  private final Set<DexProgramClass> visited = Sets.newIdentityHashSet();
+  private final Set<DexProgramClass> visited = new ReferenceOpenHashSet<>();
 
   protected ProgramClassVisitor(AppView<?> appView) {
     this.appView = appView;

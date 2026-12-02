@@ -28,7 +28,7 @@ import com.android.tools.r8.utils.AndroidApiLevel;
 import com.android.tools.r8.utils.InternalOptions;
 import com.google.common.collect.ImmutableList;
 import com.google.common.collect.ImmutableSet;
-import com.google.common.collect.Sets;
+import it.unimi.dsi.fastutil.objects.ReferenceOpenHashSet;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
@@ -140,8 +140,8 @@ public class PartialDesugaringTest extends DesugaredLibraryTestBase {
 
     for (AndroidApiLevel api : getRelevantApiLevels()) {
 
-      Set<DexMethod> localMethodFailures = Sets.newIdentityHashSet();
-      Set<DexField> localFieldFailures = Sets.newIdentityHashSet();
+      Set<DexMethod> localMethodFailures = new ReferenceOpenHashSet<>();
+      Set<DexField> localFieldFailures = new ReferenceOpenHashSet<>();
 
       supportedClasses.forEachClass(
           supportedClass -> {

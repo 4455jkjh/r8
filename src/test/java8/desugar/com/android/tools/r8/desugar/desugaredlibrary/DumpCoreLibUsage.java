@@ -20,7 +20,7 @@ import com.android.tools.r8.utils.AndroidApp;
 import com.android.tools.r8.utils.InternalOptions;
 import com.android.tools.r8.utils.Reporter;
 import com.android.tools.r8.utils.timing.Timing;
-import com.google.common.collect.Sets;
+import it.unimi.dsi.fastutil.objects.ReferenceOpenHashSet;
 import java.io.IOException;
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -68,7 +68,7 @@ public class DumpCoreLibUsage {
         new ApplicationReader(input, new InternalOptions(factory, new Reporter()), Timing.empty())
             .readDirectSingleThreaded();
 
-    Set<DexReference> found = Sets.newIdentityHashSet();
+    Set<DexReference> found = new ReferenceOpenHashSet<>();
     found.addAll(filter);
 
     for (DexLibraryClass libraryClass : dexApplication.libraryClasses()) {

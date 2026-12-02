@@ -14,7 +14,7 @@ import com.android.tools.r8.shaking.KeepMethodInfo;
 import com.android.tools.r8.utils.InternalOptions;
 import com.android.tools.r8.utils.collections.DexMethodSignatureBiMap;
 import com.android.tools.r8.utils.collections.DexMethodSignatureSet;
-import com.google.common.collect.Sets;
+import it.unimi.dsi.fastutil.objects.ReferenceOpenHashSet;
 import java.util.Set;
 
 public class AccessModifierNamingState {
@@ -39,7 +39,7 @@ public class AccessModifierNamingState {
       NonProgramMethodsCollection nonProgramMethodsCollection) {
     DexMethodSignatureBiMap<DexMethodSignature> reservedSignatures =
         new DexMethodSignatureBiMap<>();
-    Set<ClasspathOrLibraryClass> seenNonProgramClasses = Sets.newIdentityHashSet();
+    Set<ClasspathOrLibraryClass> seenNonProgramClasses = new ReferenceOpenHashSet<>();
     for (DexProgramClass clazz : stronglyConnectedComponent) {
       // Reserve the signatures that are pinned in this class.
       clazz.forEachProgramMethodMatching(

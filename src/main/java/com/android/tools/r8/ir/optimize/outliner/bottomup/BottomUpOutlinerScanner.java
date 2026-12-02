@@ -54,7 +54,7 @@ import com.android.tools.r8.utils.internal.IterableUtils;
 import com.android.tools.r8.utils.internal.ListUtils;
 import com.android.tools.r8.utils.internal.collections.WorkList;
 import com.android.tools.r8.utils.timing.Timing;
-import com.google.common.collect.Sets;
+import it.unimi.dsi.fastutil.objects.ReferenceOpenHashSet;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collection;
@@ -316,7 +316,7 @@ public class BottomUpOutlinerScanner {
         return false;
       }
       WorkList<Value> aliases = WorkList.newIdentityWorkList(stringBuilderValue);
-      Set<Instruction> allUsers = Sets.newIdentityHashSet();
+      Set<Instruction> allUsers = new ReferenceOpenHashSet<>();
       while (aliases.hasNext()) {
         Value alias = aliases.next();
         if (alias.hasPhiUsers()) {

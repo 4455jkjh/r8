@@ -17,7 +17,7 @@ import com.android.tools.r8.utils.classhierarchy.MethodOverridesCollector;
 import com.android.tools.r8.utils.collections.ProgramMethodSet;
 import com.android.tools.r8.utils.internal.collections.BidirectionalManyToOneHashMap;
 import com.android.tools.r8.utils.internal.collections.MutableBidirectionalManyToOneMap;
-import com.google.common.collect.Sets;
+import it.unimi.dsi.fastutil.objects.ReferenceOpenHashSet;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.function.Predicate;
@@ -86,7 +86,7 @@ public abstract class CallSiteInformation {
     // inlining of the caller.
     private final MutableBidirectionalManyToOneMap<DexMethod, DexMethod> singleCallerMethods =
         BidirectionalManyToOneHashMap.newIdentityHashMap();
-    private final Set<DexMethod> multiCallerInlineCandidates = Sets.newIdentityHashSet();
+    private final Set<DexMethod> multiCallerInlineCandidates = new ReferenceOpenHashSet<>();
     private final Set<DexMethod> noSingleCallerInliningInto = ConcurrentHashMap.newKeySet();
 
     CallGraphBasedCallSiteInformation(

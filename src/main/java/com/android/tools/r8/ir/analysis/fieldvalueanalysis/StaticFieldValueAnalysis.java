@@ -7,6 +7,7 @@ package com.android.tools.r8.ir.analysis.fieldvalueanalysis;
 import static com.android.tools.r8.ir.code.Opcodes.ARRAY_PUT;
 import static com.android.tools.r8.ir.code.Opcodes.ASSUME;
 import static com.android.tools.r8.ir.code.Opcodes.INVOKE_DIRECT;
+import static com.android.tools.r8.ir.code.Opcodes.NEW_ARRAY_FILLED;
 import static com.android.tools.r8.ir.code.Opcodes.RETURN;
 import static com.android.tools.r8.ir.code.Opcodes.STATIC_PUT;
 
@@ -292,9 +293,11 @@ public class StaticFieldValueAnalysis extends FieldValueAnalysis {
       }
       return null;
     }
+    computedValues.put(value, UnknownValue.getInstance());
     SingleFieldValue singleFieldValue = internalComputeSingleEnumFieldValueForValuesArray(value);
-    computedValues.put(
-        value, singleFieldValue == null ? UnknownValue.getInstance() : singleFieldValue);
+    if (singleFieldValue != null) {
+      computedValues.put(value, singleFieldValue);
+    }
     return singleFieldValue;
   }
 
@@ -586,6 +589,16 @@ public class StaticFieldValueAnalysis extends FieldValueAnalysis {
           InvokeDirect invoke = user.asInvokeDirect();
           if (!appView.dexItemFactory().isConstructor(invoke.getInvokedMethod())
               || invoke.getReceiver() != value) {
+            return null;
+          }
+          break;
+
+        case NEW_ARRAY_FILLED:
+          // Check that this is assigning the enum into the enum values array. NewArrayFilled
+          // extends Invoke and may lack an out-value if its result is unused (e.g., cleared by
+          // DeadCodeRemover when the array allocation can throw, or DEX without move-result).
+          NewArrayFilled newArrayFilled = user.asNewArrayFilled();
+          if (!newArrayFilled.hasOutValue() || !isEnumValuesArray(newArrayFilled.outValue())) {
             return null;
           }
           break;

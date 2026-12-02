@@ -55,7 +55,7 @@ import com.android.tools.r8.utils.InternalOptions.InlinerOptions;
 import com.android.tools.r8.utils.internal.BooleanUtils;
 import com.android.tools.r8.utils.internal.exceptions.Unreachable;
 import com.android.tools.r8.utils.timing.Timing;
-import com.google.common.collect.Sets;
+import it.unimi.dsi.fastutil.objects.ReferenceOpenHashSet;
 import java.util.ArrayList;
 import java.util.BitSet;
 import java.util.List;
@@ -940,8 +940,8 @@ public class DefaultInliningOracle implements InliningOracle {
       return false;
     }
 
-    Set<DexType> constantMonitorEnterValues = Sets.newIdentityHashSet();
-    Set<Value> nonConstantMonitorEnterValues = Sets.newIdentityHashSet();
+    Set<DexType> constantMonitorEnterValues = new ReferenceOpenHashSet<>();
+    Set<Value> nonConstantMonitorEnterValues = new ReferenceOpenHashSet<>();
     collectAllMonitorEnterValues(code, constantMonitorEnterValues, nonConstantMonitorEnterValues);
     if (constantMonitorEnterValues.isEmpty() && nonConstantMonitorEnterValues.isEmpty()) {
       return false;

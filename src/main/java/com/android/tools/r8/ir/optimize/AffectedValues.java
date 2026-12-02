@@ -13,9 +13,8 @@ import com.android.tools.r8.ir.code.BasicBlock;
 import com.android.tools.r8.ir.code.IRCode;
 import com.android.tools.r8.ir.code.Instruction;
 import com.android.tools.r8.ir.code.Value;
-import com.android.tools.r8.utils.internal.SetUtils;
 import com.google.common.collect.ImmutableSet;
-import com.google.common.collect.Sets;
+import it.unimi.dsi.fastutil.objects.ReferenceOpenHashSet;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Iterator;
@@ -31,11 +30,11 @@ public class AffectedValues implements Set<Value> {
   private final Set<Value> affectedValues;
 
   public AffectedValues() {
-    this(Sets.newIdentityHashSet());
+    this(new ReferenceOpenHashSet<>());
   }
 
   public AffectedValues(int capacity) {
-    this(SetUtils.newIdentityHashSet(capacity));
+    this(new ReferenceOpenHashSet<>(capacity));
   }
 
   private AffectedValues(Set<Value> affectedValues) {

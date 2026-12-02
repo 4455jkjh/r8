@@ -6,15 +6,15 @@ package com.android.tools.r8.libanalyzer.utils;
 import com.android.tools.r8.libanalyzer.proto.LibraryAnalyzerResult;
 import com.android.tools.r8.threading.ThreadingModule;
 import com.android.tools.r8.threading.ThreadingModuleLoader;
-import com.android.tools.r8.utils.AndroidApiLevel;
 import com.android.tools.r8.utils.Reporter;
+import com.android.tools.r8.utils.UncheckedApiLevel;
 import java.nio.file.Path;
 import java.util.function.Consumer;
 
 public class LibraryAnalyzerOptions {
 
   public final Path keepRadiusDataOutputPath;
-  public final AndroidApiLevel minApiLevel;
+  public final UncheckedApiLevel minApiLevel;
   public final Consumer<LibraryAnalyzerResult> outputConsumer;
   public final Reporter reporter;
   public final int threadCount;
@@ -23,7 +23,7 @@ public class LibraryAnalyzerOptions {
 
   public LibraryAnalyzerOptions(
       Path keepRadiusDataOutputPath,
-      AndroidApiLevel minApiLevel,
+      UncheckedApiLevel minApiLevel,
       Consumer<LibraryAnalyzerResult> outputConsumer,
       Reporter reporter,
       int threadCount) {

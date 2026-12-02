@@ -42,12 +42,12 @@ import com.android.tools.r8.utils.internal.TriFunction;
 import com.android.tools.r8.utils.internal.TriPredicate;
 import com.android.tools.r8.utils.timing.Timing;
 import com.google.common.collect.Iterables;
-import com.google.common.collect.Sets;
 import it.unimi.dsi.fastutil.ints.IntArrayList;
 import it.unimi.dsi.fastutil.ints.IntList;
 import it.unimi.dsi.fastutil.ints.IntListIterator;
 import it.unimi.dsi.fastutil.objects.Reference2BooleanMap;
 import it.unimi.dsi.fastutil.objects.Reference2BooleanOpenHashMap;
+import it.unimi.dsi.fastutil.objects.ReferenceOpenHashSet;
 import java.util.ArrayList;
 import java.util.BitSet;
 import java.util.IdentityHashMap;
@@ -584,7 +584,7 @@ public class AssumeInserter {
   }
 
   private void materializeAssumeInstructions(IRCode code, AssumedValues assumedValues) {
-    Set<Value> affectedValues = Sets.newIdentityHashSet();
+    Set<Value> affectedValues = new ReferenceOpenHashSet<>();
     Map<BasicBlock, Map<Instruction, List<Instruction>>> pendingInsertions =
         new IdentityHashMap<>();
 
@@ -949,7 +949,7 @@ public class AssumeInserter {
           new LinkedHashMap<>();
 
       // Used to avoid unnecessary block splitting during phase 1.
-      private final Set<Value> nonNullValuesKnownToDominateAllUsers = Sets.newIdentityHashSet();
+      private final Set<Value> nonNullValuesKnownToDominateAllUsers = new ReferenceOpenHashSet<>();
 
       private void updateAssumedValueInfo(
           Instruction instruction,
@@ -1064,7 +1064,7 @@ public class AssumeInserter {
 
       private final Value assumedValue;
 
-      private final Set<Instruction> dominatedUsers = Sets.newIdentityHashSet();
+      private final Set<Instruction> dominatedUsers = new ReferenceOpenHashSet<>();
       private final Map<Phi, IntList> dominatedPhiUsers = new IdentityHashMap<>();
 
       private Builder(Value assumedValue) {

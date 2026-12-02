@@ -39,9 +39,8 @@ import com.android.tools.r8.ir.optimize.info.initializer.InstanceInitializerInfo
 import com.android.tools.r8.shaking.AppInfoWithLiveness;
 import com.android.tools.r8.utils.InternalOptions;
 import com.android.tools.r8.utils.internal.ObjectUtils;
-import com.android.tools.r8.utils.internal.SetUtils;
 import com.android.tools.r8.utils.internal.collections.WorkList;
-import com.google.common.collect.Sets;
+import it.unimi.dsi.fastutil.objects.ReferenceOpenHashSet;
 import java.util.ArrayDeque;
 import java.util.Deque;
 import java.util.IdentityHashMap;
@@ -114,8 +113,8 @@ public class ValueMayDependOnEnvironmentAnalysis {
   @SuppressWarnings("ReferenceEquality")
   public boolean anyValueMayDependOnEnvironment(Iterable<Value> values) {
     ValueGraph graph = new ValueGraph();
-    Set<Instruction> consumedInstructions = Sets.newIdentityHashSet();
-    Set<Value> mutableValues = Sets.newIdentityHashSet();
+    Set<Instruction> consumedInstructions = new ReferenceOpenHashSet<>();
+    Set<Value> mutableValues = new ReferenceOpenHashSet<>();
     WorkList<Value> worklist = WorkList.newIdentityWorkList(values);
     while (worklist.hasNext()) {
       Value value = worklist.next();
@@ -140,9 +139,9 @@ public class ValueMayDependOnEnvironmentAnalysis {
     // once.
     graph.mergeStronglyConnectedComponents();
 
-    Set<Node> nodesDependentOnEnvironment = SetUtils.newIdentityHashSet(graph.getNodes());
+    Set<Node> nodesDependentOnEnvironment = new ReferenceOpenHashSet<>(graph.getNodes());
     while (!nodesDependentOnEnvironment.isEmpty()) {
-      Set<Node> newNodesIndependentOfEnvironment = Sets.newIdentityHashSet();
+      Set<Node> newNodesIndependentOfEnvironment = new ReferenceOpenHashSet<>();
       for (Node node : nodesDependentOnEnvironment) {
         boolean isDependentOfEnvironment =
             node.hasSuccessorThatMatches(
@@ -337,7 +336,7 @@ public class ValueMayDependOnEnvironmentAnalysis {
       return false;
     }
     IRCode helperCode = singleTarget.buildIR(appView, MethodConversionOptions.nonConverting());
-    Set<Value> valuesRequiredToBeIndependentOfEnvironment = Sets.newIdentityHashSet();
+    Set<Value> valuesRequiredToBeIndependentOfEnvironment = new ReferenceOpenHashSet<>();
     if (helperCode.controlFlowMayDependOnEnvironment(
         valuesRequiredToBeIndependentOfEnvironment::add)) {
       return false;
@@ -463,7 +462,7 @@ public class ValueMayDependOnEnvironmentAnalysis {
 
   private boolean anyValueMayBeMutatedBeforeMethodExit(
       Set<Value> values, Set<Instruction> whitelist) {
-    Set<BasicBlock> initialBlocks = Sets.newIdentityHashSet();
+    Set<BasicBlock> initialBlocks = new ReferenceOpenHashSet<>();
     for (Value value : values) {
       assert !value.isPhi();
       initialBlocks.add(value.definition.getBlock());
@@ -552,7 +551,7 @@ public class ValueMayDependOnEnvironmentAnalysis {
     private static final TrackedValuesState EMPTY = new TrackedValuesState();
 
     boolean hasTrackedValueEscaped;
-    Set<Value> trackedValues = Sets.newIdentityHashSet();
+    Set<Value> trackedValues = new ReferenceOpenHashSet<>();
 
     public static TrackedValuesState empty() {
       return EMPTY;

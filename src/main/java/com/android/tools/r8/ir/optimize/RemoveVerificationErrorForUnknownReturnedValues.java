@@ -26,7 +26,7 @@ import com.android.tools.r8.synthesis.SyntheticItems;
 import com.android.tools.r8.utils.AndroidApiLevel;
 import com.android.tools.r8.utils.internal.collections.WorkList;
 import com.android.tools.r8.utils.timing.Timing;
-import com.google.common.collect.Sets;
+import it.unimi.dsi.fastutil.objects.ReferenceOpenHashSet;
 import java.util.Collections;
 import java.util.Set;
 
@@ -127,8 +127,8 @@ public class RemoveVerificationErrorForUnknownReturnedValues {
     if (computedReturnApiLevel.isUnknownApiLevel()) {
       return Collections.emptySet();
     }
-    Set<Value> seenSet = Sets.newIdentityHashSet();
-    Set<Return> returnsOfInterest = Sets.newIdentityHashSet();
+    Set<Value> seenSet = new ReferenceOpenHashSet<>();
+    Set<Return> returnsOfInterest = new ReferenceOpenHashSet<>();
     code.computeNormalExitBlocks()
         .forEach(
             basicBlock -> {

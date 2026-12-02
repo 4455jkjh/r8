@@ -33,7 +33,7 @@ import com.android.tools.r8.utils.internal.collections.Pair;
 import com.android.tools.r8.utils.timing.Timing;
 import com.google.common.collect.ImmutableList;
 import com.google.common.collect.ImmutableSet;
-import com.google.common.collect.Sets;
+import it.unimi.dsi.fastutil.objects.ReferenceOpenHashSet;
 import java.io.IOException;
 import java.util.IdentityHashMap;
 import java.util.List;
@@ -139,7 +139,7 @@ public class DesugaredLibraryInvokeAllResolveTest extends DesugaredLibraryTestBa
                 AppInfo.createInitialAppInfo(
                     finalApp, GlobalSyntheticsStrategy.forNonSynthesizing()))
             .appInfoForDesugaring();
-    Set<DexMethod> backports = Sets.newIdentityHashSet();
+    Set<DexMethod> backports = new ReferenceOpenHashSet<>();
     BackportedMethodRewriter.generateListOfBackportedMethodsAndFields(
         libHolder, options, backports::add, f -> {});
     Map<DexMethod, Object> failures = new IdentityHashMap<>();

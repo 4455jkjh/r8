@@ -11,7 +11,7 @@ import com.android.tools.r8.ir.analysis.proto.schema.ProtoFieldTypeFactory;
 import com.android.tools.r8.shaking.AppInfoWithLiveness;
 import com.android.tools.r8.utils.StringDiagnostic;
 import com.android.tools.r8.utils.internal.AssertionUtils;
-import com.google.common.collect.Sets;
+import it.unimi.dsi.fastutil.objects.ReferenceOpenHashSet;
 import java.util.Set;
 
 public class ProtoShrinker {
@@ -25,7 +25,7 @@ public class ProtoShrinker {
   public final ProtoEnumSwitchMapRemover protoEnumSwitchMapRemover;
   public final ProtoReferences references;
 
-  private Set<DexType> deadProtoTypes = Sets.newIdentityHashSet();
+  private Set<DexType> deadProtoTypes = new ReferenceOpenHashSet<>();
 
   public ProtoShrinker(AppView<AppInfoWithLiveness> appView, ProtoReferences references) {
     ProtoFieldTypeFactory factory = new ProtoFieldTypeFactory();

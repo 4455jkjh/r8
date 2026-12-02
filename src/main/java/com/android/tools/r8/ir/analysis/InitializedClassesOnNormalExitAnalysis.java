@@ -23,7 +23,7 @@ import com.android.tools.r8.ir.code.InvokeMethod;
 import com.android.tools.r8.ir.code.NewInstance;
 import com.android.tools.r8.ir.code.NewUnboxedEnumInstance;
 import com.android.tools.r8.shaking.AppInfoWithLiveness;
-import com.google.common.collect.Sets;
+import it.unimi.dsi.fastutil.objects.ReferenceOpenHashSet;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
@@ -58,7 +58,7 @@ public class InitializedClassesOnNormalExitAnalysis {
 
     private final AppView<AppInfoWithLiveness> appView;
     private final ProgramMethod context;
-    private final Set<DexType> initializedClassesOnNormalExit = Sets.newIdentityHashSet();
+    private final Set<DexType> initializedClassesOnNormalExit = new ReferenceOpenHashSet<>();
 
     Visitor(AppView<AppInfoWithLiveness> appView, ProgramMethod context) {
       this.appView = appView;

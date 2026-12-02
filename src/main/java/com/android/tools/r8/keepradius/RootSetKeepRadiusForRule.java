@@ -8,7 +8,7 @@ import com.android.tools.r8.graph.DexMethod;
 import com.android.tools.r8.graph.DexType;
 import com.android.tools.r8.shaking.ProguardKeepRuleBase;
 import com.android.tools.r8.utils.internal.ListUtils;
-import com.google.common.collect.Sets;
+import it.unimi.dsi.fastutil.objects.ReferenceOpenHashSet;
 import java.util.Collection;
 import java.util.Set;
 
@@ -16,9 +16,9 @@ public class RootSetKeepRadiusForRule {
 
   private final ProguardKeepRuleBase rule;
 
-  private final Set<DexType> matchedClasses = Sets.newIdentityHashSet();
-  private final Set<DexField> matchedFields = Sets.newIdentityHashSet();
-  private final Set<DexMethod> matchedMethods = Sets.newIdentityHashSet();
+  private final Set<DexType> matchedClasses = new ReferenceOpenHashSet<>();
+  private final Set<DexField> matchedFields = new ReferenceOpenHashSet<>();
+  private final Set<DexMethod> matchedMethods = new ReferenceOpenHashSet<>();
 
   RootSetKeepRadiusForRule(ProguardKeepRuleBase rule) {
     this.rule = rule;

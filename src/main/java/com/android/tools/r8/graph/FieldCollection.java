@@ -153,30 +153,19 @@ public class FieldCollection {
     return true;
   }
 
-  private synchronized void resetStaticFieldCaches() {
+  private void resetStaticFieldCaches() {
     cachedDefaultValuesForStaticFieldsMayTriggerAllocation = OptionalBool.unknown();
   }
 
   public boolean defaultValuesForStaticFieldsMayTriggerAllocation() {
     OptionalBool cached = cachedDefaultValuesForStaticFieldsMayTriggerAllocation;
-    if (!cached.isUnknown()) {
-      assert verifyCachedDefaultValuesForStaticFieldsMayTriggerAllocation();
-      return cached.isTrue();
+    if (cached.isUnknown()) {
+      cached = OptionalBool.of(computeDefaultValuesForStaticFieldsMayTriggerAllocation());
+      cachedDefaultValuesForStaticFieldsMayTriggerAllocation = cached;
+    } else {
+      assert cached.isTrue() == computeDefaultValuesForStaticFieldsMayTriggerAllocation();
     }
-    synchronized (this) {
-      cached = cachedDefaultValuesForStaticFieldsMayTriggerAllocation;
-      if (cached.isUnknown()) {
-        cached = OptionalBool.of(computeDefaultValuesForStaticFieldsMayTriggerAllocation());
-        cachedDefaultValuesForStaticFieldsMayTriggerAllocation = cached;
-      }
-      return cached.isTrue();
-    }
-  }
-
-  private synchronized boolean verifyCachedDefaultValuesForStaticFieldsMayTriggerAllocation() {
-    OptionalBool cached = cachedDefaultValuesForStaticFieldsMayTriggerAllocation;
-    return cached.isUnknown()
-        || cached.isTrue() == computeDefaultValuesForStaticFieldsMayTriggerAllocation();
+    return cached.isTrue();
   }
 
   private boolean computeDefaultValuesForStaticFieldsMayTriggerAllocation() {
@@ -221,10 +210,10 @@ public class FieldCollection {
     assert backing.verify();
   }
 
-  public synchronized void setStaticValue(DexEncodedField field, DexValue value) {
+  public void setStaticValue(DexEncodedField field, DexValue value) {
     assert verifyCorrectnessOfFieldHolder(field);
     field.setStaticValue(value);
-    cachedDefaultValuesForStaticFieldsMayTriggerAllocation = OptionalBool.unknown();
+    resetStaticFieldCaches();
   }
 
   public boolean hasInstanceFields() {

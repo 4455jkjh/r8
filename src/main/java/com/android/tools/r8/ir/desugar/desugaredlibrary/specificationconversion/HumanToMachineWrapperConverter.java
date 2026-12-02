@@ -17,7 +17,7 @@ import com.android.tools.r8.utils.MethodSignatureEquivalence;
 import com.google.common.base.Equivalence.Wrapper;
 import com.google.common.collect.ImmutableList;
 import com.google.common.collect.Iterables;
-import com.google.common.collect.Sets;
+import it.unimi.dsi.fastutil.objects.ReferenceOpenHashSet;
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.IdentityHashMap;
@@ -32,8 +32,8 @@ public class HumanToMachineWrapperConverter {
 
   private final MethodSignatureEquivalence equivalence = MethodSignatureEquivalence.get();
   private final AppInfoWithClassHierarchy appInfo;
-  private final Set<DexType> missingClasses = Sets.newIdentityHashSet();
-  private final Set<DexMethod> invalidMethods = Sets.newIdentityHashSet();
+  private final Set<DexType> missingClasses = new ReferenceOpenHashSet<>();
+  private final Set<DexMethod> invalidMethods = new ReferenceOpenHashSet<>();
 
   public HumanToMachineWrapperConverter(AppInfoWithClassHierarchy appInfo) {
     this.appInfo = appInfo;

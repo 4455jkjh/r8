@@ -43,9 +43,9 @@ import com.android.tools.r8.ir.conversion.PrimaryR8IRConverter;
 import com.android.tools.r8.ir.desugar.BackportedMethodRewriter;
 import com.android.tools.r8.ir.desugar.CfClassSynthesizerDesugaringCollection;
 import com.android.tools.r8.ir.desugar.CfClassSynthesizerDesugaringEventConsumer;
+import com.android.tools.r8.ir.desugar.R8BackendDesugaring;
 import com.android.tools.r8.ir.desugar.desugaredlibrary.DesugaredLibraryAmender;
 import com.android.tools.r8.ir.desugar.desugaredlibrary.PrefixRewritingNamingLens;
-import com.android.tools.r8.ir.desugar.desugaredlibrary.R8LibraryDesugaring;
 import com.android.tools.r8.ir.desugar.itf.InterfaceMethodRewriter;
 import com.android.tools.r8.ir.desugar.itf.PrivateInterfaceMethodStaticizer;
 import com.android.tools.r8.ir.desugar.records.RecordFieldValuesRewriter;
@@ -795,7 +795,7 @@ public class R8 {
 
       new NonStartupInStartupOutliner(appView).runIfNecessary(executorService, timing);
 
-      R8LibraryDesugaring.runIfNecessary(appView, executorService, timing);
+      R8BackendDesugaring.runIfNecessary(appView, executorService, timing);
 
       appView.withBottomUpOutliner(outliner -> outliner.runForR8(executorService, timing));
 

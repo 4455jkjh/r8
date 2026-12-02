@@ -93,6 +93,11 @@ def check_deterministic_debugging_changed(input_api, output_api, branch):
     return []
 
 
+def is_main_file(file):
+    local_path = file.LocalPath().replace('\\', '/')
+    return local_path.startswith('src/main/')
+
+
 def is_test_file(file):
     local_path = file.LocalPath()
     return fmt_diff.is_java_file(local_path) and '/test/' in local_path
@@ -145,6 +150,18 @@ def check_for_added_headful(input_api, output_api):
             results.append(
                 output_api.PresubmitError(
                     'Test call to enableHeadful\n%s:%s %s' %
+                    (file.LocalPath(), line_nr, line)))
+    return results
+
+
+def check_for_added_new_identity_hash_set(input_api, output_api):
+    results = []
+    for (file, line_nr, line) in input_api.RightHandSideLines():
+        if is_main_file(file) and 'newIdentityHashSet' in line:
+            results.append(
+                output_api.PresubmitError(
+                    'Use of newIdentityHashSet in src/main is not allowed '
+                    '(use ReferenceOpenHashSet instead)\n%s:%s %s' %
                     (file.LocalPath(), line_nr, line)))
     return results
 
@@ -280,6 +297,7 @@ def check_change(input_api, output_api):
     results.extend(check_for_added_allow_xxxxxx_messages(input_api, output_api))
     results.extend(check_for_added_partial_debug(input_api, output_api))
     results.extend(check_for_added_headful(input_api, output_api))
+    results.extend(check_for_added_new_identity_hash_set(input_api, output_api))
     results.extend(check_for_copyright(input_api, output_api))
     results.extend(check_lucicfg(input_api, output_api))
     return results

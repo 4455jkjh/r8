@@ -60,11 +60,11 @@ import com.android.tools.r8.utils.LebUtils;
 import com.android.tools.r8.utils.internal.IterableUtils;
 import com.android.tools.r8.utils.timing.Timing;
 import com.google.common.collect.ImmutableSet;
-import com.google.common.collect.Sets;
 import it.unimi.dsi.fastutil.objects.Object2IntLinkedOpenHashMap;
 import it.unimi.dsi.fastutil.objects.Object2IntMap;
 import it.unimi.dsi.fastutil.objects.Reference2IntLinkedOpenHashMap;
 import it.unimi.dsi.fastutil.objects.Reference2IntMap;
+import it.unimi.dsi.fastutil.objects.ReferenceOpenHashSet;
 import java.security.MessageDigest;
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -1752,7 +1752,7 @@ public class FileWriter {
 
   private class ProgramClassDependencyCollector extends ProgramClassVisitor {
 
-    private final Set<DexProgramClass> includedClasses = Sets.newIdentityHashSet();
+    private final Set<DexProgramClass> includedClasses = new ReferenceOpenHashSet<>();
 
     ProgramClassDependencyCollector(AppView<?> appView, DexProgramClass[] includedClasses) {
       super(appView);

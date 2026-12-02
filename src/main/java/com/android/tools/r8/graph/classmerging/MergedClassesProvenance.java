@@ -13,11 +13,11 @@ import com.android.tools.r8.horizontalclassmerging.HorizontalMergeGroup;
 import com.android.tools.r8.utils.InternalOptions;
 import com.android.tools.r8.utils.internal.IterableUtils;
 import com.android.tools.r8.utils.internal.ListUtils;
-import com.android.tools.r8.utils.internal.SetUtils;
 import com.android.tools.r8.utils.internal.exceptions.Unreachable;
 import com.android.tools.r8.verticalclassmerging.VerticallyMergedClasses;
 import it.unimi.dsi.fastutil.objects.Reference2IntMap;
 import it.unimi.dsi.fastutil.objects.Reference2IntOpenHashMap;
+import it.unimi.dsi.fastutil.objects.ReferenceOpenHashSet;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Collections;
@@ -465,7 +465,7 @@ public abstract class MergedClassesProvenance {
         return true;
       }
       Set<DexField> seenOrigins =
-          mergedFields.size() > 1 ? SetUtils.newIdentityHashSet(mergedFields.size()) : null;
+          mergedFields.size() > 1 ? new ReferenceOpenHashSet<>(mergedFields.size()) : null;
       for (Map.Entry<DexField, DexField> entry : mergedFields.entrySet()) {
         assert entry.getKey() != null;
         assert entry.getValue() != null;

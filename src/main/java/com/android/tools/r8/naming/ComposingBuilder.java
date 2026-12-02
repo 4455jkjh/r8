@@ -42,6 +42,7 @@ import it.unimi.dsi.fastutil.ints.Int2ReferenceMap;
 import it.unimi.dsi.fastutil.ints.Int2ReferenceOpenHashMap;
 import it.unimi.dsi.fastutil.ints.IntArrayList;
 import it.unimi.dsi.fastutil.ints.IntList;
+import it.unimi.dsi.fastutil.objects.ReferenceOpenHashSet;
 import java.io.IOException;
 import java.util.ArrayList;
 import java.util.Collection;
@@ -244,7 +245,7 @@ public class ComposingBuilder {
      * a result of that, we have to patch up the conditions when we compose new class mappings.
      */
     private final Set<RewriteFrameMappingInformation> rewriteFrameInformation =
-        Sets.newIdentityHashSet();
+        new ReferenceOpenHashSet<>();
 
     /** Map of newly added outline call site informations which do not require any rewriting. */
     private Map<ClassTypeNameAndMethodName, OutlineCallsiteMappingInformation>
@@ -836,8 +837,9 @@ public class ComposingBuilder {
           || computedOutlineInformation.outlineCallsiteMappingInformationToPatchUp.isEmpty()) {
         return composedRanges;
       }
-      Set<OutlineCallsiteMappingInformation> outlineCallSitesToRemove = Sets.newIdentityHashSet();
-      Set<OutlineMappingInformation> outlinesToRemove = Sets.newIdentityHashSet();
+      Set<OutlineCallsiteMappingInformation> outlineCallSitesToRemove =
+          new ReferenceOpenHashSet<>();
+      Set<OutlineMappingInformation> outlinesToRemove = new ReferenceOpenHashSet<>();
       // We patch up all ranges from top to bottom with the invariant that all at a given
       // index, all above have been updated correctly. We will do expansion of frames
       // when separating out single minified lines, but we keep the outline information
@@ -1532,7 +1534,7 @@ public class ComposingBuilder {
         List<MappingInformation> existingMappingInformation,
         Consumer<MappingInformation> consumer)
         throws MappingComposeException {
-      Set<MappingInformation> nonCompasableNewInfos = Sets.newIdentityHashSet();
+      Set<MappingInformation> nonCompasableNewInfos = new ReferenceOpenHashSet<>();
       for (MappingInformation existingInfo : existingMappingInformation) {
         boolean hasBeenComposed = false;
         for (MappingInformation newInfo : newMappingInformation) {

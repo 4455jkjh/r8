@@ -25,10 +25,10 @@ import com.android.tools.r8.utils.Reporter;
 import com.android.tools.r8.utils.internal.FileUtils;
 import com.android.tools.r8.utils.internal.StringUtils;
 import com.android.tools.r8.utils.timing.Timing;
-import com.google.common.collect.Sets;
 import com.google.common.hash.HashCode;
 import com.google.common.hash.Hashing;
 import it.unimi.dsi.fastutil.objects.Reference2IntOpenHashMap;
+import it.unimi.dsi.fastutil.objects.ReferenceOpenHashSet;
 import java.util.Collection;
 import java.util.HashMap;
 import java.util.HashSet;
@@ -320,7 +320,7 @@ public class VirtualFile {
 
     public final Map<String, DexString> shortyCache = new HashMap<>();
 
-    public final Set<DexProgramClass> classes = Sets.newIdentityHashSet();
+    public final Set<DexProgramClass> classes = new ReferenceOpenHashSet<>();
 
     // Store reference counter for fields, methods, types and strings.
     public final Reference2IntOpenHashMap<DexCallSite> callSites = new Reference2IntOpenHashMap<>();

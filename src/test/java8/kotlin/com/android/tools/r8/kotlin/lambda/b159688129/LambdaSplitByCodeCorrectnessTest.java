@@ -67,10 +67,15 @@ public class LambdaSplitByCodeCorrectnessTest extends KotlinTestBase {
             splitGroup,
             b ->
                 b.addOptionsModification(
-                    internalOptions ->
-                        // Setting inliningInstructionAllowance = 1 will force each switch branch to
-                        // contain an invoke instruction to a private method.
-                        internalOptions.inlinerOptions().inliningInstructionAllowance = 1))
+                    internalOptions -> {
+                      // Setting inliningInstructionAllowance = 1 will force each switch branch to
+                      // contain an invoke instruction to a private method. Disable multi-caller
+                      // inlining to prevent runSimple from being inlined into main despite the
+                      // reduced inlining allowance.
+                      internalOptions.inlinerOptions().inliningInstructionAllowance = 1;
+                      internalOptions.inlinerOptions().multiCallerInliningInstructionLimits =
+                          new int[0];
+                    }))
         .addHorizontallyMergedClassesInspector(
             inspector ->
                 inspector

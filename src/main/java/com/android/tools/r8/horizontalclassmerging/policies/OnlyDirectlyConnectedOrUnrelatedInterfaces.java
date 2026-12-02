@@ -165,7 +165,7 @@ public class OnlyDirectlyConnectedOrUnrelatedInterfaces extends MultiClassPolicy
         Set<DexProgramClass> superInterfaces,
         Set<DexProgramClass> subInterfaces) {
       this.group = new HorizontalMergeGroup(clazz);
-      this.members = SetUtils.newIdentityHashSet(clazz);
+      this.members = SetUtils.newReferenceOpenHashSet(clazz);
       this.superInterfaces = superInterfaces;
       this.subInterfaces = subInterfaces;
     }

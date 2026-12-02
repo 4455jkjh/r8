@@ -45,7 +45,7 @@ import com.android.tools.r8.utils.InternalOptions;
 import com.android.tools.r8.utils.ThreadUtils;
 import com.android.tools.r8.utils.timing.Timing;
 import com.google.common.collect.ImmutableSet;
-import com.google.common.collect.Sets;
+import it.unimi.dsi.fastutil.objects.ReferenceOpenHashSet;
 import java.io.IOException;
 import java.util.ArrayList;
 import java.util.Collection;
@@ -516,7 +516,7 @@ public class SupportedClassesGenerator {
   }
 
   private Set<DexMethod> getParallelMethods() {
-    Set<DexMethod> parallelMethods = Sets.newIdentityHashSet();
+    Set<DexMethod> parallelMethods = new ReferenceOpenHashSet<>();
     DexItemFactory factory = options.dexItemFactory();
     DexType streamType = factory.createType(factory.createString("Ljava/util/stream/Stream;"));
     DexMethod parallelMethod =

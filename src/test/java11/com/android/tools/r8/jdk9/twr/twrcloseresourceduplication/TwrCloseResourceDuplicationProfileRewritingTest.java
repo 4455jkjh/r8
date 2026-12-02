@@ -24,6 +24,7 @@ import com.android.tools.r8.utils.codeinspector.ClassSubject;
 import com.android.tools.r8.utils.codeinspector.CodeInspector;
 import com.android.tools.r8.utils.codeinspector.MethodSubject;
 import com.google.common.collect.ImmutableList;
+import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
 import org.junit.Test;
@@ -134,7 +135,7 @@ public class TwrCloseResourceDuplicationProfileRewritingTest
       ArtProfileInspector profileInspector,
       CodeInspector inspector,
       SyntheticItemsTestUtils syntheticItems) {
-    inspect(profileInspector, inspector, hasTwrCloseResourceSupport(true), syntheticItems);
+    inspect(profileInspector, inspector, hasTwrCloseResourceSupport(true), false, syntheticItems);
   }
 
   private void inspectR8(
@@ -145,6 +146,7 @@ public class TwrCloseResourceDuplicationProfileRewritingTest
         profileInspector,
         inspector,
         hasTwrCloseResourceSupport(parameters.isDexRuntime()),
+        true,
         syntheticItems);
   }
 
@@ -152,22 +154,27 @@ public class TwrCloseResourceDuplicationProfileRewritingTest
       ArtProfileInspector profileInspector,
       CodeInspector inspector,
       boolean hasTwrCloseResourceSupport,
+      boolean isR8,
       SyntheticItemsTestUtils syntheticItems) {
+    InternalOptions options = inspector.getApplication().options;
+    options.setMinApiLevel(parameters.getApiLevel());
+    boolean hasAutoCloseableForwarderApiOutlines =
+        isR8
+            && parameters.isDexRuntime()
+            && options.shouldDesugarAutoCloseable()
+            && parameters.getApiLevel().isLessThan(AndroidApiLevel.N);
+    boolean hasApiOutlines =
+        hasTwrCloseResourceApiOutlines() || hasAutoCloseableForwarderApiOutlines;
     int expectedClassCount = 3;
     if (!hasTwrCloseResourceSupport) {
       expectedClassCount += 8;
     }
-    if (hasTwrCloseResourceApiOutlines()) {
+    if (hasApiOutlines) {
       expectedClassCount += 4;
     }
-    InternalOptions options = inspector.getApplication().options;
-    options.setMinApiLevel(parameters.getApiLevel());
     if (options.shouldDesugarAutoCloseable()) {
       expectedClassCount += 12;
     }
-    inspector
-        .allClasses()
-        .forEach(c -> System.out.println(c.getDexProgramClass().toSourceString()));
     assertEquals(expectedClassCount, inspector.allClasses().size());
     assertThat(inspector.clazz(MAIN), isPresent());
 
@@ -206,14 +213,14 @@ public class TwrCloseResourceDuplicationProfileRewritingTest
       ClassSubject syntheticApiOutlineClassSubject0 =
           inspector.syntheticClass(
               syntheticItems.syntheticApiOutlineClass(Reference.classFromTypeName(clazz), 0));
-      assertThat(syntheticApiOutlineClassSubject0, isPresentIf(hasTwrCloseResourceApiOutlines()));
+      assertThat(syntheticApiOutlineClassSubject0, isPresentIf(hasApiOutlines));
 
       ClassSubject syntheticApiOutlineClassSubject1 =
           inspector.syntheticClass(
               syntheticItems.syntheticApiOutlineClass(Reference.classFromTypeName(clazz), 1));
-      assertThat(syntheticApiOutlineClassSubject1, isPresentIf(hasTwrCloseResourceApiOutlines()));
+      assertThat(syntheticApiOutlineClassSubject1, isPresentIf(hasApiOutlines));
 
-      int initialSyntheticId = hasTwrCloseResourceApiOutlines() ? 2 : 0;
+      int initialSyntheticId = hasApiOutlines ? 2 : 0;
 
       ClassSubject syntheticBackportClassSubject =
           inspector.syntheticClass(
@@ -243,7 +250,7 @@ public class TwrCloseResourceDuplicationProfileRewritingTest
           syntheticTwrCloseResourceClassSubject5, notIf(isPresent(), hasTwrCloseResourceSupport));
 
       profileInspector.applyIf(
-          hasTwrCloseResourceApiOutlines(),
+          hasApiOutlines,
           i ->
               i.assertContainsClassRules(
                       syntheticApiOutlineClassSubject0, syntheticApiOutlineClassSubject1)
@@ -270,9 +277,12 @@ public class TwrCloseResourceDuplicationProfileRewritingTest
         options.shouldDesugarAutoCloseable(),
         i ->
             i.assertContainsClassRules(
-                    getCloseDispatcherSyntheticClasses(inspector, syntheticItems))
+                    getCloseDispatcherSyntheticClasses(
+                        inspector, syntheticItems, hasAutoCloseableForwarderApiOutlines))
                 .assertContainsMethodRules(
-                    Arrays.stream(getCloseDispatcherSyntheticClasses(inspector, syntheticItems))
+                    Arrays.stream(
+                            getCloseDispatcherSyntheticClasses(
+                                inspector, syntheticItems, hasAutoCloseableForwarderApiOutlines))
                         .map(ClassSubject::uniqueMethod)
                         .toArray(MethodSubject[]::new)));
 
@@ -280,36 +290,37 @@ public class TwrCloseResourceDuplicationProfileRewritingTest
   }
 
   private static ClassSubject[] getCloseDispatcherSyntheticClasses(
-      CodeInspector inspector, SyntheticItemsTestUtils syntheticItems) {
-    return new ClassSubject[] {
-      inspector.syntheticClass(
-          syntheticItems.syntheticAutoCloseableDispatcherClass(
-              Reference.classFromTypeName(FOO), 0)),
-      inspector.syntheticClass(
-          syntheticItems.syntheticAutoCloseableDispatcherClass(
-              Reference.classFromTypeName(FOO), 1)),
-      inspector.syntheticClass(
-          syntheticItems.syntheticAutoCloseableDispatcherClass(
-              Reference.classFromTypeName(BAR), 0)),
-      inspector.syntheticClass(
-          syntheticItems.syntheticAutoCloseableDispatcherClass(
-              Reference.classFromTypeName(BAR), 1)),
-      inspector.syntheticClass(
-          syntheticItems.syntheticAutoCloseableForwarderClass(Reference.classFromTypeName(FOO), 2)),
-      inspector.syntheticClass(
-          syntheticItems.syntheticAutoCloseableForwarderClass(Reference.classFromTypeName(FOO), 3)),
-      inspector.syntheticClass(
-          syntheticItems.syntheticAutoCloseableForwarderClass(Reference.classFromTypeName(BAR), 2)),
-      inspector.syntheticClass(
-          syntheticItems.syntheticAutoCloseableForwarderClass(Reference.classFromTypeName(BAR), 3)),
-      inspector.syntheticClass(
-          syntheticItems.syntheticThrowIAEClass(Reference.classFromTypeName(FOO), 4)),
-      inspector.syntheticClass(
-          syntheticItems.syntheticThrowIAEClass(Reference.classFromTypeName(FOO), 5)),
-      inspector.syntheticClass(
-          syntheticItems.syntheticThrowIAEClass(Reference.classFromTypeName(BAR), 4)),
-      inspector.syntheticClass(
-          syntheticItems.syntheticThrowIAEClass(Reference.classFromTypeName(BAR), 5))
-    };
+      CodeInspector inspector,
+      SyntheticItemsTestUtils syntheticItems,
+      boolean hasForwarderApiOutlines) {
+    int idOffset = hasForwarderApiOutlines ? 2 : 0;
+    List<ClassSubject> classes = new ArrayList<>();
+    for (String clazz : ImmutableList.of(FOO, BAR)) {
+      classes.add(
+          inspector.syntheticClass(
+              syntheticItems.syntheticAutoCloseableDispatcherClass(
+                  Reference.classFromTypeName(clazz), idOffset)));
+      classes.add(
+          inspector.syntheticClass(
+              syntheticItems.syntheticAutoCloseableDispatcherClass(
+                  Reference.classFromTypeName(clazz), idOffset + 1)));
+      classes.add(
+          inspector.syntheticClass(
+              syntheticItems.syntheticAutoCloseableForwarderClass(
+                  Reference.classFromTypeName(clazz), idOffset + 2)));
+      classes.add(
+          inspector.syntheticClass(
+              syntheticItems.syntheticAutoCloseableForwarderClass(
+                  Reference.classFromTypeName(clazz), idOffset + 3)));
+      classes.add(
+          inspector.syntheticClass(
+              syntheticItems.syntheticThrowIAEClass(
+                  Reference.classFromTypeName(clazz), idOffset + 4)));
+      classes.add(
+          inspector.syntheticClass(
+              syntheticItems.syntheticThrowIAEClass(
+                  Reference.classFromTypeName(clazz), idOffset + 5)));
+    }
+    return classes.toArray(new ClassSubject[0]);
   }
 }

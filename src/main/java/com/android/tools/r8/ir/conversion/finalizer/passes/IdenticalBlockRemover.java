@@ -15,7 +15,7 @@ import com.android.tools.r8.ir.code.IRCode;
 import com.android.tools.r8.ir.conversion.passes.result.CodeRewriterResult;
 import com.android.tools.r8.ir.regalloc.RegisterAllocator;
 import com.google.common.base.Equivalence.Wrapper;
-import com.google.common.collect.Sets;
+import it.unimi.dsi.fastutil.objects.ReferenceOpenHashSet;
 import java.util.HashMap;
 import java.util.Iterator;
 import java.util.Map;
@@ -58,7 +58,7 @@ public class IdenticalBlockRemover extends FinalizerRewriterPass<AppInfo> {
   @Override
   protected CodeRewriterResult rewriteCode(IRCode code, RegisterAllocator allocator) {
     boolean hasChanged = false;
-    Set<BasicBlock> blocksToRemove = Sets.newIdentityHashSet();
+    Set<BasicBlock> blocksToRemove = new ReferenceOpenHashSet<>();
     BasicBlockInstructionsEquivalence equivalence =
         new BasicBlockInstructionsEquivalence(code, allocator);
     Map<Wrapper<BasicBlock>, BasicBlock> seenBlocks = new HashMap<>();

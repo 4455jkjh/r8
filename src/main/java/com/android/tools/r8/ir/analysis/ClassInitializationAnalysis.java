@@ -40,8 +40,8 @@ import com.android.tools.r8.shaking.AppInfoWithLiveness;
 import com.android.tools.r8.utils.internal.exceptions.Unreachable;
 import com.android.tools.r8.utils.timing.Timing;
 import com.google.common.collect.ImmutableList;
-import com.google.common.collect.Sets;
 import com.google.common.collect.Streams;
+import it.unimi.dsi.fastutil.objects.ReferenceOpenHashSet;
 import java.util.ArrayDeque;
 import java.util.BitSet;
 import java.util.Deque;
@@ -513,7 +513,7 @@ public class ClassInitializationAnalysis {
         throw new Unreachable();
       }
 
-      Set<DexType> visited = Sets.newIdentityHashSet();
+      Set<DexType> visited = new ReferenceOpenHashSet<>();
       Deque<DexType> worklist = new ArrayDeque<>();
 
       if (definition.isDexClass()) {

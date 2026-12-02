@@ -144,11 +144,11 @@ public class KotlinDefaultArgumentsInJavaTest extends TestBase {
     assertNotNull(labelFullyInitialized);
 
     Set<Instruction> instructionsReachableFromLabelInitializeX =
-        SetUtils.newIdentityHashSet(code.getInstructionsReachableFrom(labelInitializeX));
+        SetUtils.newReferenceOpenHashSet(code.getInstructionsReachableFrom(labelInitializeX));
     Set<Instruction> instructionsReachableFromLabelInitializeY =
-        SetUtils.newIdentityHashSet(code.getInstructionsReachableFrom(labelInitializeY));
+        SetUtils.newReferenceOpenHashSet(code.getInstructionsReachableFrom(labelInitializeY));
     Set<Instruction> instructionsReachableFromLabelFullyInitialized =
-        SetUtils.newIdentityHashSet(code.getInstructionsReachableFrom(labelFullyInitialized));
+        SetUtils.newReferenceOpenHashSet(code.getInstructionsReachableFrom(labelFullyInitialized));
 
     // Inspect the code.
     int numberOfExpectedIfInstructions =

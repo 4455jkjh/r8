@@ -8,7 +8,7 @@ import com.android.tools.r8.TestBase;
 import com.android.tools.r8.TestParameters;
 import com.android.tools.r8.TestParametersCollection;
 import com.android.tools.r8.utils.internal.StringUtils;
-import com.google.common.collect.Sets;
+import it.unimi.dsi.fastutil.objects.ReferenceOpenHashSet;
 import org.junit.Test;
 import org.junit.runner.RunWith;
 import org.junit.runners.Parameterized;
@@ -34,7 +34,7 @@ public class StringBuilderWithEscapingAliasTest extends TestBase {
         .addKeepMainRule(TestClass.class)
         .addOptionsModification(
             options ->
-                options.itemFactory.libraryMethodsReturningReceiver = Sets.newIdentityHashSet())
+                options.itemFactory.libraryMethodsReturningReceiver = new ReferenceOpenHashSet<>())
         .setMinApi(parameters)
         .compile()
         .run(parameters.getRuntime(), TestClass.class)

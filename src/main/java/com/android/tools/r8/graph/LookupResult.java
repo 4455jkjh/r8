@@ -5,7 +5,7 @@
 package com.android.tools.r8.graph;
 
 import com.android.tools.r8.graph.LookupResult.LookupResultSuccess.LookupResultCollectionState;
-import com.google.common.collect.Sets;
+import it.unimi.dsi.fastutil.objects.ReferenceOpenHashSet;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.IdentityHashMap;
@@ -172,7 +172,7 @@ public abstract class LookupResult {
       private final Map<DexMethod, LookupMethodTarget> methodTargets = new IdentityHashMap<>();
       private final List<LookupLambdaTarget> lambdaTargets = new ArrayList<>();
       private final List<DexEncodedMethod> methodsCausingFailure = new ArrayList<>();
-      private final Set<DexType> typesCausingFailure = Sets.newIdentityHashSet();
+      private final Set<DexType> typesCausingFailure = new ReferenceOpenHashSet<>();
       private LookupResultCollectionState state;
 
       public Builder addMethodTarget(LookupMethodTarget methodTarget) {

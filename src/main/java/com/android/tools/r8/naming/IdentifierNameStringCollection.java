@@ -54,6 +54,6 @@ public class IdentifierNameStringCollection {
 
   private static Set<DexMember<?, ?>> rewrittenWithLens(
       GraphLens lens, Set<DexMember<?, ?>> members) {
-    return SetUtils.mapIdentityHashSet(members, lens::rewriteReference);
+    return SetUtils.mapReferenceOpenHashSet(members, lens::rewriteReference);
   }
 }

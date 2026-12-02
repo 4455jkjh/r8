@@ -39,7 +39,7 @@ import com.android.tools.r8.utils.collections.ProgramFieldMap;
 import com.android.tools.r8.utils.collections.ProgramMethodSet;
 import com.android.tools.r8.utils.internal.ListUtils;
 import com.android.tools.r8.utils.timing.Timing;
-import com.google.common.collect.Sets;
+import it.unimi.dsi.fastutil.objects.ReferenceOpenHashSet;
 import java.lang.reflect.InvocationHandler;
 import java.util.ArrayList;
 import java.util.Collections;
@@ -54,7 +54,7 @@ public class ReflectiveIdentification {
   private final ReflectiveIdentificationEventConsumer eventConsumer;
   private final Set<DexMember<?, ?>> identifierNameStrings;
 
-  private final Set<DexMember<?, ?>> identifierNameStringAdditions = Sets.newIdentityHashSet();
+  private final Set<DexMember<?, ?>> identifierNameStringAdditions = new ReferenceOpenHashSet<>();
   private final ProgramFieldMap<Definition> fieldReferencesWorklist = ProgramFieldMap.create();
   private final ProgramMethodSet worklist = ProgramMethodSet.create();
 
@@ -484,7 +484,7 @@ public class ReflectiveIdentification {
       return;
     }
 
-    Set<DexProgramClass> classes = Sets.newIdentityHashSet();
+    Set<DexProgramClass> classes = new ReferenceOpenHashSet<>();
     for (Value value : values) {
       DexType type = ConstantValueUtils.getDexTypeRepresentedByValueForTracing(value, appView);
       if (type == null || !type.isClassType()) {

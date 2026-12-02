@@ -91,15 +91,31 @@ public abstract class ApiInvokeOutlinerDesugaring {
     };
   }
 
+  private static boolean shouldOutlineInSynthetic(AppView<?> appView, ProgramMethod context) {
+    assert context.getDefinition().isD8R8Synthesized();
+    if (appView.enableWholeProgramOptimizations()) {
+      // Avoid double outlining pre-existing API outlines (e.g., synthesized earlier in primary IR
+      // conversion by InstanceInitializerOutliner or present on intermediate inputs). Also skip TWR
+      // $closeResource helpers, which only reference java.lang.AutoCloseable (API 19): it is
+      // always present on ART and handled via instanceof + reflection on Dalvik without outlining.
+      return !appView
+          .getSyntheticItems()
+          .hasKindThatMatches(
+              context.getHolderType(),
+              (kind, naming) ->
+                  kind.equals(naming.API_MODEL_OUTLINE)
+                      || kind.equals(naming.API_MODEL_OUTLINE_WITHOUT_GLOBAL_MERGING)
+                      || kind.equals(naming.TWR_CLOSE_RESOURCE));
+    }
+    return appView
+        .getSyntheticItems()
+        .isSyntheticOfKind(context.getHolderType(), k -> k.BACKPORT_WITH_FORWARDING);
+  }
+
   private ComputedApiLevel getComputedApiLevelInstructionOnHolderWithMinApi(
       InstructionKind instructionKind, DexReference reference, ProgramMethod context) {
-    // Some backports will forward to the method/field they backport. For such synthetics run
-    // outlining. Other synthetics should not need it. And explicitly not API outlines, as that
-    // would cause infinite outlining.
     if (context.getDefinition().isD8R8Synthesized()
-        && !appView
-            .getSyntheticItems()
-            .isSyntheticOfKind(context.getHolderType(), k -> k.BACKPORT_WITH_FORWARDING)) {
+        && !shouldOutlineInSynthetic(appView, context)) {
       return appView.computedMinApiLevel();
     }
     if (reference == null || !reference.getContextType().isClassType()) {
@@ -117,40 +133,60 @@ public abstract class ApiInvokeOutlinerDesugaring {
                     reference, ComputedApiLevel.unknown()))
             : AndroidApiLevelUtils.findAndComputeApiLevelForLibraryDefinition(
                 appView, appView.appInfoForDesugaring(), holder, reference.asDexMember());
+    return willOutline(appView, instructionKind, reference, classAndApiLevel, context)
+        ? classAndApiLevel.getSecond()
+        : appView.computedMinApiLevel();
+  }
+
+  /**
+   * Returns true if the given instruction will be outlined by API outlining. Also used by {@link
+   * com.android.tools.r8.shaking.ComputeApiLevelUseRegistry} to discount backend-outlineable
+   * instructions when computing code API levels in API modeling.
+   */
+  public static boolean willOutline(
+      AppView<?> appView,
+      InstructionKind instructionKind,
+      DexReference reference,
+      Pair<DexClass, ComputedApiLevel> classAndApiLevel,
+      ProgramMethod context) {
     ComputedApiLevel referenceApiLevel = classAndApiLevel.getSecond();
     if (appView.computedMinApiLevel().isGreaterThanOrEqualTo(referenceApiLevel)
         || isApiLevelLessThanOrEqualToG(referenceApiLevel)
         || referenceApiLevel.isUnknownApiLevel()) {
-      return appView.computedMinApiLevel();
+      return false;
+    }
+    if (context.getDefinition().isD8R8Synthesized()
+        && !shouldOutlineInSynthetic(appView, context)) {
+      return false;
     }
     assert referenceApiLevel.isKnownApiLevel();
     DexClass firstLibraryClass = classAndApiLevel.getFirst();
     if (firstLibraryClass == null || !firstLibraryClass.isLibraryClass()) {
       assert false : "When computed a known api level we should always have a library class";
-      return appView.computedMinApiLevel();
+      return false;
     }
     // Check if this is already outlined.
     if (isOutlinedAtSameOrLowerLevel(context.getHolder(), referenceApiLevel)) {
-      return appView.computedMinApiLevel();
+      return false;
     }
     // Check for protected or package private access flags before outlining.
     if (firstLibraryClass.isInterface() || instructionKind.isTypeInstruction()) {
-      return referenceApiLevel;
-    } else {
-      DexEncodedMember<?, ?> definition =
-          simpleLookupInClassHierarchy(
-              firstLibraryClass.asLibraryClass(),
-              reference.isDexMethod()
-                  ? x -> x.lookupMethod(reference.asDexMethod())
-                  : x -> x.lookupField(reference.asDexField()));
-      return definition != null && definition.isPublic()
-          ? referenceApiLevel
-          : appView.computedMinApiLevel();
+      return true;
     }
+    DexEncodedMember<?, ?> definition =
+        simpleLookupInClassHierarchy(
+            appView,
+            firstLibraryClass.asLibraryClass(),
+            reference.isDexMethod()
+                ? x -> x.lookupMethod(reference.asDexMethod())
+                : x -> x.lookupField(reference.asDexField()));
+    return definition != null && definition.isPublic();
   }
 
-  private DexEncodedMember<?, ?> simpleLookupInClassHierarchy(
-      DexLibraryClass holder, Function<DexClass, DexEncodedMember<?, ?>> lookup) {
+  private static DexEncodedMember<?, ?> simpleLookupInClassHierarchy(
+      AppView<?> appView,
+      DexLibraryClass holder,
+      Function<DexClass, DexEncodedMember<?, ?>> lookup) {
     DexEncodedMember<?, ?> result = lookup.apply(holder);
     if (result != null) {
       return result;

@@ -5,7 +5,7 @@
 package com.android.tools.r8.ir.analysis.proto.schema;
 
 import com.android.tools.r8.graph.AppView;
-import com.android.tools.r8.graph.DexField;
+import com.android.tools.r8.graph.ProgramField;
 import com.android.tools.r8.ir.analysis.type.Nullability;
 import com.android.tools.r8.ir.analysis.type.TypeElement;
 import com.android.tools.r8.ir.code.ConstString;
@@ -19,13 +19,13 @@ import java.util.List;
 
 public class LiveProtoFieldObject extends ProtoFieldObject {
 
-  private final DexField field;
+  private final ProgramField field;
 
-  public LiveProtoFieldObject(DexField field) {
+  public LiveProtoFieldObject(ProgramField field) {
     this.field = field;
   }
 
-  public DexField getField() {
+  public ProgramField getField() {
     return field;
   }
 
@@ -35,9 +35,10 @@ public class LiveProtoFieldObject extends ProtoFieldObject {
         code.createValue(TypeElement.stringClassType(appView, Nullability.definitelyNotNull()));
     if (appView.options().isMinifying()) {
       return ImmutableList.of(
-          new DexItemBasedConstString(value, field, FieldNameComputationInfo.forFieldName()));
+          new DexItemBasedConstString(
+              value, field.getReference(), FieldNameComputationInfo.forFieldName()));
     }
-    return ImmutableList.of(new ConstString(value, field.name));
+    return ImmutableList.of(new ConstString(value, field.getName()));
   }
 
   @Override

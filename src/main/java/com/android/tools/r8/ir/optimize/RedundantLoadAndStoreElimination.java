@@ -55,9 +55,9 @@ import com.android.tools.r8.utils.internal.ArrayUtils;
 import com.android.tools.r8.utils.internal.ObjectUtils;
 import com.android.tools.r8.utils.internal.exceptions.Unreachable;
 import com.google.common.collect.Lists;
-import com.google.common.collect.Sets;
 import it.unimi.dsi.fastutil.objects.Reference2IntMap;
 import it.unimi.dsi.fastutil.objects.Reference2IntOpenHashMap;
+import it.unimi.dsi.fastutil.objects.ReferenceOpenHashSet;
 import java.util.ArrayList;
 import java.util.IdentityHashMap;
 import java.util.Iterator;
@@ -796,7 +796,7 @@ public class RedundantLoadAndStoreElimination extends CodeRewriterPass<AppInfo> 
       if (mostRecentInitClass != null
           && mostRecentInitClass.getType().isIdenticalTo(initializedType)) {
         instructionsToRemove
-            .computeIfAbsent(mostRecentInitClass.getBlock(), ignoreKey(Sets::newIdentityHashSet))
+            .computeIfAbsent(mostRecentInitClass.getBlock(), ignoreKey(ReferenceOpenHashSet::new))
             .add(mostRecentInitClass);
       }
     }
@@ -944,7 +944,7 @@ public class RedundantLoadAndStoreElimination extends CodeRewriterPass<AppInfo> 
         if (mostRecentInstanceFieldWrite != null) {
           instructionsToRemove
               .computeIfAbsent(
-                  mostRecentInstanceFieldWrite.getBlock(), ignoreKey(Sets::newIdentityHashSet))
+                  mostRecentInstanceFieldWrite.getBlock(), ignoreKey(ReferenceOpenHashSet::new))
               .add(mostRecentInstanceFieldWrite);
         }
       }
@@ -1028,7 +1028,7 @@ public class RedundantLoadAndStoreElimination extends CodeRewriterPass<AppInfo> 
           if (mostRecentStaticFieldWrite != null) {
             instructionsToRemove
                 .computeIfAbsent(
-                    mostRecentStaticFieldWrite.getBlock(), ignoreKey(Sets::newIdentityHashSet))
+                    mostRecentStaticFieldWrite.getBlock(), ignoreKey(ReferenceOpenHashSet::new))
                 .add(mostRecentStaticFieldWrite);
           }
         }

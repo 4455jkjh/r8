@@ -16,6 +16,7 @@ import com.android.tools.r8.graph.lens.GraphLens;
 import com.android.tools.r8.shaking.AppInfoWithLiveness;
 import com.android.tools.r8.utils.DeterminismChecker.LineCallback;
 import com.android.tools.r8.utils.internal.SetUtils;
+import it.unimi.dsi.fastutil.objects.ReferenceOpenHashSet;
 import java.io.IOException;
 import java.util.ArrayList;
 import java.util.List;
@@ -50,7 +51,7 @@ public class LongLivedProgramMethodSetBuilder<T extends ProgramMethodSet> {
   public static LongLivedProgramMethodSetBuilder<ProgramMethodSet> createForIdentitySet(
       GraphLens currentGraphLens) {
     return new LongLivedProgramMethodSetBuilder<>(
-        currentGraphLens, ProgramMethodSet::create, SetUtils::newIdentityHashSet);
+        currentGraphLens, ProgramMethodSet::create, ReferenceOpenHashSet::new);
   }
 
   public static LongLivedProgramMethodSetBuilder<ProgramMethodSet> createConcurrentForIdentitySet(

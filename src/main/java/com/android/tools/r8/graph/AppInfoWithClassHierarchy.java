@@ -24,7 +24,7 @@ import com.android.tools.r8.utils.internal.TriFunction;
 import com.android.tools.r8.utils.internal.collections.Pair;
 import com.android.tools.r8.utils.internal.collections.WorkList;
 import com.android.tools.r8.utils.timing.Timing;
-import com.google.common.collect.Sets;
+import it.unimi.dsi.fastutil.objects.ReferenceOpenHashSet;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Collections;
@@ -289,7 +289,7 @@ public class AppInfoWithClassHierarchy extends AppInfo {
     }
     // Interfaces exist (or the superclass traversal has been skipped). Create a worklist with a
     // seen set to ensure single visits.
-    Set<DexType> seenInterfaces = Sets.newIdentityHashSet();
+    Set<DexType> seenInterfaces = new ReferenceOpenHashSet<>();
     Deque<DexClass> worklist = new ArrayDeque<>();
     // Populate the worklist with the direct interfaces of the super chain.
     {
@@ -552,7 +552,7 @@ public class AppInfoWithClassHierarchy extends AppInfo {
       builder.addInterface(type, true);
     }
     // First find all interface leafs from the class super-type chain.
-    Set<DexType> seenAndKnown = Sets.newIdentityHashSet();
+    Set<DexType> seenAndKnown = new ReferenceOpenHashSet<>();
     @SuppressWarnings("ReferenceEquality")
     Deque<Pair<DexClass, Boolean>> worklist = new ArrayDeque<>();
     {

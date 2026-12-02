@@ -38,7 +38,7 @@ import com.android.tools.r8.utils.internal.ArrayUtils;
 import com.android.tools.r8.utils.internal.IterableUtils;
 import com.android.tools.r8.utils.internal.PredicateUtils;
 import com.android.tools.r8.utils.timing.Timing;
-import com.google.common.collect.Sets;
+import it.unimi.dsi.fastutil.objects.ReferenceOpenHashSet;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.LinkedHashSet;
@@ -303,7 +303,7 @@ public abstract class TreePruner {
           ArrayUtils.contains(
               reachableInstanceFields, DexEncodedField::getReference, info.getField());
     } else {
-      Set<DexField> reachableInstanceFieldSet = Sets.newIdentityHashSet();
+      Set<DexField> reachableInstanceFieldSet = new ReferenceOpenHashSet<>();
       for (DexEncodedField reachableInstanceField : reachableInstanceFields) {
         reachableInstanceFieldSet.add(reachableInstanceField.getReference());
       }

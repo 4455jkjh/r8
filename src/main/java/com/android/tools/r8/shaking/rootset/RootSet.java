@@ -42,9 +42,9 @@ import com.android.tools.r8.utils.internal.collections.PredicateSet;
 import com.android.tools.r8.utils.timing.Timing;
 import com.google.common.collect.ImmutableList;
 import com.google.common.collect.ImmutableSet;
-import com.google.common.collect.Sets;
 import com.google.common.collect.Streams;
 import it.unimi.dsi.fastutil.ints.IntSet;
+import it.unimi.dsi.fastutil.objects.ReferenceOpenHashSet;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.HashSet;
@@ -308,14 +308,14 @@ public class RootSet extends RootSetBase {
                 assert !appInfo.hasLiveness()
                         || appInfo.withLiveness().isPinnedWithDefinitionLookup(type)
                     : "Expected reference `" + type.toSourceString() + "` to be pinned";
-                requiredMembersPerType.computeIfAbsent(type, key -> Sets.newIdentityHashSet());
+                requiredMembersPerType.computeIfAbsent(type, key -> new ReferenceOpenHashSet<>());
               } else {
                 DexMember<?, ?> member = reference.asDexMember();
                 assert !appInfo.hasLiveness()
                         || appInfo.withLiveness().isPinnedWithDefinitionLookup(member)
                     : "Expected reference `" + member.toSourceString() + "` to be pinned";
                 requiredMembersPerType
-                    .computeIfAbsent(member.holder, key -> Sets.newIdentityHashSet())
+                    .computeIfAbsent(member.holder, key -> new ReferenceOpenHashSet<>())
                     .add(member);
               }
             });

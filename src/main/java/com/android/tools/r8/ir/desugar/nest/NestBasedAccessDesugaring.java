@@ -38,7 +38,7 @@ import com.android.tools.r8.utils.internal.BooleanUtils;
 import com.android.tools.r8.utils.internal.exceptions.Unreachable;
 import com.google.common.collect.ImmutableList;
 import com.google.common.collect.Iterables;
-import com.google.common.collect.Sets;
+import it.unimi.dsi.fastutil.objects.ReferenceOpenHashSet;
 import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
@@ -85,7 +85,7 @@ public class NestBasedAccessDesugaring implements CfInstructionDesugaring {
   }
 
   void forEachNest(Consumer<Nest> consumer, Consumer<DexClass> missingHostConsumer) {
-    Set<DexType> seenNestHosts = Sets.newIdentityHashSet();
+    Set<DexType> seenNestHosts = new ReferenceOpenHashSet<>();
     for (DexProgramClass clazz : appView.appInfo().classes()) {
       if (!clazz.isInANest() || !seenNestHosts.add(clazz.getNestHost())) {
         continue;
@@ -100,7 +100,7 @@ public class NestBasedAccessDesugaring implements CfInstructionDesugaring {
 
   static void forEachNest(
       Consumer<Nest> consumer, Consumer<DexClass> missingHostConsumer, AppView<?> appView) {
-    Set<DexType> seenNestHosts = Sets.newIdentityHashSet();
+    Set<DexType> seenNestHosts = new ReferenceOpenHashSet<>();
     for (DexProgramClass clazz : appView.appInfo().classes()) {
       if (!clazz.isInANest() || !seenNestHosts.add(clazz.getNestHost())) {
         continue;

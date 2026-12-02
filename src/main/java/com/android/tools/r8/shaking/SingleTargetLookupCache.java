@@ -12,7 +12,7 @@ import com.android.tools.r8.graph.DexMethod;
 import com.android.tools.r8.graph.DexType;
 import com.android.tools.r8.utils.internal.ObjectUtils;
 import com.android.tools.r8.utils.internal.TraversalContinuation;
-import com.google.common.collect.Sets;
+import it.unimi.dsi.fastutil.objects.ReferenceOpenHashSet;
 import java.util.Collections;
 import java.util.Map;
 import java.util.Set;
@@ -51,7 +51,7 @@ public class SingleTargetLookupCache {
     // Remove all types in the instantiated hierarchy related to this type.
     positiveCache.remove(instantiatedType);
     negativeCache.remove(instantiatedType);
-    Set<DexType> seen = Sets.newIdentityHashSet();
+    Set<DexType> seen = new ReferenceOpenHashSet<>();
     appInfo.forEachInstantiatedSubType(
         instantiatedType,
         instance ->

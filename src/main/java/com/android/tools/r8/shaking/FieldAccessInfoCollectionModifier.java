@@ -9,7 +9,7 @@ import com.android.tools.r8.graph.DexField;
 import com.android.tools.r8.graph.FieldAccessInfoImpl;
 import com.android.tools.r8.graph.MutableFieldAccessInfo;
 import com.android.tools.r8.graph.MutableFieldAccessInfoCollection;
-import com.google.common.collect.Sets;
+import it.unimi.dsi.fastutil.objects.ReferenceOpenHashSet;
 import java.util.Set;
 
 public class FieldAccessInfoCollectionModifier {
@@ -39,7 +39,7 @@ public class FieldAccessInfoCollectionModifier {
 
   public static class Builder {
 
-    private final Set<DexField> newFields = Sets.newIdentityHashSet();
+    private final Set<DexField> newFields = new ReferenceOpenHashSet<>();
 
     public Builder() {}
 

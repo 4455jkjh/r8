@@ -19,9 +19,9 @@ import com.android.tools.r8.ir.optimize.enums.EnumInstanceFieldData.EnumInstance
 import com.android.tools.r8.shaking.AppInfoWithLiveness;
 import com.google.common.collect.ImmutableMap;
 import com.google.common.collect.ImmutableSet;
-import com.google.common.collect.Sets;
 import it.unimi.dsi.fastutil.ints.Int2ReferenceMap;
 import it.unimi.dsi.fastutil.ints.Int2ReferenceMap.Entry;
+import it.unimi.dsi.fastutil.objects.ReferenceOpenHashSet;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Set;
@@ -116,7 +116,7 @@ public class EnumDataMap {
   }
 
   public Set<DexType> computeAllUnboxedEnums() {
-    Set<DexType> items = Sets.newIdentityHashSet();
+    Set<DexType> items = new ReferenceOpenHashSet<>();
     items.addAll(map.keySet());
     items.addAll(subEnumToSuperEnumMap.keySet());
     return items;

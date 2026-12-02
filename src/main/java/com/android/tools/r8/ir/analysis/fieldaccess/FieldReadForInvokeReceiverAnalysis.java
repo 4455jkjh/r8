@@ -16,7 +16,7 @@ import com.android.tools.r8.ir.code.StaticGet;
 import com.android.tools.r8.ir.code.Value;
 import com.android.tools.r8.shaking.AppInfoWithLiveness;
 import com.android.tools.r8.utils.internal.collections.WorkList;
-import com.google.common.collect.Sets;
+import it.unimi.dsi.fastutil.objects.ReferenceOpenHashSet;
 import java.util.Set;
 
 public class FieldReadForInvokeReceiverAnalysis {
@@ -52,7 +52,7 @@ public class FieldReadForInvokeReceiverAnalysis {
     if (!enqueueUsersForAnalysis(value, users)) {
       return null;
     }
-    Set<DexMethod> methods = Sets.newIdentityHashSet();
+    Set<DexMethod> methods = new ReferenceOpenHashSet<>();
     while (users.hasNext()) {
       Instruction user = users.next();
       if (user.isAssume()) {

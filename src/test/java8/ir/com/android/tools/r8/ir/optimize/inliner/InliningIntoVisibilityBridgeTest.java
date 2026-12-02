@@ -45,7 +45,7 @@ public class InliningIntoVisibilityBridgeTest extends TestBase {
 
   @Test
   public void test() throws Exception {
-    String expectedOutput = StringUtils.times(StringUtils.lines("Hello world"), 6);
+    String expectedOutput = StringUtils.times(StringUtils.lines("Hello world"), 13);
 
     R8TestMultiRunResult result =
         testForR8(parameters.getBackend())
@@ -88,6 +88,13 @@ public class InliningIntoVisibilityBridgeTest extends TestBase {
     public static void main(String[] args) {
       // Invoke method multiple times to prevent the synthetic bridge on
       // InliningIntoVisibilityBridgeTestClassB from being inlined.
+      InliningIntoVisibilityBridgeTestClassC.method();
+      InliningIntoVisibilityBridgeTestClassC.method();
+      InliningIntoVisibilityBridgeTestClassC.method();
+      InliningIntoVisibilityBridgeTestClassC.method();
+      InliningIntoVisibilityBridgeTestClassC.method();
+      InliningIntoVisibilityBridgeTestClassC.method();
+      InliningIntoVisibilityBridgeTestClassC.method();
       InliningIntoVisibilityBridgeTestClassC.method();
       InliningIntoVisibilityBridgeTestClassC.method();
       InliningIntoVisibilityBridgeTestClassC.method();

@@ -137,7 +137,7 @@ lifecycle, and D8/R8/R8-partial modes (`r8-cl-review-invariants`).
 - **C.1\* Shared mutable state on worker threads**: only flag code reachable
   from `ThreadUtils.processItems`, `TaskCollection`, Enqueuer, or IRConverter
   waves. Catch non-atomic check-then-set (`BooleanBox` -> `AtomicBoolean`),
-  concurrent writes to `Sets.newIdentityHashSet()` (`ConcurrentHashMap.newKeySet()`),
+  concurrent writes to `new ReferenceOpenHashSet<>()` (`ConcurrentHashMap.newKeySet()`),
   and per-call fields stashed on shared matcher/visitor instances.
 - **C.2\* `Timing` is per thread**: on worker threads use
   `timing.createThreadTiming(name, options)` instead of sharing the main-thread

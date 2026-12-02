@@ -34,7 +34,7 @@ import com.android.tools.r8.ir.code.NewArrayFilled;
 import com.android.tools.r8.ir.code.Value;
 import com.android.tools.r8.naming.identifiernamestring.IdentifierNameStringLookupResult;
 import com.android.tools.r8.utils.internal.StringUtils;
-import com.google.common.collect.Sets;
+import it.unimi.dsi.fastutil.objects.ReferenceOpenHashSet;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Set;
@@ -449,7 +449,7 @@ public final class IdentifierNameStringUtils {
 
     DexType[] values = new DexType[size];
     int remaining = size;
-    Set<Instruction> users = Sets.newIdentityHashSet();
+    Set<Instruction> users = new ReferenceOpenHashSet<>();
     users.addAll(newArray.outValue().uniqueUsers());
     for (CheckCast alias : aliases) {
       users.addAll(alias.outValue().uniqueUsers());

@@ -42,7 +42,7 @@ import com.android.tools.r8.utils.internal.StringUtils.BraceType;
 import com.android.tools.r8.utils.internal.exceptions.Unimplemented;
 import com.android.tools.r8.utils.internal.exceptions.Unreachable;
 import com.google.common.collect.ImmutableSet;
-import com.google.common.collect.Sets;
+import it.unimi.dsi.fastutil.objects.ReferenceOpenHashSet;
 import java.util.ArrayList;
 import java.util.Iterator;
 import java.util.List;
@@ -281,7 +281,7 @@ public abstract class Instruction
   public void addDebugValue(Value value) {
     assert value.hasLocalInfo();
     if (debugValues == null) {
-      debugValues = Sets.newIdentityHashSet();
+      debugValues = new ReferenceOpenHashSet<>();
     }
     debugValues.add(value);
   }

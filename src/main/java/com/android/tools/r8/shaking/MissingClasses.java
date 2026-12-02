@@ -25,7 +25,7 @@ import com.android.tools.r8.synthesis.SyntheticItems.SynthesizingContextOracle;
 import com.android.tools.r8.utils.internal.SetUtils;
 import com.android.tools.r8.utils.internal.collections.IdentityHashSetFromMap;
 import com.google.common.collect.ImmutableSet;
-import com.google.common.collect.Sets;
+import it.unimi.dsi.fastutil.objects.ReferenceOpenHashSet;
 import java.util.Collection;
 import java.util.IdentityHashMap;
 import java.util.Iterator;
@@ -48,7 +48,7 @@ public class MissingClasses {
   }
 
   public static MissingClasses empty() {
-    return new MissingClasses(Sets.newIdentityHashSet());
+    return new MissingClasses(new ReferenceOpenHashSet<>());
   }
 
   public void forEach(Consumer<DexType> missingClassConsumer) {
@@ -67,7 +67,7 @@ public class MissingClasses {
 
     // Set of missing types that are not to be reported as missing. This does not hide reports
     // if the same type is in newMissingClasses in which case it is reported regardless.
-    private final Set<DexType> newIgnoredMissingClasses = Sets.newIdentityHashSet();
+    private final Set<DexType> newIgnoredMissingClasses = new ReferenceOpenHashSet<>();
 
     private Builder(Set<DexType> alreadyMissingClasses) {
       this.alreadyMissingClasses = alreadyMissingClasses;
@@ -353,7 +353,7 @@ public class MissingClasses {
       // Thus adding newIgnoredMissingClasses to newMissingClasses will not lead to reports for the
       // classes in newIgnoredMissingClasses.
       return new MissingClasses(
-          SetUtils.newIdentityHashSet(
+          SetUtils.newReferenceOpenHashSet(
               alreadyMissingClasses, newMissingClasses.keySet(), newIgnoredMissingClasses));
     }
 

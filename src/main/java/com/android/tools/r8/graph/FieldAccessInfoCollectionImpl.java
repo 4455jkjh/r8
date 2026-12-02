@@ -6,8 +6,8 @@ package com.android.tools.r8.graph;
 
 import com.android.tools.r8.graph.lens.GraphLens;
 import com.android.tools.r8.utils.LensUtils;
-import com.android.tools.r8.utils.internal.SetUtils;
 import com.android.tools.r8.utils.timing.Timing;
+import it.unimi.dsi.fastutil.objects.ReferenceOpenHashSet;
 import java.util.IdentityHashMap;
 import java.util.Iterator;
 import java.util.Map;
@@ -95,7 +95,7 @@ public class FieldAccessInfoCollectionImpl
   // This is used to verify that the temporary mappings inserted into `infos` by the Enqueuer are
   // removed.
   public boolean verifyMappingIsOneToOne() {
-    assert infos.values().size() == SetUtils.newIdentityHashSet(infos.values()).size();
+    assert infos.values().size() == new ReferenceOpenHashSet<>(infos.values()).size();
     return true;
   }
 

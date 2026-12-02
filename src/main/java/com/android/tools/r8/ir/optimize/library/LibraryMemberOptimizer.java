@@ -5,8 +5,14 @@
 package com.android.tools.r8.ir.optimize.library;
 
 import com.android.tools.r8.contexts.CompilationContext.MethodProcessingContext;
-import com.android.tools.r8.graph.*;
+import com.android.tools.r8.graph.AppInfoWithClassHierarchy;
+import com.android.tools.r8.graph.AppView;
+import com.android.tools.r8.graph.DexClassAndMethod;
+import com.android.tools.r8.graph.DexField;
 import com.android.tools.r8.graph.DexItemFactory.LibraryMembers;
+import com.android.tools.r8.graph.DexType;
+import com.android.tools.r8.graph.LibraryField;
+import com.android.tools.r8.graph.ProgramMethod;
 import com.android.tools.r8.ir.code.BasicBlock;
 import com.android.tools.r8.ir.code.BasicBlockIterator;
 import com.android.tools.r8.ir.code.IRCode;
@@ -19,7 +25,7 @@ import com.android.tools.r8.ir.optimize.AffectedValues;
 import com.android.tools.r8.ir.optimize.info.OptimizationFeedback;
 import com.android.tools.r8.ir.optimize.library.primitive.PrimitiveMethodOptimizer;
 import com.android.tools.r8.utils.timing.Timing;
-import com.google.common.collect.Sets;
+import it.unimi.dsi.fastutil.objects.ReferenceOpenHashSet;
 import java.util.IdentityHashMap;
 import java.util.Map;
 import java.util.Set;
@@ -29,10 +35,10 @@ public class LibraryMemberOptimizer implements CodeOptimization {
   private final AppView<?> appView;
 
   /** Library fields that are assumed to be final. */
-  private final Set<DexField> finalLibraryFields = Sets.newIdentityHashSet();
+  private final Set<DexField> finalLibraryFields = new ReferenceOpenHashSet<>();
 
   /** The library types that are modeled. */
-  private final Set<DexType> modeledLibraryTypes = Sets.newIdentityHashSet();
+  private final Set<DexType> modeledLibraryTypes = new ReferenceOpenHashSet<>();
 
   private final Map<DexType, LibraryMethodModelCollection<?>> libraryMethodModelCollections =
       new IdentityHashMap<>();
@@ -142,7 +148,7 @@ public class LibraryMemberOptimizer implements CodeOptimization {
       MethodProcessingContext methodProcessingContext) {
     AffectedValues affectedValues = new AffectedValues();
     BasicBlockIterator blockIterator = code.listIterator();
-    Set<BasicBlock> blocksToRemove = Sets.newIdentityHashSet();
+    Set<BasicBlock> blocksToRemove = new ReferenceOpenHashSet<>();
     while (blockIterator.hasNext()) {
       BasicBlock block = blockIterator.next();
       if (blocksToRemove.contains(block)) {

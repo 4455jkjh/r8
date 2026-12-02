@@ -3,9 +3,9 @@
 // BSD-style license that can be found in the LICENSE file.
 package com.android.tools.r8.utils.internal;
 
-import com.google.common.collect.Sets;
 import it.unimi.dsi.fastutil.objects.Reference2IntMap;
 import it.unimi.dsi.fastutil.objects.Reference2IntOpenHashMap;
+import it.unimi.dsi.fastutil.objects.ReferenceOpenHashSet;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Deque;
@@ -17,7 +17,7 @@ public class SCC<Node> {
 
   private int currentTime = 0;
   private final Reference2IntMap<Node> discoverTime = new Reference2IntOpenHashMap<>();
-  private final Set<Node> unassignedSet = Sets.newIdentityHashSet();
+  private final Set<Node> unassignedSet = new ReferenceOpenHashSet<>();
   private final Deque<Node> unassignedStack = new ArrayDeque<>();
   private final Deque<Node> preorderStack = new ArrayDeque<>();
   private final List<Set<Node>> components = new ArrayList<>();
@@ -58,7 +58,7 @@ public class SCC<Node> {
       // If the current element is the top of the preorder stack, then we are at entry to a
       // strongly-connected component consisting of this element and every element above this
       // element on the stack.
-      Set<Node> component = SetUtils.newIdentityHashSet(unassignedStack.size());
+      Set<Node> component = new ReferenceOpenHashSet<>(unassignedStack.size());
       while (true) {
         Node member = unassignedStack.pop();
         unassignedSet.remove(member);

@@ -16,10 +16,10 @@ import com.android.tools.r8.graph.analysis.TraceInstanceOfEnqueuerAnalysis;
 import com.android.tools.r8.graph.lens.GraphLens;
 import com.android.tools.r8.graph.lens.NonIdentityGraphLens;
 import com.android.tools.r8.utils.internal.SetUtils;
-import com.google.common.collect.Sets;
 import it.unimi.dsi.fastutil.objects.Reference2IntMap;
 import it.unimi.dsi.fastutil.objects.Reference2IntMap.Entry;
 import it.unimi.dsi.fastutil.objects.Reference2IntOpenHashMap;
+import it.unimi.dsi.fastutil.objects.ReferenceOpenHashSet;
 import java.util.Set;
 import java.util.function.Function;
 
@@ -94,10 +94,10 @@ public class RuntimeTypeCheckInfo {
     Function<DexType, DexType> typeRewriter = type -> graphLens.lookupType(type, appliedGraphLens);
     return new RuntimeTypeCheckInfo(
         rewriteCounts(instanceOfTypes, typeRewriter),
-        SetUtils.mapIdentityHashSet(instanceOfArrayTypes, typeRewriter),
+        SetUtils.mapReferenceOpenHashSet(instanceOfArrayTypes, typeRewriter),
         rewriteCounts(checkCastTypes, typeRewriter),
-        SetUtils.mapIdentityHashSet(checkCastArrayTypes, typeRewriter),
-        SetUtils.mapIdentityHashSet(exceptionGuardTypes, typeRewriter));
+        SetUtils.mapReferenceOpenHashSet(checkCastArrayTypes, typeRewriter),
+        SetUtils.mapReferenceOpenHashSet(exceptionGuardTypes, typeRewriter));
   }
 
   private static Reference2IntMap<DexType> rewriteCounts(
@@ -120,11 +120,11 @@ public class RuntimeTypeCheckInfo {
 
     private final Reference2IntOpenHashMap<DexType> instanceOfTypes =
         new Reference2IntOpenHashMap<>();
-    private final Set<DexType> instanceOfArrayTypes = Sets.newIdentityHashSet();
+    private final Set<DexType> instanceOfArrayTypes = new ReferenceOpenHashSet<>();
     private final Reference2IntOpenHashMap<DexType> checkCastTypes =
         new Reference2IntOpenHashMap<>();
-    private final Set<DexType> checkCastArrayTypes = Sets.newIdentityHashSet();
-    private final Set<DexType> exceptionGuardTypes = Sets.newIdentityHashSet();
+    private final Set<DexType> checkCastArrayTypes = new ReferenceOpenHashSet<>();
+    private final Set<DexType> exceptionGuardTypes = new ReferenceOpenHashSet<>();
 
     public Builder(AppView<?> appView) {
       this.appliedGraphLens = appView.graphLens();

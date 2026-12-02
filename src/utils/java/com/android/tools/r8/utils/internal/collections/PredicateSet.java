@@ -4,7 +4,7 @@
 
 package com.android.tools.r8.utils.internal.collections;
 
-import com.google.common.collect.Sets;
+import it.unimi.dsi.fastutil.objects.ReferenceOpenHashSet;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Set;
@@ -13,7 +13,7 @@ import java.util.function.Predicate;
 
 public class PredicateSet<T> {
 
-  private final Set<T> elements = Sets.newIdentityHashSet();
+  private final Set<T> elements = new ReferenceOpenHashSet<>();
   private final List<Predicate<T>> predicates = new ArrayList<>();
 
   public boolean addElement(T element) {

@@ -61,11 +61,11 @@ import com.android.tools.r8.utils.internal.ListUtils;
 import com.android.tools.r8.utils.internal.collections.WorkList;
 import com.android.tools.r8.utils.internal.exceptions.Unreachable;
 import com.android.tools.r8.utils.timing.Timing;
-import com.google.common.collect.Sets;
 import it.unimi.dsi.fastutil.ints.Int2ReferenceMap;
 import it.unimi.dsi.fastutil.ints.Int2ReferenceMap.Entry;
 import it.unimi.dsi.fastutil.ints.Int2ReferenceOpenHashMap;
 import it.unimi.dsi.fastutil.ints.Int2ReferenceSortedMap;
+import it.unimi.dsi.fastutil.objects.ReferenceOpenHashSet;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.HashMap;
@@ -239,7 +239,7 @@ public class CfBuilder {
       return Collections.emptySet();
     }
     // Find all non-normal exit blocks.
-    Set<UninitializedThisLocalRead> uninitializedThisLocalReads = Sets.newIdentityHashSet();
+    Set<UninitializedThisLocalRead> uninitializedThisLocalReads = new ReferenceOpenHashSet<>();
     for (BasicBlock exitBlock : code.blocks) {
       if (exitBlock.exit().isThrow() && !exitBlock.hasCatchHandlers()) {
         InstructionList instructions = exitBlock.getInstructions();

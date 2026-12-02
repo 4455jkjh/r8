@@ -26,7 +26,7 @@ import com.android.tools.r8.utils.InternalOptions;
 import com.android.tools.r8.utils.internal.OptionalBool;
 import com.android.tools.r8.utils.timing.Timing;
 import com.google.common.collect.ImmutableSet;
-import com.google.common.collect.Sets;
+import it.unimi.dsi.fastutil.objects.ReferenceOpenHashSet;
 import java.io.IOException;
 import java.util.ArrayList;
 import java.util.IdentityHashMap;
@@ -126,7 +126,7 @@ public class LookUpCloseResourceTest extends TestBase {
         },
         f -> {});
 
-    Set<DexType> toRemove = Sets.newIdentityHashSet();
+    Set<DexType> toRemove = new ReferenceOpenHashSet<>();
     toSuper.forEach(
         (k, v) -> {
           if (!classIntroducedBeforeClose.containsKey(v)) {

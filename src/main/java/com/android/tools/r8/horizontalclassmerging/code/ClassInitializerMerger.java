@@ -33,7 +33,7 @@ import com.android.tools.r8.utils.RetracerForCodePrinting;
 import com.android.tools.r8.utils.internal.ListUtils;
 import com.android.tools.r8.utils.internal.exceptions.Unreachable;
 import com.google.common.collect.ImmutableList;
-import com.google.common.collect.Sets;
+import it.unimi.dsi.fastutil.objects.ReferenceOpenHashSet;
 import java.util.ListIterator;
 import java.util.Set;
 
@@ -180,7 +180,7 @@ public class ClassInitializerMerger {
       ListIterator<BasicBlock> blockIterator = code.listIterator();
       InstructionListIterator instructionIterator = blockIterator.next().listIterator();
 
-      Set<BasicBlock> blocksToRemove = Sets.newIdentityHashSet();
+      Set<BasicBlock> blocksToRemove = new ReferenceOpenHashSet<>();
       for (ProgramMethod classInitializer : classInitializers) {
         if (!instructionIterator.hasNext()) {
           instructionIterator = blockIterator.next().listIterator();

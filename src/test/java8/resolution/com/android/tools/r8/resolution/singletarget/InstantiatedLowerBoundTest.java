@@ -27,7 +27,7 @@ import com.android.tools.r8.ir.analysis.type.TypeElement;
 import com.android.tools.r8.shaking.AppInfoWithLiveness;
 import com.android.tools.r8.shaking.LibraryModeledPredicate;
 import com.android.tools.r8.utils.timing.Timing;
-import com.google.common.collect.Sets;
+import it.unimi.dsi.fastutil.objects.ReferenceOpenHashSet;
 import java.util.Set;
 import org.junit.Test;
 import org.junit.runner.RunWith;
@@ -142,12 +142,12 @@ public class InstantiatedLowerBoundTest extends TestBase {
     DexProgramClass lowerBound = appView.definitionForProgramType(typeC);
     LookupResult lookupResult =
         resolution.lookupVirtualDispatchTargets(context, appView, upperBound, lowerBound);
-    Set<DexMethod> expected = Sets.newIdentityHashSet();
+    Set<DexMethod> expected = new ReferenceOpenHashSet<>();
     expected.add(fooA);
     expected.add(fooB);
     expected.add(fooC);
     assertTrue(lookupResult.isLookupResultSuccess());
-    Set<DexMethod> actual = Sets.newIdentityHashSet();
+    Set<DexMethod> actual = new ReferenceOpenHashSet<>();
     lookupResult
         .asLookupResultSuccess()
         .forEach(

@@ -21,7 +21,7 @@ import com.android.tools.r8.utils.ProgramClassCollection;
 import com.android.tools.r8.utils.timing.Timing;
 import com.google.common.collect.ImmutableList;
 import com.google.common.collect.ImmutableMap;
-import com.google.common.collect.Sets;
+import it.unimi.dsi.fastutil.objects.ReferenceOpenHashSet;
 import java.util.Collection;
 import java.util.Collections;
 import java.util.Comparator;
@@ -315,7 +315,7 @@ public class LazyLoadedDexApplication extends DexApplication {
       Function<DexType, DexClass> getExisting,
       InternalOptions options) {
     if (classCollection != null) {
-      Set<DexClass> javaLibraryOverride = Sets.newIdentityHashSet();
+      Set<DexClass> javaLibraryOverride = new ReferenceOpenHashSet<>();
       ImmutableMap.Builder<DexType, T> builder = ImmutableMap.builder();
       classCollection.forEach(
           (type, clazz) -> {

@@ -116,7 +116,7 @@ import com.android.tools.r8.shaking.AppInfoWithLiveness;
 import com.android.tools.r8.utils.InternalOptions;
 import com.android.tools.r8.utils.internal.BooleanUtils;
 import com.android.tools.r8.utils.timing.Timing;
-import com.google.common.collect.Sets;
+import it.unimi.dsi.fastutil.objects.ReferenceOpenHashSet;
 import java.util.ArrayDeque;
 import java.util.BitSet;
 import java.util.Deque;
@@ -1206,7 +1206,7 @@ public class MethodOptimizationInfoCollector {
 
   private void computeNonNullParamOnNormalExits(
       OptimizationFeedback feedback, IRCode code, BitSet nonNullParamOrThrow) {
-    Set<BasicBlock> normalExits = Sets.newIdentityHashSet();
+    Set<BasicBlock> normalExits = new ReferenceOpenHashSet<>();
     normalExits.addAll(code.computeNormalExitBlocks());
     DominatorTree dominatorTree = new DominatorTree(code, MAY_HAVE_UNREACHABLE_BLOCKS);
     List<Value> arguments = code.collectArguments();
@@ -1242,7 +1242,7 @@ public class MethodOptimizationInfoCollector {
     }
 
     // Collect basic blocks that check nullability of the parameter.
-    Set<BasicBlock> nullCheckedBlocks = Sets.newIdentityHashSet();
+    Set<BasicBlock> nullCheckedBlocks = new ReferenceOpenHashSet<>();
     for (Instruction user : value.aliasedUsers()) {
       if (user.isAssumeWithNonNullAssumption()) {
         // We don't allow assume instructions after throwing instructions, thus this block is either
@@ -1303,7 +1303,7 @@ public class MethodOptimizationInfoCollector {
     // Although the normal exit is not dominated by any of null-checked blocks (because of other
     // paths to the exit), it could be still the case that all possible paths to that exit should
     // pass some of null-checked blocks.
-    Set<BasicBlock> visited = Sets.newIdentityHashSet();
+    Set<BasicBlock> visited = new ReferenceOpenHashSet<>();
     // Initial fan-out of predecessors.
     Deque<BasicBlock> uncoveredPaths = new ArrayDeque<>(normalExit.getPredecessors());
     while (!uncoveredPaths.isEmpty()) {

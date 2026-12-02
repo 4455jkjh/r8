@@ -14,6 +14,7 @@ import com.android.tools.r8.errors.dontwarn.DontWarnConfiguration;
 import com.android.tools.r8.graph.AppInfoWithClassHierarchy;
 import com.android.tools.r8.graph.AppView;
 import com.android.tools.r8.graph.Definition;
+import com.android.tools.r8.graph.DexClassAndField;
 import com.android.tools.r8.graph.DexEncodedField;
 import com.android.tools.r8.graph.DexField;
 import com.android.tools.r8.graph.DexMember;
@@ -24,6 +25,7 @@ import com.android.tools.r8.graph.DexString;
 import com.android.tools.r8.graph.DexType;
 import com.android.tools.r8.graph.DexValue.DexItemBasedValueString;
 import com.android.tools.r8.graph.DexValue.DexValueString;
+import com.android.tools.r8.graph.ProgramField;
 import com.android.tools.r8.graph.ProgramMethod;
 import com.android.tools.r8.ir.code.BasicBlock;
 import com.android.tools.r8.ir.code.ConstString;
@@ -49,6 +51,7 @@ import com.android.tools.r8.shaking.Enqueuer;
 import com.android.tools.r8.utils.DescriptorUtils;
 import com.android.tools.r8.utils.StringDiagnostic;
 import com.android.tools.r8.utils.ThreadUtils;
+import com.android.tools.r8.utils.collections.ProgramFieldMap;
 import com.android.tools.r8.utils.internal.ArrayUtils;
 import com.google.common.collect.Streams;
 import java.util.List;
@@ -103,14 +106,17 @@ public class IdentifierNameStringMarker extends CodeRewriterPass<AppInfoWithClas
 
   public void decoupleIdentifierNameStringsInFields(ExecutorService executorService)
       throws ExecutionException {
+    ProgramFieldMap<DexItemBasedValueString> updates = ProgramFieldMap.createConcurrent();
     ThreadUtils.processItems(
         appView.appInfo().classes(),
-        this::decoupleIdentifierNameStringsInStaticFields,
+        clazz -> decoupleIdentifierNameStringsInStaticFields(clazz, updates),
         appView.options().getThreadingModule(),
         executorService);
+    updates.forEach(DexClassAndField::setStaticValue);
   }
 
-  private void decoupleIdentifierNameStringsInStaticFields(DexProgramClass clazz) {
+  private void decoupleIdentifierNameStringsInStaticFields(
+      DexProgramClass clazz, ProgramFieldMap<DexItemBasedValueString> updates) {
     for (DexEncodedField encodedField : clazz.staticFields()) {
       if (!identifierNameStrings.contains(encodedField.getReference())) {
         continue;
@@ -122,8 +128,8 @@ public class IdentifierNameStringMarker extends CodeRewriterPass<AppInfoWithClas
       DexString original = staticValue.getValue();
       Definition itemBasedString = inferMemberOrTypeFromNameString(appView(), original);
       if (itemBasedString != null) {
-        clazz.setStaticValue(
-            encodedField,
+        updates.put(
+            new ProgramField(clazz, encodedField),
             new DexItemBasedValueString(
                 itemBasedString.getReference(), ClassNameComputationInfo.none()));
       }

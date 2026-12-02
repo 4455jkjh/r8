@@ -15,8 +15,7 @@ import com.android.tools.r8.graph.MethodResolutionResult.NoSuchMethodResult;
 import com.android.tools.r8.graph.MethodResolutionResult.SingleResolutionResult;
 import com.android.tools.r8.ir.desugar.LambdaDescriptor;
 import com.android.tools.r8.utils.internal.ListUtils;
-import com.android.tools.r8.utils.internal.SetUtils;
-import com.google.common.collect.Sets;
+import it.unimi.dsi.fastutil.objects.ReferenceOpenHashSet;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
@@ -306,7 +305,7 @@ public class MethodResolution {
     private final MethodResolution methodResolution;
     private final boolean escapeIfLibraryHasProgramSuperType;
     private final Map<DexClass, Map<DexType, SplitToken>> incompletePaths = new IdentityHashMap<>();
-    private final Set<DexType> seenTypes = Sets.newIdentityHashSet();
+    private final Set<DexType> seenTypes = new ReferenceOpenHashSet<>();
 
     public UniquePathOracle(
         MethodResolution methodResolution, boolean escapeIfLibraryHasProgramSuperType) {
@@ -344,7 +343,7 @@ public class MethodResolution {
             }
             Set<SplitToken> currentSplitTokens;
             if (resolutionResult.isMultipleClassResolutionResult()) {
-              currentSplitTokens = SetUtils.newIdentityHashSet(splitTokens);
+              currentSplitTokens = new ReferenceOpenHashSet<>(splitTokens);
               currentSplitTokens.add(new SplitToken(type));
             } else {
               currentSplitTokens = splitTokens;
@@ -577,7 +576,7 @@ public class MethodResolution {
         maximallySpecificMethodsOnCompletePaths = new LinkedHashMap<>();
     private final LinkedHashMap<DexClass, DexEncodedMethod>
         maximallySpecificMethodsOnIncompletePaths = new LinkedHashMap<>();
-    private final Set<DexType> typesWithMultipleDefinitions = Sets.newIdentityHashSet();
+    private final Set<DexType> typesWithMultipleDefinitions = new ReferenceOpenHashSet<>();
 
     private MaximallySpecificMethodsBuilder() {}
 

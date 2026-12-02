@@ -9,7 +9,7 @@ import com.android.tools.r8.utils.internal.ArrayUtils;
 import com.android.tools.r8.utils.internal.ListUtils;
 import com.android.tools.r8.utils.internal.TraversalContinuation;
 import com.google.common.collect.Iterables;
-import com.google.common.collect.Sets;
+import it.unimi.dsi.fastutil.objects.ReferenceOpenHashSet;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collection;
@@ -45,7 +45,7 @@ public class FieldArrayBacking extends FieldCollectionBacking {
   }
 
   private boolean verifyNoDuplicateFields() {
-    Set<DexField> unique = Sets.newIdentityHashSet();
+    Set<DexField> unique = new ReferenceOpenHashSet<>();
     for (DexEncodedField field : fields(alwaysTrue())) {
       boolean changed = unique.add(field.getReference());
       assert changed : "Duplicate field `" + field.getReference().toSourceString() + "`";
@@ -154,7 +154,8 @@ public class FieldArrayBacking extends FieldCollectionBacking {
         TraversalContinuation.doContinue(initialValue);
     for (DexEncodedField definition : fields) {
       DexClassAndField field = DexClassAndField.create(holder, definition);
-      traversalContinuation = fn.apply(field, traversalContinuation.asContinue().getValue());
+      traversalContinuation =
+          fn.apply(field, traversalContinuation.asContinue().getValueOrDefault(null));
       if (traversalContinuation.shouldBreak()) {
         return traversalContinuation;
       }

@@ -17,8 +17,8 @@ import com.android.tools.r8.ir.code.InvokeDirect;
 import com.android.tools.r8.ir.code.InvokeVirtual;
 import com.android.tools.r8.ir.code.NewInstance;
 import com.android.tools.r8.ir.code.Value;
-import com.android.tools.r8.utils.internal.SetUtils;
 import com.android.tools.r8.utils.internal.collections.WorkList;
+import it.unimi.dsi.fastutil.objects.ReferenceOpenHashSet;
 import java.util.Set;
 
 public class BottomUpOutlinerPrefixer {
@@ -96,7 +96,7 @@ public class BottomUpOutlinerPrefixer {
   private Set<Value> getAliasesForNonEscapingStringBuilder(Value stringBuilder) {
     // Find the root value that is defined by a new-instance instruction.
     // Use a seen set to guard against cycles.
-    Set<Value> seen = SetUtils.newIdentityHashSet();
+    Set<Value> seen = new ReferenceOpenHashSet<>();
     Value stringBuilderRoot = getStringBuilderRoot(stringBuilder, seen);
     if (stringBuilderRoot == null) {
       return null;

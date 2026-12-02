@@ -41,7 +41,7 @@ import com.android.tools.r8.optimize.argumentpropagation.codescanner.FieldValueF
 import com.android.tools.r8.optimize.argumentpropagation.codescanner.MethodParameterFactory;
 import com.android.tools.r8.optimize.compose.ComputationTreeUnopUpdateChangedFlagsNode;
 import com.android.tools.r8.shaking.AppInfoWithLiveness;
-import com.google.common.collect.Sets;
+import it.unimi.dsi.fastutil.objects.ReferenceOpenHashSet;
 import java.util.Set;
 
 /**
@@ -52,7 +52,7 @@ public class ComposableComputationTreeBuilder extends ComputationTreeBuilder {
 
   private final PathConstraintSupplier pathConstraintSupplier;
 
-  private final Set<Phi> seenPhis = Sets.newIdentityHashSet();
+  private final Set<Phi> seenPhis = new ReferenceOpenHashSet<>();
 
   public ComposableComputationTreeBuilder(
       AppView<AppInfoWithLiveness> appView,

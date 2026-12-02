@@ -28,7 +28,7 @@ import com.google.common.base.Predicates;
 import com.google.common.collect.ImmutableList;
 import com.google.common.collect.Iterables;
 import com.google.common.collect.Iterators;
-import com.google.common.collect.Sets;
+import it.unimi.dsi.fastutil.objects.ReferenceOpenHashSet;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collection;
@@ -504,11 +504,6 @@ public abstract class DexClass extends DexDefinition
   }
 
   @SuppressWarnings("ReferenceEquality")
-  public DexEncodedField lookupUniqueInstanceFieldWithName(DexString name) {
-    return internalLookupUniqueFieldThatMatches(field -> field.getName() == name, instanceFields());
-  }
-
-  @SuppressWarnings("ReferenceEquality")
   public DexEncodedField lookupUniqueStaticFieldWithName(DexString name) {
     return internalLookupUniqueFieldThatMatches(field -> field.getName() == name, staticFields());
   }
@@ -831,7 +826,7 @@ public abstract class DexClass extends DexDefinition
   public boolean classInitializationMayHaveSideEffects(
       AppView<?> appView, Predicate<DexType> ignore) {
     return internalClassOrInterfaceMayHaveInitializationSideEffects(
-        appView, this, ignore, Sets.newIdentityHashSet());
+        appView, this, ignore, new ReferenceOpenHashSet<>());
   }
 
   public final boolean classInitializationMayHaveSideEffectsInContext(

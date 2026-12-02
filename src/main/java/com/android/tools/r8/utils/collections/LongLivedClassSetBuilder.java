@@ -10,6 +10,7 @@ import com.android.tools.r8.graph.DexType;
 import com.android.tools.r8.graph.lens.GraphLens;
 import com.android.tools.r8.shaking.AppInfoWithLiveness;
 import com.android.tools.r8.utils.internal.SetUtils;
+import it.unimi.dsi.fastutil.objects.ReferenceOpenHashSet;
 import java.util.Set;
 import java.util.function.IntFunction;
 
@@ -27,7 +28,7 @@ public class LongLivedClassSetBuilder<T extends DexClass>
       LongLivedClassSetBuilder<T> createConcurrentBuilderForIdentitySet(
           GraphLens currentGraphLens) {
     return new LongLivedClassSetBuilder<>(
-        currentGraphLens, SetUtils::newIdentityHashSet, SetUtils::newConcurrentHashSet);
+        currentGraphLens, ReferenceOpenHashSet::new, SetUtils::newConcurrentHashSet);
   }
 
   public void add(T clazz, GraphLens currentGraphLens) {

@@ -14,7 +14,7 @@ import com.android.tools.r8.graph.DexTypeUtils;
 import com.android.tools.r8.horizontalclassmerging.HorizontalClassMergerGraphLens.Builder;
 import com.android.tools.r8.horizontalclassmerging.policies.CompatibleInstanceFields.InstanceFieldInfo;
 import com.google.common.collect.Iterables;
-import com.google.common.collect.Sets;
+import it.unimi.dsi.fastutil.objects.ReferenceOpenHashSet;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Collection;
@@ -136,7 +136,7 @@ public interface ClassInstanceFieldsMerger {
 
     private DexEncodedField classIdField;
 
-    private final Set<DexField> committedFields = Sets.newIdentityHashSet();
+    private final Set<DexField> committedFields = new ReferenceOpenHashSet<>();
 
     private ClassInstanceFieldsMergerImpl(
         AppView<? extends AppInfoWithClassHierarchy> appView,

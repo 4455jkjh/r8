@@ -502,6 +502,7 @@ public class IRConverter {
                   Timing.empty()),
           appView.options().getThreadingModule(),
           executorService);
+      delayedOptimizationFeedback.updateVisibleOptimizationInfo();
     }
   }
 

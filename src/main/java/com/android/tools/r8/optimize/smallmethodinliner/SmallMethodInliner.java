@@ -56,7 +56,7 @@ import com.android.tools.r8.utils.collections.ProgramMethodSet;
 import com.android.tools.r8.utils.internal.TraversalContinuation;
 import com.android.tools.r8.utils.timing.Timing;
 import com.google.common.collect.Iterables;
-import com.google.common.collect.Sets;
+import it.unimi.dsi.fastutil.objects.ReferenceOpenHashSet;
 import java.util.ArrayDeque;
 import java.util.Deque;
 import java.util.IdentityHashMap;
@@ -300,7 +300,7 @@ public class SmallMethodInliner extends Inliner implements InliningReasonStrateg
         } else {
           prunedItemsBuilder.addRemovedMethod(method.getReference());
           methodsToRemoveByClass
-              .computeIfAbsent(method.getHolder(), ignoreKey(Sets::newIdentityHashSet))
+              .computeIfAbsent(method.getHolder(), ignoreKey(ReferenceOpenHashSet::new))
               .add(method.getDefinition());
           if (method.getDefinition().isInstanceInitializer()) {
             result.classesWithFullyInlinedInstanceInitializers.add(method.getHolderType());

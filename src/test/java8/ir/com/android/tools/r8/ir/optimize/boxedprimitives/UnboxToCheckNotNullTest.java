@@ -16,7 +16,7 @@ import com.android.tools.r8.graph.DexType;
 import com.android.tools.r8.utils.DescriptorUtils;
 import com.android.tools.r8.utils.codeinspector.CodeInspector;
 import com.android.tools.r8.utils.internal.StringUtils;
-import com.google.common.collect.Sets;
+import it.unimi.dsi.fastutil.objects.ReferenceOpenHashSet;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Set;
@@ -53,9 +53,9 @@ public class UnboxToCheckNotNullTest extends TestBase {
   private void assertCheckNotNull(CodeInspector codeInspector) {
     DexItemFactory factory = codeInspector.getFactory();
 
-    Set<DexMethod> unboxMethods = Sets.newIdentityHashSet();
+    Set<DexMethod> unboxMethods = new ReferenceOpenHashSet<>();
     unboxMethods.addAll(factory.unboxPrimitiveMethod.values());
-    Set<DexType> boxedTypes = Sets.newIdentityHashSet();
+    Set<DexType> boxedTypes = new ReferenceOpenHashSet<>();
     boxedTypes.addAll(factory.unboxPrimitiveMethod.keySet());
 
     // All unbox operations should have been replaced by checkNotNull operations.

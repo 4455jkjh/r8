@@ -143,8 +143,7 @@ public class ApiModelClassMergingPackagePrivateTest extends TestBase {
     } else {
       inspector.assertIsCompleteMergeGroup(
           syntheticItems.syntheticApiOutlineClass(Reference.classFromClass(Main.class), 0),
-          syntheticItems.syntheticApiOutlineClass(
-              Reference.classFromDescriptor(newCallerDescriptor), 0));
+          syntheticItems.syntheticApiOutlineClass(Reference.classFromClass(Main.class), 1));
     }
   }
 

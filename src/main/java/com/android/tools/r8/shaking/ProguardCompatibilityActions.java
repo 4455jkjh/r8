@@ -9,7 +9,7 @@ import com.android.tools.r8.graph.DexType;
 import com.android.tools.r8.graph.PrunedItems;
 import com.android.tools.r8.graph.lens.GraphLens;
 import com.android.tools.r8.utils.timing.Timing;
-import com.google.common.collect.Sets;
+import it.unimi.dsi.fastutil.objects.ReferenceOpenHashSet;
 import java.util.Set;
 
 public class ProguardCompatibilityActions {
@@ -59,7 +59,7 @@ public class ProguardCompatibilityActions {
 
   public static class Builder {
 
-    private final Set<DexType> compatInstantiatedTypes = Sets.newIdentityHashSet();
+    private final Set<DexType> compatInstantiatedTypes = new ReferenceOpenHashSet<>();
 
     public void addCompatInstantiatedType(DexProgramClass clazz) {
       addCompatInstantiatedType(clazz.getType());

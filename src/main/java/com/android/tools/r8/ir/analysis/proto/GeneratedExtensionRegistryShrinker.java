@@ -25,8 +25,6 @@ import com.android.tools.r8.ir.code.StaticPut;
 import com.android.tools.r8.ir.conversion.IRConverter;
 import com.android.tools.r8.ir.conversion.MethodConversionOptions;
 import com.android.tools.r8.ir.conversion.MethodProcessorEventConsumer;
-import com.android.tools.r8.ir.conversion.OneTimeMethodProcessor;
-import com.android.tools.r8.ir.optimize.info.OptimizationFeedbackIgnore;
 import com.android.tools.r8.shaking.AppInfoWithLiveness;
 import com.android.tools.r8.shaking.DefaultTreePrunerConfiguration;
 import com.android.tools.r8.shaking.Enqueuer;
@@ -36,7 +34,7 @@ import com.android.tools.r8.shaking.TreePrunerConfiguration;
 import com.android.tools.r8.utils.InternalOptions;
 import com.android.tools.r8.utils.collections.ProgramMethodSet;
 import com.android.tools.r8.utils.timing.Timing;
-import com.google.common.collect.Sets;
+import it.unimi.dsi.fastutil.objects.ReferenceOpenHashSet;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.IdentityHashMap;
@@ -177,18 +175,10 @@ public class GeneratedExtensionRegistryShrinker {
     ProgramMethodSet wave =
         ProgramMethodSet.create(this::forEachMethodThatRequiresPostOptimization);
     MethodProcessorEventConsumer eventConsumer = MethodProcessorEventConsumer.empty();
-    OneTimeMethodProcessor methodProcessor =
-        OneTimeMethodProcessor.create(wave, eventConsumer, appView);
-    methodProcessor.forEachWaveWithExtension(
-        (method, methodProcessingContext) ->
-            converter.processDesugaredMethod(
-                method,
-                OptimizationFeedbackIgnore.getInstance(),
-                methodProcessor,
-                methodProcessingContext,
-                MethodConversionOptions.forLirPhase(appView),
-                Timing.empty()),
-        appView.options().getThreadingModule(),
+    converter.processMethodsConcurrently(
+        wave,
+        eventConsumer,
+        ignore -> MethodConversionOptions.forLirPhase(appView),
         executorService);
     timing.end();
   }
@@ -200,7 +190,7 @@ public class GeneratedExtensionRegistryShrinker {
 
   private void forEachClassInitializerWithRemovedExtensionFields(
       Consumer<ProgramMethod> consumer, Enqueuer.Mode modeOfInterest) {
-    Set<DexType> classesWithRemovedExtensionFieldsInModeOfInterest = Sets.newIdentityHashSet();
+    Set<DexType> classesWithRemovedExtensionFieldsInModeOfInterest = new ReferenceOpenHashSet<>();
     removedExtensionFields
         .values()
         .forEach(

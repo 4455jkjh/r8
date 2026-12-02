@@ -18,6 +18,7 @@ import com.google.common.collect.ImmutableMap;
 import com.google.common.collect.ImmutableSet;
 import com.google.common.collect.Sets;
 import com.google.common.collect.Sets.SetView;
+import it.unimi.dsi.fastutil.objects.ReferenceOpenHashSet;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.IdentityHashMap;
@@ -151,8 +152,8 @@ public class LegacyRewritingFlags {
           new IdentityHashMap<>(),
           new IdentityHashMap<>(),
           new ArrayList<>(),
-          Sets.newIdentityHashSet(),
-          Sets.newIdentityHashSet());
+          new ReferenceOpenHashSet<>(),
+          new ReferenceOpenHashSet<>());
     }
 
     Builder(
@@ -176,9 +177,9 @@ public class LegacyRewritingFlags {
       this.backportCoreLibraryMember = new IdentityHashMap<>(backportCoreLibraryMember);
       this.customConversions = new IdentityHashMap<>(customConversions);
       this.dontRewriteInvocation = new ArrayList<>(dontRewriteInvocation);
-      this.dontRetargetLibMember = Sets.newIdentityHashSet();
+      this.dontRetargetLibMember = new ReferenceOpenHashSet<>();
       this.dontRetargetLibMember.addAll(dontRetargetLibMember);
-      this.wrapperConversions = Sets.newIdentityHashSet();
+      this.wrapperConversions = new ReferenceOpenHashSet<>();
       this.wrapperConversions.addAll(wrapperConversions);
     }
 

@@ -22,7 +22,7 @@ import com.android.tools.r8.ir.optimize.info.field.InstanceFieldInitializationIn
 import com.android.tools.r8.ir.optimize.info.field.InstanceFieldInitializationInfoFactory;
 import com.android.tools.r8.ir.optimize.info.initializer.InstanceInitializerInfoCollection;
 import com.android.tools.r8.ir.optimize.info.initializer.NonTrivialInstanceInitializerInfo;
-import com.google.common.collect.Sets;
+import it.unimi.dsi.fastutil.objects.ReferenceOpenHashSet;
 import java.util.BitSet;
 import java.util.Set;
 
@@ -33,7 +33,7 @@ public class LibraryOptimizationInfoInitializer {
 
   private final LibraryOptimizationInfoInitializerFeedback feedback =
       LibraryOptimizationInfoInitializerFeedback.getInstance();
-  private final Set<DexType> modeledLibraryTypes = Sets.newIdentityHashSet();
+  private final Set<DexType> modeledLibraryTypes = new ReferenceOpenHashSet<>();
 
   LibraryOptimizationInfoInitializer(AppView<?> appView) {
     this.appView = appView;

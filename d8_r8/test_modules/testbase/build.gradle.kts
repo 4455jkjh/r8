@@ -23,11 +23,6 @@ java {
   toolchain { languageVersion = JavaLanguageVersion.of(JvmCompatibility.release) }
 }
 
-val keepAnnoJarScope = configurations.dependencyScope("keepAnnoJarScope")
-val keepAnnoJarConfig =
-  configurations.resolvable("keepAnnoJarConfig") { extendsFrom(keepAnnoJarScope.get()) }
-val externalRuntimeConfig = configurations.named("externalRuntimeConfig")
-
 dependencies {
   // Declare local runtime dependencies.
   runtimeOnlyData(TestRuntimeData.AAPT2)
@@ -120,28 +115,27 @@ dependencies {
 }
 
 dependencies {
-  keepAnnoJarScope(project(":keepanno", "keepannoJar"))
-  implementation(project(":libanalyzer"))
-  api(project(":main"))
-  api(project(":third_party", "jasminJar"))
-  api(project(":third_party", "jdwpTestsJar"))
-  api(libs.asm)
-  api(libs.asmUtil)
-  api(libs.ddmLib)
-  api(libs.fastUtil)
-  api(libs.guava)
-  api(libs.javassist)
-  api(libs.junitJupiter)
-  api(libs.junitVintageEngine)
-  api(libs.kotlinMetadata)
-  api(libs.kotlinReflect)
-  api(libs.playwright)
-  api(libs.protobuf)
-  api(libs.smali)
-  api(libs.smaliUtil)
-  api(libs.toolsAapt2Proto)
-  runtimeOnly(project(":threading_blocking"))
-  runtimeOnly(libs.junitPlatform)
+  implementationInternal(project(":libanalyzer"))
+  apiInternal(project(":main"))
+  apiExternal(project(":third_party", "jasminJar"))
+  apiExternal(project(":third_party", "jdwpTestsJar"))
+  apiExternal(libs.asm)
+  apiExternal(libs.asmUtil)
+  apiExternal(libs.ddmLib)
+  apiExternal(libs.fastUtil)
+  apiExternal(libs.guava)
+  apiExternal(libs.javassist)
+  apiExternal(libs.junitJupiter)
+  apiExternal(libs.junitVintageEngine)
+  apiExternal(libs.kotlinMetadata)
+  apiExternal(libs.kotlinReflect)
+  apiExternal(libs.playwright)
+  apiExternal(libs.protobuf)
+  apiExternal(libs.smali)
+  apiExternal(libs.smaliUtil)
+  apiExternal(libs.toolsAapt2Proto)
+  runtimeOnlyInternal(project(":threading_blocking"))
+  runtimeOnlyExternal(libs.junitPlatform)
 }
 
 tasks {
@@ -161,20 +155,6 @@ tasks {
     //  the jar and not show red underlines. However, navigation to base classes will not work.
     archiveFileName.set("not_named_testbase.jar")
   }
-
-  register<Jar>("assembleDepsJar") {
-    from(zipTrees(externalRuntimeConfig))
-    from(zipTrees(keepAnnoJarConfig))
-    exclude("**/*.proto")
-    exclude("versions-offline/**")
-    exclude("META-INF/*.SF", "META-INF/*.DSA", "META-INF/*.RSA")
-    exclude("com/android/tools/r8/keepanno/annotations/**")
-    exclude("androidx/annotation/keep/**")
-    duplicatesStrategy = DuplicatesStrategy.EXCLUDE
-    archiveFileName.set("deps.jar")
-  }
 }
 
 configurations.consumable("testJar") { outgoing.artifact(tasks.named("assembleTestJar")) }
-
-configurations.consumable("depsJar") { outgoing.artifact(tasks.named("assembleDepsJar")) }

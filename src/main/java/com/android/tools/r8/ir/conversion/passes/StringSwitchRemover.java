@@ -31,14 +31,13 @@ import com.android.tools.r8.ir.conversion.MethodProcessor;
 import com.android.tools.r8.ir.conversion.passes.result.CodeRewriterResult;
 import com.android.tools.r8.naming.IdentifierNameStringMarker;
 import com.android.tools.r8.utils.internal.ArrayUtils;
-import com.android.tools.r8.utils.internal.SetUtils;
 import com.android.tools.r8.utils.internal.exceptions.Unreachable;
 import com.google.common.collect.ImmutableList;
-import com.google.common.collect.Sets;
 import it.unimi.dsi.fastutil.ints.Int2ReferenceMap;
 import it.unimi.dsi.fastutil.ints.Int2ReferenceRBTreeMap;
 import it.unimi.dsi.fastutil.objects.Reference2IntMap;
 import it.unimi.dsi.fastutil.objects.Reference2IntOpenHashMap;
+import it.unimi.dsi.fastutil.objects.ReferenceOpenHashSet;
 import java.io.UTFDataFormatException;
 import java.util.LinkedHashMap;
 import java.util.ListIterator;
@@ -78,7 +77,7 @@ public class StringSwitchRemover extends CodeRewriterPass<AppInfo> {
       return CodeRewriterResult.NO_CHANGE;
     }
 
-    Set<BasicBlock> newBlocksWithStrings = Sets.newIdentityHashSet();
+    Set<BasicBlock> newBlocksWithStrings = new ReferenceOpenHashSet<>();
 
     ListIterator<BasicBlock> blockIterator = code.listIterator();
     while (blockIterator.hasNext()) {
@@ -234,9 +233,9 @@ public class StringSwitchRemover extends CodeRewriterPass<AppInfo> {
         successor.removePredecessor(block, null);
       }
       block.removeAllNormalSuccessors();
-      Set<BasicBlock> blocksTargetedByMultipleSwitchCases = Sets.newIdentityHashSet();
+      Set<BasicBlock> blocksTargetedByMultipleSwitchCases = new ReferenceOpenHashSet<>();
       {
-        Set<BasicBlock> seenBefore = SetUtils.newIdentityHashSet(structure.size());
+        Set<BasicBlock> seenBefore = new ReferenceOpenHashSet<>(structure.size());
         for (BasicBlock targetBlock : structure.values()) {
           if (!seenBefore.add(targetBlock)) {
             blocksTargetedByMultipleSwitchCases.add(targetBlock);

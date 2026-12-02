@@ -18,7 +18,7 @@ import com.android.tools.r8.utils.collections.ProgramMethodSet;
 import com.android.tools.r8.utils.internal.SetUtils;
 import com.google.common.collect.ImmutableMap;
 import com.google.common.collect.ImmutableSet;
-import com.google.common.collect.Sets;
+import it.unimi.dsi.fastutil.objects.ReferenceOpenHashSet;
 import java.util.IdentityHashMap;
 import java.util.Iterator;
 import java.util.Map;
@@ -52,7 +52,7 @@ public class EnumUnboxingCandidateInfoCollection {
   }
 
   public Set<DexType> getSubtypes(DexType enumType) {
-    return SetUtils.mapIdentityHashSet(
+    return SetUtils.mapReferenceOpenHashSet(
         enumTypeToInfo.get(enumType).getSubclasses(), DexClass::getType);
   }
 
@@ -224,7 +224,7 @@ public class EnumUnboxingCandidateInfoCollection {
         DexField rewrittenField = graphLens.getRenamedFieldSignature(field, appliedLens);
         if (rewrittenField.isNotIdenticalTo(field)) {
           if (pendingAdditions == null) {
-            pendingAdditions = Sets.newIdentityHashSet();
+            pendingAdditions = new ReferenceOpenHashSet<>();
           }
           pendingAdditions.add(rewrittenField);
           iterator.remove();

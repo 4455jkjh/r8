@@ -24,7 +24,7 @@ import com.android.tools.r8.graph.lens.GraphLens;
 import com.android.tools.r8.ir.conversion.LensCodeRewriterUtils;
 import com.android.tools.r8.utils.internal.SetUtils;
 import com.android.tools.r8.utils.internal.exceptions.Unreachable;
-import com.google.common.collect.Sets;
+import it.unimi.dsi.fastutil.objects.ReferenceOpenHashSet;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
@@ -95,7 +95,7 @@ public final class LambdaDescriptor {
     this.enforcedProto = enforcedProto;
     this.implHandle = implHandle;
     this.captures = captures;
-    this.bridges = Sets.newIdentityHashSet();
+    this.bridges = new ReferenceOpenHashSet<>();
     this.interfaces = new ArrayList<>();
     this.interfaces.add(mainInterface);
     DexClassAndMethod targetMethod =
@@ -565,7 +565,7 @@ public final class LambdaDescriptor {
     List<DexType> newInterfaces =
         new ArrayList<>(
             SetUtils.mapLinkedHashSet(interfaces, itf -> lens.lookupType(itf, appliedLens)));
-    Set<DexProto> newBridges = SetUtils.mapIdentityHashSet(bridges, rewriter::rewriteProto);
+    Set<DexProto> newBridges = SetUtils.mapReferenceOpenHashSet(bridges, rewriter::rewriteProto);
     DexTypeList newCaptures = captures.map(capture -> lens.lookupType(capture, appliedLens));
     MethodAccessFlags newTargetAccessFlags = targetAccessFlags;
     DexType newTargetHolder =

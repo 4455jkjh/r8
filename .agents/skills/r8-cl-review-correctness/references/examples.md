@@ -77,13 +77,13 @@ For output comparators, break all ties and assert `cmp != 0 || a == b`.
 ```java
 // Bad (under ThreadUtils.processItems / TaskCollection / waves)
 if (!reported.get()) { reported.set(); reporter.warning(..); }
-Set<DexType> seen = Sets.newIdentityHashSet();
+Set<DexType> seen = new ReferenceOpenHashSet<>();
 // Good
 if (!reported.getAndSet(true)) { reporter.warning(..); } // AtomicBoolean
 Set<DexType> seen = ConcurrentHashMap.newKeySet();
 ```
 Flag only when a writer is actually reachable from parallel workers; single-threaded code is fine.
-**Say:** "This runs on worker threads, so mutating `Sets.newIdentityHashSet()` here can race. Use `ConcurrentHashMap.newKeySet()` (or collect per task and merge afterward)."
+**Say:** "This runs on worker threads, so mutating `new ReferenceOpenHashSet<>()` here can race. Use `ConcurrentHashMap.newKeySet()` (or collect per task and merge afterward)."
 
 ### C.2 `Timing` is per thread
 ```java

@@ -21,7 +21,7 @@ import com.android.tools.r8.utils.AndroidApiLevel;
 import com.android.tools.r8.utils.AndroidApp;
 import com.android.tools.r8.utils.InternalOptions;
 import com.android.tools.r8.utils.timing.Timing;
-import com.google.common.collect.Sets;
+import it.unimi.dsi.fastutil.objects.ReferenceOpenHashSet;
 import java.nio.file.Path;
 import java.util.Set;
 import org.junit.Test;
@@ -52,7 +52,7 @@ public class AutoCloseableDesugaringClassesPresentAtKitKatTest extends TestBase 
         AppInfo.createInitialAppInfo(libHolder, GlobalSyntheticsStrategy.forNonSynthesizing());
     AppView<AppInfo> appView = AppView.createForD8(initialAppInfo, Timing.empty());
 
-    Set<DexType> missing = Sets.newIdentityHashSet();
+    Set<DexType> missing = new ReferenceOpenHashSet<>();
     AutoCloseableRetargeterHelper.forEachAutoCloseableMissingSubimplementation(
         type -> {
           if (appView.definitionFor(type) == null) {

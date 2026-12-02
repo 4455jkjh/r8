@@ -39,7 +39,7 @@ import com.android.tools.r8.utils.timing.Timing;
 import com.android.tools.r8.verticalclassmerging.VerticalClassMergerGraphLens;
 import com.google.common.collect.ImmutableMap;
 import com.google.common.collect.ImmutableSet;
-import com.google.common.collect.Sets;
+import it.unimi.dsi.fastutil.objects.ReferenceOpenHashSet;
 import java.util.ArrayDeque;
 import java.util.Collection;
 import java.util.Deque;
@@ -563,13 +563,13 @@ public abstract class GraphLens {
       assert verifyIsIdentityLensForFields(fields, appliedLens);
       rewrittenFields = fields;
     } else {
-      rewrittenFields = null;
+      ReferenceOpenHashSet<DexField> mutableRewrittenFields = null;
       for (DexField field : fields) {
         DexField rewrittenField = getRenamedFieldSignature(field, appliedLens);
-        // If rewrittenFields is non-null we have previously seen a change and need to record the
-        // field no matter what.
-        if (rewrittenFields != null) {
-          rewrittenFields.add(rewrittenField);
+        // If mutableRewrittenFields is non-null we have previously seen a change and need to
+        // record the field no matter what.
+        if (mutableRewrittenFields != null) {
+          mutableRewrittenFields.add(rewrittenField);
           continue;
         }
         // If the field has not been rewritten then we can reuse the input set.
@@ -577,15 +577,16 @@ public abstract class GraphLens {
           continue;
         }
         // Otherwise add the rewritten field and all previous fields to a new set.
-        rewrittenFields = SetUtils.newIdentityHashSet(fields.size());
-        CollectionUtils.forEachUntilExclusive(fields, rewrittenFields::add, field);
-        rewrittenFields.add(rewrittenField);
+        mutableRewrittenFields = new ReferenceOpenHashSet<>(fields.size());
+        CollectionUtils.forEachUntilExclusive(fields, mutableRewrittenFields::add, field);
+        mutableRewrittenFields.add(rewrittenField);
       }
-      if (rewrittenFields == null) {
+      if (mutableRewrittenFields == null) {
         rewrittenFields = fields;
       } else {
         rewrittenFields =
-            SetUtils.trimCapacityOfIdentityHashSetIfSizeLessThan(rewrittenFields, fields.size());
+            SetUtils.trimCapacityOfReferenceOpenHashSetIfSizeLessThan(
+                mutableRewrittenFields, fields.size());
       }
     }
     timing.end();
@@ -619,7 +620,7 @@ public abstract class GraphLens {
     if (isThrowingSet(references)) {
       return references;
     }
-    Set<T> result = SetUtils.newIdentityHashSet(references.size());
+    Set<T> result = new ReferenceOpenHashSet<>(references.size());
     for (T reference : references) {
       result.add(rewriteReference(reference));
     }
@@ -686,8 +687,8 @@ public abstract class GraphLens {
       AppView<?> appView, DexApplication originalApplication) {
     Iterable<DexProgramClass> classes = appView.appInfo().classesWithDeterministicOrder();
     // Collect all original fields and methods for efficient querying.
-    Set<DexField> originalFields = Sets.newIdentityHashSet();
-    Set<DexMethod> originalMethods = Sets.newIdentityHashSet();
+    Set<DexField> originalFields = new ReferenceOpenHashSet<>();
+    Set<DexMethod> originalMethods = new ReferenceOpenHashSet<>();
     for (DexProgramClass clazz : originalApplication.classes()) {
       for (DexEncodedField field : clazz.fields()) {
         originalFields.add(field.getReference());

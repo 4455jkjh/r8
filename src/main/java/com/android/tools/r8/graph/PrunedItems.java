@@ -5,7 +5,7 @@
 package com.android.tools.r8.graph;
 
 import com.android.tools.r8.utils.internal.SetUtils;
-import com.google.common.collect.Sets;
+import it.unimi.dsi.fastutil.objects.ReferenceOpenHashSet;
 import java.util.Collection;
 import java.util.IdentityHashMap;
 import java.util.Map;
@@ -123,11 +123,11 @@ public class PrunedItems {
     }
 
     <T> Set<T> newEmptySet() {
-      return Sets.newIdentityHashSet();
+      return new ReferenceOpenHashSet<>();
     }
 
     <T> Set<T> newEmptySet(int capacity) {
-      return SetUtils.newIdentityHashSet(capacity);
+      return new ReferenceOpenHashSet<>(capacity);
     }
 
     <S, T> Map<S, T> newEmptyMap() {

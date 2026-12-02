@@ -34,7 +34,7 @@ import com.android.tools.r8.utils.collections.ProgramMethodSet;
 import com.android.tools.r8.utils.internal.ListUtils;
 import com.android.tools.r8.utils.internal.collections.WorkList;
 import com.android.tools.r8.utils.timing.Timing;
-import com.google.common.collect.Sets;
+import it.unimi.dsi.fastutil.objects.ReferenceOpenHashSet;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.Iterator;
@@ -423,7 +423,7 @@ public class EffectivelyUnusedArgumentsAnalysis {
       assert appView.options().callSiteOptimizationOptions().isComposableArgumentRemovalEnabled();
       assert appView.getComposeReferences().isComposable(method);
       if (skipToGroupEndBlocks == null) {
-        skipToGroupEndBlocks = Sets.newIdentityHashSet();
+        skipToGroupEndBlocks = new ReferenceOpenHashSet<>();
         LazyDominatorTree dominatorTree = new LazyDominatorTree(code);
         ComposeReferences references = appView.getComposeReferences();
         for (InvokeVirtual invoke :

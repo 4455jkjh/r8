@@ -36,12 +36,11 @@ import com.android.tools.r8.ir.conversion.MethodProcessor;
 import com.android.tools.r8.ir.conversion.passes.result.CodeRewriterResult;
 import com.android.tools.r8.utils.InternalOptions.RewriteArrayOptions;
 import com.android.tools.r8.utils.internal.BooleanBox;
-import com.android.tools.r8.utils.internal.SetUtils;
 import com.google.common.collect.ImmutableSet;
 import com.google.common.collect.Iterables;
-import com.google.common.collect.Sets;
 import it.unimi.dsi.fastutil.objects.Reference2IntMap;
 import it.unimi.dsi.fastutil.objects.Reference2IntOpenHashMap;
+import it.unimi.dsi.fastutil.objects.ReferenceOpenHashSet;
 import java.util.ArrayList;
 import java.util.IdentityHashMap;
 import java.util.List;
@@ -106,7 +105,7 @@ public class FilledNewArrayRewriter extends CodeRewriterPass<AppInfo> {
           }
         }
         if (!toRemove.isEmpty()) {
-          Set<Instruction> additionalToRemove = SetUtils.newIdentityHashSet();
+          Set<Instruction> additionalToRemove = new ReferenceOpenHashSet<>();
           InstructionListIterator it = code.instructionListIterator();
           while (it.hasNext()) {
             Instruction next = it.next();
@@ -531,7 +530,7 @@ public class FilledNewArrayRewriter extends CodeRewriterPass<AppInfo> {
         Instruction sizeInstruction = newArrayEmpty.getPrev();
         assert sizeInstruction == newArrayEmpty.size().getDefinition();
         List<Value> inValues = newArrayFilled.inValues();
-        Set<Instruction> definitions = SetUtils.newIdentityHashSet();
+        Set<Instruction> definitions = new ReferenceOpenHashSet<>();
         for (Value value : inValues) {
           if (isNewInstanceOrInvokeMethodInBlock(value, block)) {
             definitions.add(value.getDefinition());
@@ -650,8 +649,8 @@ public class FilledNewArrayRewriter extends CodeRewriterPass<AppInfo> {
     // (8 * 1024 = 8192 elements), since ArrayConstructionSimplifier only creates NewArrayFilled
     // instructions up to that size.
     private Set<Value> getRepeatedElements(NewArrayFilled newArrayFilled) {
-      Set<Value> seen = Sets.newIdentityHashSet();
-      Set<Value> repeated = Sets.newIdentityHashSet();
+      Set<Value> seen = new ReferenceOpenHashSet<>();
+      Set<Value> repeated = new ReferenceOpenHashSet<>();
       for (Value elementValue : newArrayFilled.inValues()) {
         if (!seen.add(elementValue)) {
           repeated.add(elementValue);
@@ -718,7 +717,7 @@ public class FilledNewArrayRewriter extends CodeRewriterPass<AppInfo> {
     @SuppressWarnings("ReferenceEquality")
     private void addToRemove(Instruction instruction) {
       if (toRemove == NOTHING) {
-        toRemove = SetUtils.newIdentityHashSet();
+        toRemove = new ReferenceOpenHashSet<>();
       }
       toRemove.add(instruction);
     }

@@ -47,10 +47,10 @@ import com.android.tools.r8.utils.structural.CompareToVisitor;
 import com.android.tools.r8.utils.structural.HashingVisitor;
 import com.android.tools.r8.utils.structural.StructuralItem;
 import com.android.tools.r8.utils.structural.StructuralMapping;
-import com.google.common.collect.Sets;
 import it.unimi.dsi.fastutil.ints.Int2IntArrayMap;
 import it.unimi.dsi.fastutil.ints.Int2ReferenceArrayMap;
 import it.unimi.dsi.fastutil.ints.Int2ReferenceMap;
+import it.unimi.dsi.fastutil.objects.ReferenceOpenHashSet;
 import java.util.ArrayList;
 import java.util.BitSet;
 import java.util.Collections;
@@ -282,7 +282,7 @@ public class CfCode extends Code implements CfWritableCode, StructuralItem<CfCod
   }
 
   public Set<CfLabel> getTryCatchRangeLabels() {
-    Set<CfLabel> tryCatchRangeLabels = Sets.newIdentityHashSet();
+    Set<CfLabel> tryCatchRangeLabels = new ReferenceOpenHashSet<>();
     for (CfTryCatch tryCatchRange : getTryCatchRanges()) {
       tryCatchRangeLabels.add(tryCatchRange.start);
       tryCatchRangeLabels.add(tryCatchRange.end);

@@ -6,8 +6,7 @@ package com.android.tools.r8.apimodel;
 import static com.android.tools.r8.apimodel.ApiModelingTestHelper.setMockApiLevelForClass;
 import static com.android.tools.r8.apimodel.ApiModelingTestHelper.setMockApiLevelForMethod;
 import static com.android.tools.r8.utils.codeinspector.CodeMatchers.invokesMethod;
-import static com.android.tools.r8.utils.codeinspector.Matchers.isAbsent;
-import static com.android.tools.r8.utils.codeinspector.Matchers.isPresent;
+import static com.android.tools.r8.utils.codeinspector.Matchers.*;
 import static org.hamcrest.MatcherAssert.assertThat;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertTrue;
@@ -73,15 +72,18 @@ public class ApiModelOutlineFromD8R8SynthesizedMethodTest extends TestBase {
               assertThat(testMethodSubject, isPresent());
               assertTrue(testMethodSubject.getParameters().isEmpty());
 
-              // TODO(b/587855603): LIR-to-LIR API outlining currently skips methods that satisfy
-              //  isD8R8Synthesized(). Fix ApiInvokeOutlinerDesugaring so that
-              //  LibraryClass.apiMethod() is outlined when
-              //  parameters.getApiLevel().isLessThan(API_LEVEL).
+              // Verify that API outlining was applied.
+              boolean canUseApiMethod = parameters.canUseDefaultAndStaticInterfaceMethods();
+              ClassSubject apiOutlineClass =
+                  inspector.syntheticClass(syntheticItems.syntheticApiOutlineClass(Main.class, 0));
+              assertThat(apiOutlineClass, isAbsentIf(canUseApiMethod));
+              assertEquals(canUseApiMethod ? 1 : 2, inspector.allClasses().size());
               assertThat(
-                  inspector.syntheticClass(syntheticItems.syntheticApiOutlineClass(Main.class, 0)),
-                  isAbsent());
-              assertEquals(1, inspector.allClasses().size());
-              assertThat(testMethodSubject, invokesMethod(apiMethod));
+                  testMethodSubject,
+                  invokesMethod(
+                      canUseApiMethod
+                          ? apiMethod
+                          : apiOutlineClass.uniqueMethod().getFinalReference()));
             })
         .addBootClasspathClasses(LibraryClass.class)
         .run(parameters.getRuntime(), Main.class)

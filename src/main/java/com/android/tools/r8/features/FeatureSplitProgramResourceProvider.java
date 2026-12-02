@@ -10,7 +10,7 @@ import com.android.tools.r8.ResourceException;
 import com.android.tools.r8.graph.DexItemFactory;
 import com.android.tools.r8.graph.DexType;
 import com.android.tools.r8.utils.ProgramResourceProviderUtils;
-import com.google.common.collect.Sets;
+import it.unimi.dsi.fastutil.objects.ReferenceOpenHashSet;
 import java.util.Collection;
 import java.util.Set;
 import java.util.function.Consumer;
@@ -24,7 +24,7 @@ public class FeatureSplitProgramResourceProvider implements ProgramResourceProvi
   private final ProgramResourceProvider programResourceProvider;
 
   private DexItemFactory factory;
-  private Set<DexType> types = Sets.newIdentityHashSet();
+  private Set<DexType> types = new ReferenceOpenHashSet<>();
 
   public FeatureSplitProgramResourceProvider(ProgramResourceProvider programResourceProvider) {
     this.programResourceProvider = programResourceProvider;

@@ -26,13 +26,12 @@ import com.android.tools.r8.shaking.AppInfoWithLiveness;
 import com.android.tools.r8.utils.InternalOptions.HorizontalClassMergerOptions;
 import com.android.tools.r8.utils.ThreadUtils;
 import com.android.tools.r8.utils.collections.ProgramMethodSet;
-import com.android.tools.r8.utils.internal.SetUtils;
 import com.android.tools.r8.utils.internal.TraversalContinuation;
 import com.android.tools.r8.utils.internal.collections.WorkList;
 import com.google.common.base.Suppliers;
 import com.google.common.collect.ImmutableList;
 import com.google.common.collect.Iterables;
-import com.google.common.collect.Sets;
+import it.unimi.dsi.fastutil.objects.ReferenceOpenHashSet;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Collection;
@@ -331,7 +330,7 @@ public class NoClassInitializerCycles extends MultiClassPolicyWithPreprocessing<
     // The members of the existing merge group, for efficient membership querying.
     final Set<DexProgramClass> groupMembers;
 
-    private final Set<DexProgramClass> seenClassInitializers = Sets.newIdentityHashSet();
+    private final Set<DexProgramClass> seenClassInitializers = new ReferenceOpenHashSet<>();
     private final ProgramMethodSet seenMethods = ProgramMethodSet.create();
     private final Deque<ProgramMethod> worklist = new ArrayDeque<>();
 
@@ -346,7 +345,7 @@ public class NoClassInitializerCycles extends MultiClassPolicyWithPreprocessing<
 
     Tracer(HorizontalMergeGroup group) {
       this.group = group;
-      this.groupMembers = SetUtils.newIdentityHashSet(group);
+      this.groupMembers = new ReferenceOpenHashSet<>(group);
     }
 
     void clearSeen() {
@@ -386,7 +385,7 @@ public class NoClassInitializerCycles extends MultiClassPolicyWithPreprocessing<
     }
 
     Set<DexProgramClass> enqueueSuperProgramClassInitializerAsTracingRoots() {
-      Set<DexProgramClass> superclasses = Sets.newIdentityHashSet();
+      Set<DexProgramClass> superclasses = new ReferenceOpenHashSet<>();
       appView
           .appInfo()
           .traverseSuperClasses(
@@ -408,14 +407,14 @@ public class NoClassInitializerCycles extends MultiClassPolicyWithPreprocessing<
     void recordClassInitializerReachableFromTracingRoots(DexProgramClass clazz) {
       assert groupMembers.contains(clazz);
       classInitializerReachableFromClasses
-          .computeIfAbsent(clazz, ignoreKey(Sets::newIdentityHashSet))
+          .computeIfAbsent(clazz, ignoreKey(ReferenceOpenHashSet::new))
           .addAll(tracingRoots);
     }
 
     void recordTracingRootsIneligibleForClassMerging() {
       for (DexProgramClass tracingRoot : tracingRoots) {
         classInitializerReachableFromClasses
-            .computeIfAbsent(tracingRoot, ignoreKey(Sets::newIdentityHashSet))
+            .computeIfAbsent(tracingRoot, ignoreKey(ReferenceOpenHashSet::new))
             .add(tracingRoot);
       }
     }
@@ -510,7 +509,7 @@ public class NoClassInitializerCycles extends MultiClassPolicyWithPreprocessing<
       }
 
       private void triggerClassInitializer(DexProgramClass root) {
-        Set<DexProgramClass> seenGroupRepresentatives = Sets.newIdentityHashSet();
+        Set<DexProgramClass> seenGroupRepresentatives = new ReferenceOpenHashSet<>();
         WorkList<DexProgramClass> worklist = WorkList.newWorkList(seenClassInitializers);
         worklist.addIfNotSeen(root);
         while (worklist.hasNext()) {

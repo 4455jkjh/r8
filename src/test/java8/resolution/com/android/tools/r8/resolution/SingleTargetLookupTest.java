@@ -41,7 +41,7 @@ import com.android.tools.r8.utils.internal.ListUtils;
 import com.android.tools.r8.utils.timing.Timing;
 import com.google.common.collect.ImmutableList;
 import com.google.common.collect.ObjectArrays;
-import com.google.common.collect.Sets;
+import it.unimi.dsi.fastutil.objects.ReferenceOpenHashSet;
 import java.util.Collections;
 import java.util.List;
 import java.util.Set;
@@ -244,7 +244,7 @@ public class SingleTargetLookupTest extends AsmTestBase {
               appView);
       assertTrue(lookupResult.isLookupResultSuccess());
       assertFalse(lookupResult.asLookupResultSuccess().hasLambdaTargets());
-      Set<DexType> targetHolders = Sets.newIdentityHashSet();
+      Set<DexType> targetHolders = new ReferenceOpenHashSet<>();
       lookupResult
           .asLookupResultSuccess()
           .forEach(

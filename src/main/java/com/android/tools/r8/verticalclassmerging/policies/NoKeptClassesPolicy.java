@@ -18,7 +18,7 @@ import com.android.tools.r8.utils.InternalOptions;
 import com.android.tools.r8.utils.internal.ConsumerUtils;
 import com.android.tools.r8.verticalclassmerging.VerticalMergeGroup;
 import com.google.common.collect.Iterables;
-import com.google.common.collect.Sets;
+import it.unimi.dsi.fastutil.objects.ReferenceOpenHashSet;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Set;
@@ -49,7 +49,7 @@ public class NoKeptClassesPolicy extends VerticalClassMergerPolicy {
 
   // Returns a set of types that must not be merged into other types.
   private Set<DexProgramClass> getPinnedClasses() {
-    Set<DexProgramClass> pinnedClasses = Sets.newIdentityHashSet();
+    Set<DexProgramClass> pinnedClasses = new ReferenceOpenHashSet<>();
 
     // For all pinned fields, also pin the type of the field (because changing the type of the field
     // implicitly changes the signature of the field). Similarly, for all pinned methods, also pin

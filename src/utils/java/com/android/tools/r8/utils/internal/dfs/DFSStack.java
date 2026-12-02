@@ -4,7 +4,7 @@
 
 package com.android.tools.r8.utils.internal.dfs;
 
-import com.google.common.collect.Sets;
+import it.unimi.dsi.fastutil.objects.ReferenceOpenHashSet;
 import java.util.ArrayDeque;
 import java.util.Deque;
 import java.util.Iterator;
@@ -21,7 +21,7 @@ public class DFSStack<T> {
   }
 
   public static <T> DFSStack<T> createIdentityStack() {
-    return new DFSStack<>(new ArrayDeque<>(), Sets.newIdentityHashSet());
+    return new DFSStack<>(new ArrayDeque<>(), new ReferenceOpenHashSet<>());
   }
 
   public boolean contains(T item) {

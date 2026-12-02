@@ -14,7 +14,7 @@ import com.android.tools.r8.graph.ProgramMethod;
 import com.android.tools.r8.ir.analysis.type.TypeElement;
 import com.android.tools.r8.ir.optimize.AffectedValues;
 import com.android.tools.r8.utils.InternalOptions;
-import com.google.common.collect.Sets;
+import it.unimi.dsi.fastutil.objects.ReferenceOpenHashSet;
 import java.util.Collection;
 import java.util.ListIterator;
 import java.util.Set;
@@ -24,7 +24,7 @@ import java.util.function.UnaryOperator;
 public class LinearFlowInstructionListIterator implements InstructionListIterator {
   private BasicBlock currentBlock;
   private InstructionListIterator currentBlockIterator;
-  private Set<BasicBlock> seenBlocks = Sets.newIdentityHashSet();
+  private Set<BasicBlock> seenBlocks = new ReferenceOpenHashSet<>();
 
   public LinearFlowInstructionListIterator(IRCode code) {
     this(code.entryBlock(), 0);

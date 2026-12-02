@@ -36,11 +36,11 @@ import com.android.tools.r8.shaking.FieldAccessInfoCollectionModifier;
 import com.android.tools.r8.utils.AndroidApiLevel;
 import com.android.tools.r8.utils.InternalOptions;
 import com.android.tools.r8.utils.ThreadUtils;
-import com.android.tools.r8.utils.internal.SetUtils;
 import com.android.tools.r8.utils.timing.Timing;
 import com.google.common.base.Predicates;
 import com.google.common.collect.ImmutableList;
 import com.google.common.collect.ImmutableMap;
+import it.unimi.dsi.fastutil.objects.ReferenceOpenHashSet;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Collections;
@@ -504,7 +504,7 @@ public class AtomicFieldUpdaterInstrumentor {
         (clazz, classInfo) -> {
           var infos = classInfo.fields;
           var fields = new HashMap<DexField, AtomicFieldUpdaterInfo>(infos.size());
-          Set<DexField> localOffsetFields = SetUtils.newIdentityHashSet();
+          Set<DexField> localOffsetFields = new ReferenceOpenHashSet<>();
           for (var info : infos) {
             DexType fieldType = info.fieldType(itemFactory);
             DexField offsetField = allOffsetFields.get(info.field);
@@ -791,7 +791,7 @@ public class AtomicFieldUpdaterInstrumentor {
       for (var holder : instrumentations.keySet()) {
         var infos = instrumentations.get(holder);
         var localOffsetFields = offsetFields.get(holder);
-        var computedOffsetFields = SetUtils.newIdentityHashSet();
+        var computedOffsetFields = new ReferenceOpenHashSet<DexField>();
         for (var info : infos.values()) {
           computedOffsetFields.add(info.offsetField);
         }

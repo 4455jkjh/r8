@@ -64,7 +64,7 @@ public class R8PartialD8Input {
   public Set<DexType> getD8Types() {
     // Intentionally not returning d8Classes.keySet(). This allows clearing the map after providing
     // the classes to the D8 compilation.
-    return SetUtils.mapIdentityHashSet(d8Classes, DexClass::getType);
+    return SetUtils.mapReferenceOpenHashSet(d8Classes, DexClass::getType);
   }
 
   public Collection<DexProgramClass> getR8Classes() {
@@ -74,7 +74,7 @@ public class R8PartialD8Input {
   public Set<DexType> getR8Types() {
     // Intentionally not returning r8Classes.keySet(). This allows clearing the map after providing
     // the classes to the D8 compilation.
-    return SetUtils.mapIdentityHashSet(r8Classes, DexClass::getType);
+    return SetUtils.mapReferenceOpenHashSet(r8Classes, DexClass::getType);
   }
 
   public DexApplicationReadFlags getFlags() {

@@ -9,7 +9,7 @@ import com.android.tools.r8.FeatureSplit;
 import com.android.tools.r8.ProgramResourceProvider;
 import com.android.tools.r8.graph.DexItemFactory;
 import com.android.tools.r8.utils.internal.IterableUtils;
-import com.google.common.collect.Sets;
+import it.unimi.dsi.fastutil.objects.ReferenceOpenHashSet;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.HashSet;
@@ -82,7 +82,7 @@ public class FeatureSplitConfiguration {
   }
 
   public Set<FeatureSplit> getFeatureSplits(Predicate<FeatureSplit> predicate) {
-    Set<FeatureSplit> result = Sets.newIdentityHashSet();
+    Set<FeatureSplit> result = new ReferenceOpenHashSet<>();
     for (FeatureSplit featureSplit : getFeatureSplits()) {
       if (predicate.test(featureSplit)) {
         result.add(featureSplit);

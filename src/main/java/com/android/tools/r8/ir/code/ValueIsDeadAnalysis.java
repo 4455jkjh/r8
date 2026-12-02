@@ -12,7 +12,7 @@ import com.android.tools.r8.utils.internal.BooleanBox;
 import com.android.tools.r8.utils.internal.MapUtils;
 import com.android.tools.r8.utils.internal.collections.WorkList;
 import com.google.common.collect.Iterables;
-import com.google.common.collect.Sets;
+import it.unimi.dsi.fastutil.objects.ReferenceOpenHashSet;
 import java.util.Collections;
 import java.util.IdentityHashMap;
 import java.util.Iterator;
@@ -225,10 +225,10 @@ public class ValueIsDeadAnalysis {
      */
     void addDependenceEdge(Value value, Value valueRequiredToBeDead) {
       successors
-          .computeIfAbsent(value, ignoreKey(Sets::newIdentityHashSet))
+          .computeIfAbsent(value, ignoreKey(ReferenceOpenHashSet::new))
           .add(valueRequiredToBeDead);
       predecessors
-          .computeIfAbsent(valueRequiredToBeDead, ignoreKey(Sets::newIdentityHashSet))
+          .computeIfAbsent(valueRequiredToBeDead, ignoreKey(ReferenceOpenHashSet::new))
           .add(value);
     }
 

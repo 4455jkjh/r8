@@ -8,8 +8,8 @@ import com.android.tools.r8.cf.code.CfInstruction;
 import com.android.tools.r8.graph.CfCode;
 import com.android.tools.r8.graph.DexType;
 import com.android.tools.r8.utils.InternalOptions;
-import com.android.tools.r8.utils.internal.SetUtils;
 import com.android.tools.r8.utils.internal.StringUtils;
+import it.unimi.dsi.fastutil.objects.ReferenceOpenHashSet;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.LinkedHashMap;
@@ -131,7 +131,7 @@ public class CfBlock {
           || firstInstructionIndex <= firstThrowingInstructionIndex;
       assert firstThrowingInstructionIndex < 0
           || firstThrowingInstructionIndex <= lastInstructionIndex;
-      assert SetUtils.newIdentityHashSet(predecessors).size() == predecessors.size();
+      assert new ReferenceOpenHashSet<>(predecessors).size() == predecessors.size();
       assert this == cfg.getEntryBlock()
           || !predecessors.isEmpty()
           || !exceptionalPredecessors.isEmpty()

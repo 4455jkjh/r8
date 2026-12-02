@@ -10,9 +10,9 @@ import com.android.tools.r8.ir.code.CatchHandlers.CatchHandler;
 import com.android.tools.r8.utils.internal.ListUtils;
 import com.google.common.collect.ImmutableList;
 import com.google.common.collect.ImmutableSet;
-import com.google.common.collect.Sets;
 import it.unimi.dsi.fastutil.ints.IntArrayList;
 import it.unimi.dsi.fastutil.ints.IntList;
+import it.unimi.dsi.fastutil.objects.ReferenceOpenHashSet;
 import java.util.ArrayList;
 import java.util.Iterator;
 import java.util.List;
@@ -117,7 +117,7 @@ public class CatchHandlers<T> implements Iterable<CatchHandler<T>> {
 
   public CatchHandlers<T> rewriteWithLens(GraphLens graphLens, GraphLens codeLens) {
     IntList targetIndicesToRemove = new IntArrayList();
-    Set<DexType> seenGuards = Sets.newIdentityHashSet();
+    Set<DexType> seenGuards = new ReferenceOpenHashSet<>();
     List<DexType> newGuards =
         ListUtils.mapOrElse(
             guards,

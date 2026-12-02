@@ -16,10 +16,10 @@ import com.android.tools.r8.profile.startup.profile.StartupProfile;
 import com.android.tools.r8.shaking.MainDexInfo;
 import com.android.tools.r8.utils.InternalOptions;
 import com.android.tools.r8.utils.internal.IntBox;
-import com.android.tools.r8.utils.internal.SetUtils;
 import com.android.tools.r8.utils.timing.Timing;
 import com.google.common.collect.ImmutableList;
 import com.google.common.collect.ImmutableMap;
+import it.unimi.dsi.fastutil.objects.ReferenceOpenHashSet;
 import java.util.Collection;
 import java.util.List;
 import java.util.Map;
@@ -39,7 +39,7 @@ public abstract class DistributorBase extends Distributor {
       StartupProfile startupProfile) {
     super(writer);
     this.options = options;
-    this.classes = SetUtils.newIdentityHashSet(classes);
+    this.classes = new ReferenceOpenHashSet<>(classes);
 
     // Create the primary dex file. The distribution will add more if needed. We use the startup
     // order (if any) to guide the layout of the primary dex file.

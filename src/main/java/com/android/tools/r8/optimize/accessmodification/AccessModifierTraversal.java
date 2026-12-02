@@ -17,7 +17,7 @@ import com.android.tools.r8.shaking.KeepClassInfo;
 import com.android.tools.r8.utils.InternalOptions;
 import com.android.tools.r8.utils.collections.DexMethodSignatureMap;
 import com.google.common.collect.Iterables;
-import com.google.common.collect.Sets;
+import it.unimi.dsi.fastutil.objects.ReferenceOpenHashSet;
 import java.util.Collections;
 import java.util.HashSet;
 import java.util.IdentityHashMap;
@@ -187,7 +187,7 @@ class AccessModifierTraversal extends DepthFirstTopDownClassHierarchyTraversal {
     void addMethod(ProgramMethod method) {
       assert method.getDefinition().belongsToVirtualPool();
       nonPrivateVirtualMethods
-          .computeIfAbsent(method.getMethodSignature(), ignoreKey(Sets::newIdentityHashSet))
+          .computeIfAbsent(method.getMethodSignature(), ignoreKey(ReferenceOpenHashSet::new))
           .add(method.getHolderType().getPackageDescriptor());
     }
 

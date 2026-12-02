@@ -17,8 +17,8 @@ import com.android.tools.r8.graph.DexString;
 import com.android.tools.r8.graph.DexType;
 import com.android.tools.r8.ir.conversion.LensCodeRewriterUtils;
 import com.android.tools.r8.synthesis.SyntheticNaming;
-import com.google.common.collect.Sets;
 import it.unimi.dsi.fastutil.objects.Reference2IntMap;
+import it.unimi.dsi.fastutil.objects.ReferenceOpenHashSet;
 import java.util.Set;
 
 public class IndexedItemTransaction implements IndexedItemCollection {
@@ -27,14 +27,14 @@ public class IndexedItemTransaction implements IndexedItemCollection {
   private final VirtualFile.VirtualFileIndexedItemCollection base;
   private final LensCodeRewriterUtils rewriter;
 
-  private final Set<DexProgramClass> classes = Sets.newIdentityHashSet();
-  private final Set<DexCallSite> callSites = Sets.newIdentityHashSet();
-  private final Set<DexField> fields = Sets.newIdentityHashSet();
-  private final Set<DexMethod> methods = Sets.newIdentityHashSet();
-  private final Set<DexMethodHandle> methodHandles = Sets.newIdentityHashSet();
-  private final Set<DexProto> protos = Sets.newIdentityHashSet();
-  private final Set<DexString> strings = Sets.newIdentityHashSet();
-  private final Set<DexType> types = Sets.newIdentityHashSet();
+  private final Set<DexProgramClass> classes = new ReferenceOpenHashSet<>();
+  private final Set<DexCallSite> callSites = new ReferenceOpenHashSet<>();
+  private final Set<DexField> fields = new ReferenceOpenHashSet<>();
+  private final Set<DexMethod> methods = new ReferenceOpenHashSet<>();
+  private final Set<DexMethodHandle> methodHandles = new ReferenceOpenHashSet<>();
+  private final Set<DexProto> protos = new ReferenceOpenHashSet<>();
+  private final Set<DexString> strings = new ReferenceOpenHashSet<>();
+  private final Set<DexType> types = new ReferenceOpenHashSet<>();
 
   public IndexedItemTransaction(
       VirtualFile.VirtualFileIndexedItemCollection base, AppView<?> appView) {

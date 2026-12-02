@@ -173,7 +173,7 @@ public class MaterializedSubsequentRulesOptimizer {
     if (type.hasSpecificType()) {
       if (other.hasSpecificType()) {
         return new MatchSpecificTypes(
-            SetUtils.newIdentityHashSet(type.getSpecificType(), other.getSpecificType()));
+            SetUtils.newReferenceOpenHashSet(type.getSpecificType(), other.getSpecificType()));
       }
     } else if (type.hasSpecificTypes()) {
       if (other.hasSpecificType()) {

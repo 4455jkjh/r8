@@ -80,7 +80,7 @@ import com.android.tools.r8.utils.internal.SetUtils;
 import com.android.tools.r8.utils.internal.collections.WorkList;
 import com.android.tools.r8.utils.internal.exceptions.Unreachable;
 import com.android.tools.r8.utils.timing.Timing;
-import com.google.common.collect.Sets;
+import it.unimi.dsi.fastutil.objects.ReferenceOpenHashSet;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.IdentityHashMap;
@@ -220,7 +220,7 @@ final class InlineCandidateProcessor {
 
     Set<Instruction> currentUsers = eligibleInstance.uniqueUsers();
     while (!currentUsers.isEmpty()) {
-      Set<Instruction> indirectUsers = Sets.newIdentityHashSet();
+      Set<Instruction> indirectUsers = new ReferenceOpenHashSet<>();
       for (Instruction user : currentUsers) {
         if (user.isAssume() || user.isCheckCast()) {
           if (user.isCheckCast()) {
@@ -497,7 +497,7 @@ final class InlineCandidateProcessor {
 
     Set<Instruction> currentUsers = eligibleInstance.uniqueUsers();
     while (!currentUsers.isEmpty()) {
-      Set<Instruction> indirectOutValueUsers = Sets.newIdentityHashSet();
+      Set<Instruction> indirectOutValueUsers = new ReferenceOpenHashSet<>();
       for (Instruction instruction : currentUsers) {
         if (instruction.isAssume() || instruction.isCheckCast()) {
           indirectOutValueUsers.addAll(instruction.outValue().uniqueUsers());
@@ -598,8 +598,8 @@ final class InlineCandidateProcessor {
     // vY : phi(vX, vZ)
     // These are not pruned by the trivial phi removal. We have to ensure that we rewrite all users
     // also the indirect users directly using phi's, potentially through assumes and checkcast.
-    Set<Value> aliases = SetUtils.newIdentityHashSet(eligibleInstance);
-    Set<Phi> expectedDeadOrTrivialPhis = Sets.newIdentityHashSet();
+    Set<Value> aliases = SetUtils.newReferenceOpenHashSet(eligibleInstance);
+    Set<Phi> expectedDeadOrTrivialPhis = new ReferenceOpenHashSet<>();
     WorkList<InstructionOrPhi> worklist = WorkList.newIdentityWorkList();
     eligibleInstance.uniqueUsers().forEach(worklist::addIfNotSeen);
     eligibleInstance.uniquePhiUsers().forEach(worklist::addIfNotSeen);
@@ -852,7 +852,7 @@ final class InlineCandidateProcessor {
   }
 
   private void removeFieldReadsFromStaticGet(IRCode code, AffectedValues affectedValues) {
-    Set<BasicBlock> seen = Sets.newIdentityHashSet();
+    Set<BasicBlock> seen = new ReferenceOpenHashSet<>();
     Set<Instruction> users = eligibleInstance.uniqueUsers();
     Map<InstanceGet, Instruction[]> pendingReplacements = new IdentityHashMap<>();
     for (Instruction user : users) {

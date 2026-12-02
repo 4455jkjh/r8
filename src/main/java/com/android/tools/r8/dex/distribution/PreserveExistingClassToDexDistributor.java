@@ -11,9 +11,9 @@ import com.android.tools.r8.origin.Origin;
 import com.android.tools.r8.utils.StringDiagnostic;
 import com.android.tools.r8.utils.internal.IntBox;
 import com.android.tools.r8.utils.timing.Timing;
-import com.google.common.collect.Sets;
 import it.unimi.dsi.fastutil.ints.Int2ReferenceMap;
 import it.unimi.dsi.fastutil.ints.Int2ReferenceRBTreeMap;
+import it.unimi.dsi.fastutil.objects.ReferenceOpenHashSet;
 import java.util.List;
 import java.util.Set;
 import java.util.concurrent.ExecutionException;
@@ -51,7 +51,7 @@ public class PreserveExistingClassToDexDistributor {
         int dexIndex = getDexIndex(archiveEntryOrigin.getEntryName());
         if (dexIndex >= 0) {
           if (!distribution.containsKey(dexIndex)) {
-            distribution.put(dexIndex, Sets.newIdentityHashSet());
+            distribution.put(dexIndex, new ReferenceOpenHashSet<>());
           }
           distribution.get(dexIndex).add(clazz);
         } else {

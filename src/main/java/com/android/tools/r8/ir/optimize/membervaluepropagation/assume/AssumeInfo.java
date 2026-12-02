@@ -15,6 +15,7 @@ import com.android.tools.r8.ir.analysis.value.SingleFieldValue;
 import com.android.tools.r8.shaking.ProguardConfigurationRule;
 import com.android.tools.r8.utils.internal.ObjectUtils;
 import com.google.common.collect.Sets;
+import it.unimi.dsi.fastutil.objects.ReferenceOpenHashSet;
 import java.util.Collections;
 import java.util.Set;
 
@@ -185,7 +186,7 @@ public class AssumeInfo {
 
     public Builder addOrigin(ProguardConfigurationRule origin) {
       if (origins.isEmpty()) {
-        origins = Sets.newIdentityHashSet();
+        origins = new ReferenceOpenHashSet<>();
       }
       origins.add(origin);
       return this;

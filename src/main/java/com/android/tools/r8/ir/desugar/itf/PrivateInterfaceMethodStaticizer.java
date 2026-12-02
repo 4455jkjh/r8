@@ -19,7 +19,7 @@ import com.android.tools.r8.utils.internal.BooleanBox;
 import com.android.tools.r8.utils.timing.Timing;
 import com.google.common.collect.ImmutableMap;
 import com.google.common.collect.Iterables;
-import com.google.common.collect.Sets;
+import it.unimi.dsi.fastutil.objects.ReferenceOpenHashSet;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
@@ -116,10 +116,10 @@ public class PrivateInterfaceMethodStaticizer {
     if (Iterables.isEmpty(methodsToStaticize)) {
       return ImmutableMap.of();
     }
-    Set<DexMethod> methodsToStaticizeReferences = Sets.newIdentityHashSet();
+    Set<DexMethod> methodsToStaticizeReferences = new ReferenceOpenHashSet<>();
     methodsToStaticize.forEach(method -> methodsToStaticizeReferences.add(method.getReference()));
     ImmutableMap.Builder<DexMethod, DexEncodedMethod> replacements = ImmutableMap.builder();
-    Set<DexMethod> newReferences = Sets.newIdentityHashSet();
+    Set<DexMethod> newReferences = new ReferenceOpenHashSet<>();
     for (DexEncodedMethod method : methodsToStaticize) {
       DexMethod newReference =
           dexItemFactory.createFreshMethodNameWithoutHolder(

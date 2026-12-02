@@ -25,11 +25,11 @@ import com.android.tools.r8.utils.collections.DexMethodSignatureMap;
 import com.android.tools.r8.utils.collections.DexMethodSignatureSet;
 import com.android.tools.r8.utils.internal.IterableUtils;
 import com.android.tools.r8.utils.internal.MapUtils;
-import com.android.tools.r8.utils.internal.SetUtils;
 import com.android.tools.r8.utils.internal.TraversalContinuation;
 import com.android.tools.r8.utils.internal.collections.WorkList;
 import com.google.common.collect.ImmutableList;
 import com.google.common.collect.Sets;
+import it.unimi.dsi.fastutil.objects.ReferenceOpenHashSet;
 import java.util.Collection;
 import java.util.Collections;
 import java.util.IdentityHashMap;
@@ -100,7 +100,7 @@ public class PreserveInterfaceMethodDispatch extends MultiClassPolicy {
   }
 
   private boolean canAddClassToGroup(DexProgramClass clazz, HorizontalMergeGroup group) {
-    Set<DexType> groupInterfaces = Sets.newIdentityHashSet();
+    Set<DexType> groupInterfaces = new ReferenceOpenHashSet<>();
     Map<DexType, DexMethodSignatureSet> interfaceToDefaultInterfaceMethodsOfInterest =
         getDefaultInterfaceMethodsOfInterest(clazz, group, groupInterfaces);
     if (interfaceToDefaultInterfaceMethodsOfInterest.isEmpty()) {
@@ -159,7 +159,7 @@ public class PreserveInterfaceMethodDispatch extends MultiClassPolicy {
             Function.identity(),
             ignoreArgument(() -> defaultInterfaceMethodsOfInterest));
 
-    Set<DexProgramClass> roots = SetUtils.newIdentityHashSet(toGroup);
+    Set<DexProgramClass> roots = new ReferenceOpenHashSet<>(toGroup);
     WorkList<DexProgramClass> worklist = WorkList.newIdentityWorkList(toGroup);
     TraversalContinuation<?, ?> traversalContinuation =
         worklist.run(
@@ -257,7 +257,7 @@ public class PreserveInterfaceMethodDispatch extends MultiClassPolicy {
   // signatures that appear as default interface methods on >= 2 interfaces.
   private Map<DexType, DexMethodSignatureSet> getDefaultInterfaceMethodsOfInterest(
       DexProgramClass clazz, HorizontalMergeGroup group, Set<DexType> groupInterfaces) {
-    Set<DexType> interfacesOfInterest = Sets.newIdentityHashSet();
+    Set<DexType> interfacesOfInterest = new ReferenceOpenHashSet<>();
 
     // Iterate the interfaces of the group.
     for (DexProgramClass groupMember : group) {

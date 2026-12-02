@@ -25,6 +25,7 @@ import com.android.tools.r8.position.Position;
 import com.android.tools.r8.references.Reference;
 import com.android.tools.r8.utils.AndroidApiLevel;
 import com.android.tools.r8.utils.internal.SetUtils;
+import it.unimi.dsi.fastutil.objects.ReferenceOpenHashSet;
 import org.junit.Test;
 import org.junit.runner.RunWith;
 import org.junit.runners.Parameterized;
@@ -69,7 +70,8 @@ public class DuplicateProgramTypesTest extends TestBase {
     builder.setClassConflictResolver(
         (reference, origins, handler) -> {
           assertEquals(
-              SetUtils.newIdentityHashSet(originA, originB), SetUtils.newIdentityHashSet(origins));
+              SetUtils.newReferenceOpenHashSet(originA, originB),
+              new ReferenceOpenHashSet<>(origins));
           return originA;
         });
   }
@@ -78,7 +80,8 @@ public class DuplicateProgramTypesTest extends TestBase {
     builder.setClassConflictResolver(
         (reference, origins, handler) -> {
           assertEquals(
-              SetUtils.newIdentityHashSet(originA, originB), SetUtils.newIdentityHashSet(origins));
+              SetUtils.newReferenceOpenHashSet(originA, originB),
+              new ReferenceOpenHashSet<>(origins));
           return null;
         });
   }

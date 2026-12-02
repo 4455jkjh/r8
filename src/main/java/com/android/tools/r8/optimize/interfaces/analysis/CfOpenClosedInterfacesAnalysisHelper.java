@@ -25,7 +25,7 @@ import com.android.tools.r8.ir.analysis.type.TypeElement;
 import com.android.tools.r8.utils.InternalOptions;
 import com.android.tools.r8.utils.UnverifiableCfCodeDiagnostic;
 import com.android.tools.r8.utils.collections.ProgramMethodMap;
-import com.google.common.collect.Sets;
+import it.unimi.dsi.fastutil.objects.ReferenceOpenHashSet;
 import java.util.Set;
 
 class CfOpenClosedInterfacesAnalysisHelper {
@@ -35,7 +35,7 @@ class CfOpenClosedInterfacesAnalysisHelper {
   private final ProgramMethod method;
   private final InternalOptions options;
 
-  private final Set<DexClass> openInterfaces = Sets.newIdentityHashSet();
+  private final Set<DexClass> openInterfaces = new ReferenceOpenHashSet<>();
   private final ProgramMethodMap<UnverifiableCfCodeDiagnostic> unverifiableCodeDiagnostics;
 
   CfOpenClosedInterfacesAnalysisHelper(

@@ -13,7 +13,7 @@ import com.android.tools.r8.graph.DexItemFactory;
 import com.android.tools.r8.graph.DexType;
 import com.android.tools.r8.position.TextPosition;
 import com.android.tools.r8.utils.internal.StringUtils;
-import com.google.common.collect.Sets;
+import it.unimi.dsi.fastutil.objects.ReferenceOpenHashSet;
 import java.util.Set;
 
 public class MainDexListParser {
@@ -37,7 +37,7 @@ public class MainDexListParser {
     } catch (ResourceException e) {
       throw new CompilationError("Failed to parse main-dex resource", e, resource.getOrigin());
     }
-    Set<DexType> result = Sets.newIdentityHashSet();
+    Set<DexType> result = new ReferenceOpenHashSet<>();
     int lineNumber = 0;
     for (int offset = 0; offset < lines.length(); ) {
       ++lineNumber;

@@ -28,7 +28,7 @@ val distDepsFiles =
 
 dependencies {
   distDepsFilesScope(project(":dist", "filteredDepsJarConfig"))
-  implementation(project(":main"))
+  implementationInternal(project(":main"))
   runtimeOnlyData(TestRuntimeData.KEEPANNO_ANDROIDX_ANNOTATIONS_JAR)
   runtimeOnlyData(TestRuntimeData.JAVA_8_RUNTIME)
 }

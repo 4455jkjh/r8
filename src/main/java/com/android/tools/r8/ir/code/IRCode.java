@@ -36,7 +36,6 @@ import com.android.tools.r8.utils.internal.IteratorUtils;
 import com.android.tools.r8.utils.internal.LinkedHashSetUtils;
 import com.android.tools.r8.utils.internal.ListUtils;
 import com.android.tools.r8.utils.internal.LongUtils;
-import com.android.tools.r8.utils.internal.SetUtils;
 import com.android.tools.r8.utils.internal.StringUtils;
 import com.android.tools.r8.utils.internal.TraversalContinuation;
 import com.android.tools.r8.utils.internal.TriFunction;
@@ -44,10 +43,10 @@ import com.android.tools.r8.utils.internal.collections.WorkList;
 import com.android.tools.r8.utils.internal.exceptions.Unreachable;
 import com.google.common.collect.ImmutableList;
 import com.google.common.collect.Iterables;
-import com.google.common.collect.Sets;
 import com.google.common.collect.Streams;
 import it.unimi.dsi.fastutil.ints.Int2ReferenceMap;
 import it.unimi.dsi.fastutil.ints.Int2ReferenceOpenHashMap;
+import it.unimi.dsi.fastutil.objects.ReferenceOpenHashSet;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -218,7 +217,7 @@ public class IRCode implements IRControlFlowGraph, ValueFactory {
       BasicBlock block = worklist.removeSeen();
       // Note that the iteration order of live values matters when inserting spill/restore moves.
       LinkedHashSet<Value> live = new LinkedHashSet<>();
-      Set<Value> liveLocals = Sets.newIdentityHashSet();
+      Set<Value> liveLocals = new ReferenceOpenHashSet<>();
       Deque<Value> liveStack = new ArrayDeque<>();
       Set<BasicBlock> exceptionalSuccessors = block.getCatchHandlers().getUniqueTargets();
       for (BasicBlock succ : block.getSuccessors()) {
@@ -840,13 +839,13 @@ public class IRCode implements IRControlFlowGraph, ValueFactory {
   }
 
   private boolean consistentPredecessorSuccessors() {
-    Set<BasicBlock> blockSet = SetUtils.newIdentityHashSet(blocks);
+    Set<BasicBlock> blockSet = new ReferenceOpenHashSet<>(blocks);
     Map<BasicBlock, Collection<BasicBlock>> predecessorCollections =
         new IdentityHashMap<>(blocks.size());
     Map<BasicBlock, Collection<BasicBlock>> successorCollections =
         new IdentityHashMap<>(blocks.size());
     Function<Collection<BasicBlock>, Collection<BasicBlock>> optimizeForMembershipQueries =
-        collection -> collection.size() > 5 ? SetUtils.newIdentityHashSet(collection) : collection;
+        collection -> collection.size() > 5 ? new ReferenceOpenHashSet<>(collection) : collection;
     for (BasicBlock block : blocks) {
       Collection<BasicBlock> predecessors =
           predecessorCollections.computeIfAbsent(
@@ -1393,7 +1392,7 @@ public class IRCode implements IRControlFlowGraph, ValueFactory {
   public void removeRedundantBlocks() {
     // See b/237567012.
     assert verifyNoStackInstructions();
-    Set<BasicBlock> blocksToRemove = Sets.newIdentityHashSet();
+    Set<BasicBlock> blocksToRemove = new ReferenceOpenHashSet<>();
     // Run over all blocks while merging successor blocks into the current block.
     for (BasicBlock block : blocks) {
       if (blocksToRemove.contains(block)) {
@@ -1621,7 +1620,7 @@ public class IRCode implements IRControlFlowGraph, ValueFactory {
    * included if there is a path from the given block to itself.
    */
   public Set<BasicBlock> getBlocksReachableFromExclusive(BasicBlock source) {
-    Set<BasicBlock> result = Sets.newIdentityHashSet();
+    Set<BasicBlock> result = new ReferenceOpenHashSet<>();
     int color = reserveMarkingColor();
     markTransitiveSuccessors(new ArrayDeque<>(source.getSuccessors()), color);
     for (BasicBlock block : blocks) {
@@ -1634,7 +1633,7 @@ public class IRCode implements IRControlFlowGraph, ValueFactory {
   }
 
   public Set<BasicBlock> getUnreachableBlocks() {
-    Set<BasicBlock> unreachableBlocks = Sets.newIdentityHashSet();
+    Set<BasicBlock> unreachableBlocks = new ReferenceOpenHashSet<>();
     int color = reserveMarkingColor();
     markTransitiveSuccessors(entryBlock(), color);
     for (BasicBlock block : blocks) {

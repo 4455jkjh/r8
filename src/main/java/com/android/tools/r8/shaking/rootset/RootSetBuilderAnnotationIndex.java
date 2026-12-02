@@ -25,7 +25,7 @@ import com.android.tools.r8.utils.ThreadUtils;
 import com.android.tools.r8.utils.internal.SetUtils;
 import com.android.tools.r8.utils.timing.Timing;
 import com.google.common.collect.Iterables;
-import com.google.common.collect.Sets;
+import it.unimi.dsi.fastutil.objects.ReferenceOpenHashSet;
 import java.util.Collection;
 import java.util.IdentityHashMap;
 import java.util.Map;
@@ -75,7 +75,8 @@ public class RootSetBuilderAnnotationIndex {
           // We can only return the relevant classes if they are known for each specific type.
           Set<DexType> specificTypes = memberRuleAnnotationMatcher.getSpecificTypes();
           return Iterables.all(specificTypes, this::hasClassesWithMemberAnnotatedBy)
-              ? SetUtils.flatMapIdentitySet(specificTypes, this::getClassesWithMemberAnnotatedBy)
+              ? SetUtils.flatMapReferenceOpenHashSet(
+                  specificTypes, this::getClassesWithMemberAnnotatedBy)
               : null;
         }
       }
@@ -127,7 +128,7 @@ public class RootSetBuilderAnnotationIndex {
       // Find the rules that have a single member rule with a single annotation matcher.
       // Extract the annotation types, but also the annotation matchers when the matcher does not
       // have a specific type.
-      Set<DexType> memberRuleAnnotations = Sets.newIdentityHashSet();
+      Set<DexType> memberRuleAnnotations = new ReferenceOpenHashSet<>();
       Map<ProguardConfigurationRule, ProguardTypeMatcher> memberRuleAnnotationMatchers =
           new IdentityHashMap<>();
       for (ProguardConfigurationRule rule : rules) {
@@ -168,7 +169,7 @@ public class RootSetBuilderAnnotationIndex {
       throws ExecutionException {
     Map<DexType, Set<DexProgramClass>> memberAnnotationTypeToClasses = new ConcurrentHashMap<>();
     for (DexType annotationType : memberRuleAnnotations) {
-      memberAnnotationTypeToClasses.put(annotationType, Sets.newIdentityHashSet());
+      memberAnnotationTypeToClasses.put(annotationType, new ReferenceOpenHashSet<>());
     }
     AtomicInteger memberAnnotationTypeToClassesSize = new AtomicInteger();
     int memberAnnotationTypeToClassesMaxSize =
@@ -176,7 +177,7 @@ public class RootSetBuilderAnnotationIndex {
     ThreadUtils.processItems(
         appView.appInfo().classes(),
         clazz -> {
-          Set<DexType> seen = Sets.newIdentityHashSet();
+          Set<DexType> seen = new ReferenceOpenHashSet<>();
           for (DexEncodedMember<?, ?> member : clazz.members()) {
             handleMemberAnnotations(
                 clazz,
@@ -227,7 +228,7 @@ public class RootSetBuilderAnnotationIndex {
       throws ExecutionException {
     Map<ProguardConfigurationRule, Set<DexType>> specificTypes = new ConcurrentHashMap<>();
     for (ProguardConfigurationRule rule : memberRuleAnnotationMatchers.keySet()) {
-      specificTypes.put(rule, SetUtils.newIdentityHashSet());
+      specificTypes.put(rule, new ReferenceOpenHashSet<>());
     }
     Set<DexType> annotationTypes = computeAnnotationTypes(appView, executorService);
     processAnnotationsConcurrently(
@@ -283,7 +284,7 @@ public class RootSetBuilderAnnotationIndex {
     ThreadUtils.processItems(
         appView.appInfo().classes(),
         clazz -> {
-          Set<DexType> seen = Sets.newIdentityHashSet();
+          Set<DexType> seen = new ReferenceOpenHashSet<>();
           clazz.forEachAnnotation(
               annotation -> {
                 DexType annotationType = annotation.getAnnotationType();

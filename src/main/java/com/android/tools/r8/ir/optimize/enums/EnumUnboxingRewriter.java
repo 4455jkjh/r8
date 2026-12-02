@@ -57,7 +57,7 @@ import com.android.tools.r8.utils.InternalOptions;
 import com.android.tools.r8.utils.internal.ArrayUtils;
 import com.google.common.collect.ImmutableList;
 import com.google.common.collect.Iterables;
-import com.google.common.collect.Sets;
+import it.unimi.dsi.fastutil.objects.ReferenceOpenHashSet;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.IdentityHashMap;
@@ -160,18 +160,18 @@ public class EnumUnboxingRewriter implements CustomLensCodeRewriter {
     // We should not process the enum methods, they will be removed and they may contain invalid
     // rewriting rules.
     if (unboxedEnumsData.isEmpty()) {
-      return Sets.newIdentityHashSet();
+      return new ReferenceOpenHashSet<>();
     }
     assert graphLens.isEnumUnboxerLens();
     EnumUnboxingLens enumUnboxingLens = graphLens.asEnumUnboxerLens();
     assert code.isConsistentSSABeforeTypesAreCorrect(appView);
     EnumUnboxerMethodProcessorEventConsumer eventConsumer = methodProcessor.getEventConsumer();
-    Set<Phi> affectedPhis = Sets.newIdentityHashSet();
+    Set<Phi> affectedPhis = new ReferenceOpenHashSet<>();
     Map<Instruction, DexType> convertedEnums =
         createInitialConvertedEnums(code, prototypeChanges, affectedPhis);
     BasicBlockIterator blocks = code.listIterator();
-    Set<BasicBlock> seenBlocks = Sets.newIdentityHashSet();
-    Set<Instruction> instructionsToRemove = Sets.newIdentityHashSet();
+    Set<BasicBlock> seenBlocks = new ReferenceOpenHashSet<>();
+    Set<Instruction> instructionsToRemove = new ReferenceOpenHashSet<>();
     Value zeroConstValue = null;
     while (blocks.hasNext()) {
       BasicBlock block = blocks.next();

@@ -19,7 +19,7 @@ import com.android.tools.r8.utils.LensUtils;
 import com.android.tools.r8.utils.internal.TraversalContinuation;
 import com.android.tools.r8.utils.internal.collections.WorkList;
 import com.android.tools.r8.utils.timing.Timing;
-import com.google.common.collect.Sets;
+import it.unimi.dsi.fastutil.objects.ReferenceOpenHashSet;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.IdentityHashMap;
@@ -43,10 +43,10 @@ public abstract class ObjectAllocationInfoCollectionImpl implements ObjectAlloca
       new IdentityHashMap<>();
 
   /** Instantiated classes without contexts. */
-  final Set<DexProgramClass> classesWithoutAllocationSiteTracking = Sets.newIdentityHashSet();
+  final Set<DexProgramClass> classesWithoutAllocationSiteTracking = new ReferenceOpenHashSet<>();
 
   /** Set of annotation types for which the subtype hierarchy is unknown from that type. */
-  final Set<DexProgramClass> annotationsWithUnknownSubtypeHierarchy = Sets.newIdentityHashSet();
+  final Set<DexProgramClass> annotationsWithUnknownSubtypeHierarchy = new ReferenceOpenHashSet<>();
 
   /**
    * Set of interface types for which the subtype hierarchy is unknown from that type.
@@ -55,7 +55,7 @@ public abstract class ObjectAllocationInfoCollectionImpl implements ObjectAlloca
    *
    * <p>TODO(b/145344105): Generalize this to typesWithUnknownSubtypeHierarchy.
    */
-  final Set<DexProgramClass> interfacesWithUnknownSubtypeHierarchy = Sets.newIdentityHashSet();
+  final Set<DexProgramClass> interfacesWithUnknownSubtypeHierarchy = new ReferenceOpenHashSet<>();
 
   /** Map of types directly implemented by lambdas to those types. */
   final Map<DexType, List<LambdaDescriptor>> instantiatedLambdas = new IdentityHashMap<>();
@@ -423,7 +423,7 @@ public abstract class ObjectAllocationInfoCollectionImpl implements ObjectAlloca
         assert context != null;
         Set<DexEncodedMethod> allocationSitesForClass =
             classesWithAllocationSiteTracking.computeIfAbsent(
-                clazz, ignore -> Sets.newIdentityHashSet());
+                clazz, ignore -> new ReferenceOpenHashSet<>());
         allocationSitesForClass.add(context.getDefinition());
         return allocationSitesForClass.size() == 1;
       }
@@ -510,7 +510,7 @@ public abstract class ObjectAllocationInfoCollectionImpl implements ObjectAlloca
         return;
       }
       // This is the first time an instantiation appears below 'type', recursively populate.
-      subtypes = Sets.newIdentityHashSet();
+      subtypes = new ReferenceOpenHashSet<>();
       subtypes.add(subtype);
       instantiatedHierarchy.put(type, subtypes);
       populateInstantiatedHierarchy(definitions, type);
@@ -543,7 +543,7 @@ public abstract class ObjectAllocationInfoCollectionImpl implements ObjectAlloca
               return;
             }
             classesWithAllocationSiteTracking
-                .computeIfAbsent(rewrittenClass, ignore -> Sets.newIdentityHashSet())
+                .computeIfAbsent(rewrittenClass, ignore -> new ReferenceOpenHashSet<>())
                 .addAll(
                     LensUtils.rewrittenWithRenamedSignature(
                         allocationSitesForClass, definitions, lens));
