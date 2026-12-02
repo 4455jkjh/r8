@@ -7,5 +7,5 @@
 SCRIPTS_DIR=$(dirname "$0")
 BUILD_DIR=$(realpath "$SCRIPTS_DIR/../build")
 
-java -cp $BUILD_DIR/libs/r8.jar:$BUILD_DIR/libs/test_deps_all.jar \
+java -cp $BUILD_DIR/libs/r8.jar \
   $SCRIPTS_DIR/ComposableSizeInApk.java $1

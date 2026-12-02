@@ -7,9 +7,9 @@ import com.android.tools.r8.optimize.compose.ComposeReferences;
 import com.android.tools.r8.utils.AndroidApp;
 import com.android.tools.r8.utils.InternalOptions;
 import com.android.tools.r8.utils.timing.Timing;
-import com.google.common.collect.Streams;
 import java.io.IOException;
 import java.nio.file.Paths;
+import java.util.stream.StreamSupport;
 
 public class ComposableSizeInApk {
 
@@ -20,7 +20,7 @@ public class ComposableSizeInApk {
     int size =
         new ApplicationReader(androidApp, options, Timing.empty())
             .read().classes().stream()
-                .flatMap(c -> Streams.stream(c.programMethods()))
+                .flatMap(c -> StreamSupport.stream(c.programMethods().spliterator(), false))
                 .filter(m -> m.getAnnotations().hasAnnotation(composeReferences.composableType))
                 .filter(m -> m.getDefinition().hasCode())
                 .mapToInt(m -> m.getDefinition().getCode().asDexCode().codeSizeInBytes())
