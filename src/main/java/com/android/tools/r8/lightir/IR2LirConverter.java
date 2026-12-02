@@ -23,52 +23,38 @@ import java.util.Arrays;
 import java.util.Comparator;
 import java.util.List;
 
-public class IR2LirConverter<EV> {
+public class IR2LirConverter {
 
   private final IRCode irCode;
-  private final LirEncodingStrategy<Value, EV> strategy;
   BytecodeMetadataProvider bytecodeMetadataProvider;
-  private final LirBuilder<Value, EV> builder;
+  private final LirBuilder builder;
 
   private IR2LirConverter(
-      InternalOptions options,
-      IRCode irCode,
-      LirEncodingStrategy<Value, EV> strategy,
-      BytecodeMetadataProvider bytecodeMetadataProvider) {
+      InternalOptions options, IRCode irCode, BytecodeMetadataProvider bytecodeMetadataProvider) {
     this.irCode = irCode;
-    this.strategy = strategy;
     this.bytecodeMetadataProvider = bytecodeMetadataProvider;
     this.builder =
-        new LirBuilder<>(irCode.reference(), irCode.isD8R8Synthesized(), strategy, options)
+        new LirBuilder(irCode.reference(), irCode.isD8R8Synthesized(), options)
             .prepareForBytecodeInstructionMetadata(bytecodeMetadataProvider.size());
   }
 
-  public static <EV> LirCode<EV> translate(
-      IRCode irCode,
-      BytecodeMetadataProvider bytecodeMetadataProvider,
-      LirEncodingStrategy<Value, EV> strategy,
-      InternalOptions options) {
-    return new IR2LirConverter<>(options, irCode, strategy, bytecodeMetadataProvider)
-        .internalTranslate();
+  public static LirCode translate(
+      IRCode irCode, BytecodeMetadataProvider bytecodeMetadataProvider, InternalOptions options) {
+    return new IR2LirConverter(options, irCode, bytecodeMetadataProvider).internalTranslate();
   }
 
   private void recordBlock(BasicBlock block, int blockIndex) {
-    strategy.defineBlock(block, blockIndex);
-  }
-
-  private boolean recordPhi(Phi phi, int valueIndex) {
-    recordValue(phi, valueIndex);
-    return strategy.isPhiInlineInstruction();
+    builder.defineBlock(block, blockIndex);
   }
 
   private void recordValue(Value value, int valueIndex) {
-    EV encodedValue = strategy.defineValue(value, valueIndex);
+    builder.defineValue(value, valueIndex);
     if (value.hasLocalInfo()) {
-      builder.setDebugValue(value.getLocalInfo(), encodedValue);
+      builder.setDebugValue(value.getLocalInfo(), valueIndex);
     }
   }
 
-  private LirCode<EV> internalTranslate() {
+  private LirCode internalTranslate() {
     irCode.traceBlocks();
     computeBlockAndValueTables();
     computeInstructions();
@@ -83,23 +69,21 @@ public class IR2LirConverter<EV> {
     BasicBlockIterator blockIt = irCode.listIterator();
     while (blockIt.hasNext()) {
       BasicBlock block = blockIt.next();
-      if (strategy.isPhiInlineInstruction()) {
-        currentValueIndex += computePhis(block);
-      }
+      currentValueIndex += computePhis(block);
       if (block.hasCatchHandlers()) {
         CatchHandlers<BasicBlock> handlers = block.getCatchHandlers();
         builder.addTryCatchHanders(
-            strategy.getBlockIndex(block),
+            builder.getBlockIndex(block),
             new CatchHandlers<>(
                 handlers.getGuards(),
-                ListUtils.map(handlers.getAllTargets(), strategy::getBlockIndex)));
+                ListUtils.map(handlers.getAllTargets(), builder::getBlockIndex)));
       }
       InstructionIterator it = block.iterator();
       while (it.hasNext()) {
         assert builder.verifyCurrentValueIndex(currentValueIndex);
         Instruction instruction = it.next();
         assert !instruction.hasOutValue()
-            || strategy.verifyValueIndex(instruction.outValue(), currentValueIndex);
+            || builder.verifyValueIndex(instruction.outValue(), currentValueIndex);
         builder.setCurrentMetadata(bytecodeMetadataProvider.getMetadata(instruction));
         builder.setCurrentPosition(instruction.getPosition());
         if (!instruction.getDebugValues().isEmpty()) {
@@ -119,9 +103,6 @@ public class IR2LirConverter<EV> {
       }
       assert builder.verifyCurrentValueIndex(currentValueIndex);
     }
-    if (!strategy.isPhiInlineInstruction()) {
-      irCode.listIterator().forEachRemaining(this::computePhis);
-    }
   }
 
   private int computePhis(BasicBlock block) {
@@ -129,7 +110,7 @@ public class IR2LirConverter<EV> {
     if (block.hasPhis()) {
       // The block order of the predecessors may change, since the LIR does not encode the
       // direct links, the block order is used to determine predecessor order.
-      int[] permutation = computePermutation(block.getPredecessors(), strategy::getBlockIndex);
+      int[] permutation = computePermutation(block.getPredecessors(), builder::getBlockIndex);
       Value[] operands = new Value[block.getPredecessors().size()];
       for (Phi phi : block.getPhis()) {
         permuteOperands(phi.getOperands(), permutation, operands);
@@ -146,10 +127,9 @@ public class IR2LirConverter<EV> {
     for (BasicBlock block : irCode.blocks) {
       recordBlock(block, instructionIndex);
       for (Phi phi : block.getPhis()) {
-        if (recordPhi(phi, valueIndex)) {
-          valueIndex++;
-          instructionIndex++;
-        }
+        recordValue(phi, valueIndex);
+        valueIndex++;
+        instructionIndex++;
       }
       for (Instruction instruction : block.getInstructions()) {
         if (instruction.hasOutValue()) {

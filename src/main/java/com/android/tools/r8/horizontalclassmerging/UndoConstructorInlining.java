@@ -36,10 +36,8 @@ import com.android.tools.r8.lightir.ByteUtils;
 import com.android.tools.r8.lightir.LirBuilder;
 import com.android.tools.r8.lightir.LirCode;
 import com.android.tools.r8.lightir.LirConstant;
-import com.android.tools.r8.lightir.LirEncodingStrategy;
 import com.android.tools.r8.lightir.LirInstructionView;
 import com.android.tools.r8.lightir.LirOpcodes;
-import com.android.tools.r8.lightir.LirStrategy;
 import com.android.tools.r8.lightir.LirWriter;
 import com.android.tools.r8.optimize.argumentpropagation.utils.ProgramClassesBidirectedGraph;
 import com.android.tools.r8.profile.rewriting.ProfileCollectionAdditions;
@@ -201,8 +199,8 @@ public class UndoConstructorInlining {
     }
 
     private void processMethod(ProgramMethod method, ProgramMethodSet deferredMethods) {
-      LirCode<Integer> code = method.getDefinition().getCode().asLirCode();
-      LirCode<Integer> rewritten = rewriteLir(method, code, deferredMethods);
+      LirCode code = method.getDefinition().getCode().asLirCode();
+      LirCode rewritten = rewriteLir(method, code, deferredMethods);
       if (ObjectUtils.notIdentical(code, rewritten)) {
         method.setCode(rewritten, appView);
       }
@@ -211,7 +209,7 @@ public class UndoConstructorInlining {
     private boolean mayInstantiateClassOfInterest(
         DexProgramClass clazz,
         DexEncodedMethod method,
-        LirCode<Integer> code,
+        LirCode code,
         Map<DexType, DexProgramClass> ensureConstructorsOnClasses) {
       // Treat constructors as allocations of the super class.
       if (method.isInstanceInitializer()
@@ -224,8 +222,8 @@ public class UndoConstructorInlining {
               constant instanceof DexType && ensureConstructorsOnClasses.containsKey(constant));
     }
 
-    private LirCode<Integer> rewriteLir(
-        ProgramMethod method, LirCode<Integer> code, ProgramMethodSet deferredMethods) {
+    private LirCode rewriteLir(
+        ProgramMethod method, LirCode code, ProgramMethodSet deferredMethods) {
       // Create a mapping from new-instance value index -> new-instance type (limited to the types
       // of interest).
       Int2ReferenceMap<DexType> allocationsOfInterest = getAllocationsOfInterest(method, code);
@@ -285,7 +283,7 @@ public class UndoConstructorInlining {
     }
 
     @SuppressWarnings("ReferenceEquality")
-    private LirCode<Integer> rewriteIR(ProgramMethod method, LirCode<Integer> code) {
+    private LirCode rewriteIR(ProgramMethod method, LirCode code) {
       IRCode irCode = code.buildIR(method, appView);
       InstructionListIterator instructionIterator = irCode.instructionListIterator();
       InvokeDirect invoke;
@@ -343,8 +341,7 @@ public class UndoConstructorInlining {
           .finalizeCode(irCode, BytecodeMetadataProvider.empty(), Timing.empty());
     }
 
-    private Int2ReferenceMap<DexType> getAllocationsOfInterest(
-        ProgramMethod method, LirCode<Integer> code) {
+    private Int2ReferenceMap<DexType> getAllocationsOfInterest(ProgramMethod method, LirCode code) {
       Int2ReferenceMap<DexType> allocationsOfInterest = new Int2ReferenceOpenHashMap<>();
       if (method.getDefinition().isInstanceInitializer()) {
         if (ensureConstructorsOnClasses.containsKey(method.getHolder().getSuperType())) {
@@ -371,7 +368,7 @@ public class UndoConstructorInlining {
     //  avoid needing to keep track of how many operands have been consumed.
     private InvokeDirectInfo getAllocationOfInterest(
         ProgramMethod method,
-        LirCode<Integer> code,
+        LirCode code,
         LirWriter lirWriter,
         LirInstructionView view,
         Int2ReferenceMap<DexType> allocationsOfInterest) {
@@ -582,11 +579,8 @@ public class UndoConstructorInlining {
       return programMethod;
     }
 
-    private LirCode<Integer> createConstructorCode(DexMethod methodReference, DexMethod target) {
-      LirEncodingStrategy<Value, Integer> strategy =
-          LirStrategy.getDefaultStrategy().getEncodingStrategy();
-      LirBuilder<Value, Integer> lirBuilder =
-          LirCode.builder(methodReference, true, strategy, appView.options());
+    private LirCode createConstructorCode(DexMethod methodReference, DexMethod target) {
+      LirBuilder lirBuilder = LirCode.builder(methodReference, true, appView.options());
 
       int instructionIndex = 0;
       List<Value> argumentValues = new ArrayList<>();
@@ -596,7 +590,7 @@ public class UndoConstructorInlining {
       TypeElement receiverTypeElement = receiverType.toTypeElement(appView, definitelyNotNull());
       Value receiverValue = Value.createNoDebugLocal(instructionIndex, receiverTypeElement);
       argumentValues.add(receiverValue);
-      strategy.defineValue(receiverValue, receiverValue.getNumber());
+      lirBuilder.defineValue(receiverValue, receiverValue.getNumber());
       lirBuilder.addArgument(receiverValue.getNumber(), false);
       instructionIndex++;
 
@@ -608,7 +602,7 @@ public class UndoConstructorInlining {
         TypeElement argumentTypeElement = argumentType.toTypeElement(appView);
         Value argumentValue = Value.createNoDebugLocal(instructionIndex, argumentTypeElement);
         argumentValues.add(argumentValue);
-        strategy.defineValue(argumentValue, argumentValue.getNumber());
+        lirBuilder.defineValue(argumentValue, argumentValue.getNumber());
         lirBuilder.addArgument(argumentValue.getNumber(), argumentType.isBooleanType());
       }
 

@@ -37,7 +37,6 @@ import com.android.tools.r8.ir.optimize.ConstantCanonicalizer;
 import com.android.tools.r8.ir.optimize.DeadCodeRemover;
 import com.android.tools.r8.lightir.IR2LirConverter;
 import com.android.tools.r8.lightir.LirCode;
-import com.android.tools.r8.lightir.LirStrategy;
 import com.android.tools.r8.naming.IdentifierNameStringMarker;
 import com.android.tools.r8.naming.RecordInvokeDynamicInvokeCustomRewriter;
 import com.android.tools.r8.optimize.MemberRebindingIdentityLens;
@@ -106,12 +105,9 @@ public class LirConverter {
 
                 codeRewriterPassCollection.run(
                     code, null, null, Timing.empty(), null, appView.options());
-                LirCode<Integer> lirCode =
+                LirCode lirCode =
                     IR2LirConverter.translate(
-                        code,
-                        BytecodeMetadataProvider.empty(),
-                        LirStrategy.getDefaultStrategy().getEncodingStrategy(),
-                        appView.options());
+                        code, BytecodeMetadataProvider.empty(), appView.options());
                 method.setCode(lirCode, appView);
               });
         },
@@ -197,8 +193,8 @@ public class LirConverter {
       GraphLens graphLens,
       LensCodeRewriterUtils rewriterUtils,
       Timing timing) {
-    LirCode<Integer> lirCode = method.getDefinition().getCode().asLirCode();
-    LirCode<Integer> rewrittenLirCode =
+    LirCode lirCode = method.getDefinition().getCode().asLirCode();
+    LirCode rewrittenLirCode =
         lirCode.rewriteWithLens(method, appView, graphLens, rewriterUtils, timing);
     if (ObjectUtils.notIdentical(lirCode, rewrittenLirCode)) {
       method.setCode(rewrittenLirCode, appView);

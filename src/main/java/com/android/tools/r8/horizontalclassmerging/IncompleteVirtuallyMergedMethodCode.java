@@ -18,8 +18,6 @@ import com.android.tools.r8.ir.analysis.type.TypeElement;
 import com.android.tools.r8.ir.code.Value;
 import com.android.tools.r8.lightir.LirBuilder;
 import com.android.tools.r8.lightir.LirCode;
-import com.android.tools.r8.lightir.LirEncodingStrategy;
-import com.android.tools.r8.lightir.LirStrategy;
 import com.android.tools.r8.utils.internal.BooleanUtils;
 import com.android.tools.r8.utils.internal.exceptions.Unreachable;
 import it.unimi.dsi.fastutil.ints.Int2ReferenceSortedMap;
@@ -61,18 +59,13 @@ public class IncompleteVirtuallyMergedMethodCode extends IncompleteHorizontalCla
   }
 
   @Override
-  public LirCode<Integer> toLirCode(
+  public LirCode toLirCode(
       AppView<? extends AppInfoWithClassHierarchy> appView,
       ProgramMethod method,
       HorizontalClassMergerGraphLens lens) {
-    LirEncodingStrategy<Value, Integer> strategy =
-        LirStrategy.getDefaultStrategy().getEncodingStrategy();
-    LirBuilder<Value, Integer> lirBuilder =
+    LirBuilder lirBuilder =
         LirCode.builder(
-            method.getReference(),
-            method.getDefinition().isD8R8Synthesized(),
-            strategy,
-            appView.options());
+            method.getReference(), method.getDefinition().isD8R8Synthesized(), appView.options());
 
     int instructionIndex = 0;
     List<Value> argumentValues = new ArrayList<>();
@@ -84,7 +77,7 @@ public class IncompleteVirtuallyMergedMethodCode extends IncompleteHorizontalCla
     TypeElement receiverTypeElement = receiverType.toTypeElement(appView, definitelyNotNull());
     Value receiverValue = Value.createNoDebugLocal(instructionIndex, receiverTypeElement);
     argumentValues.add(receiverValue);
-    strategy.defineValue(receiverValue, receiverValue.getNumber());
+    lirBuilder.defineValue(receiverValue, receiverValue.getNumber());
     lirBuilder.addArgument(receiverValue.getNumber(), false);
     instructionIndex++;
 
@@ -94,14 +87,14 @@ public class IncompleteVirtuallyMergedMethodCode extends IncompleteHorizontalCla
       TypeElement argumentTypeElement = argumentType.toTypeElement(appView);
       Value argumentValue = Value.createNoDebugLocal(instructionIndex, argumentTypeElement);
       argumentValues.add(argumentValue);
-      strategy.defineValue(argumentValue, argumentValue.getNumber());
+      lirBuilder.defineValue(argumentValue, argumentValue.getNumber());
       lirBuilder.addArgument(argumentValue.getNumber(), argumentType.isBooleanType());
     }
 
     // Read class id field from receiver.
     TypeElement classIdValueType = TypeElement.getInt();
     Value classIdValue = Value.createNoDebugLocal(instructionIndex, classIdValueType);
-    strategy.defineValue(classIdValue, classIdValue.getNumber());
+    lirBuilder.defineValue(classIdValue, classIdValue.getNumber());
     lirBuilder.addInstanceGet(classIdField, receiverValue);
     instructionIndex++;
 
@@ -135,7 +128,7 @@ public class IncompleteVirtuallyMergedMethodCode extends IncompleteHorizontalCla
       lirBuilder.addReturnVoid();
     } else {
       Value returnValue = Value.createNoDebugLocal(instructionIndex, returnType);
-      strategy.defineValue(returnValue, returnValue.getNumber());
+      lirBuilder.defineValue(returnValue, returnValue.getNumber());
       lirBuilder.addReturn(returnValue);
     }
     instructionIndex += 2;
@@ -152,13 +145,13 @@ public class IncompleteVirtuallyMergedMethodCode extends IncompleteHorizontalCla
         lirBuilder.addReturnVoid();
       } else {
         Value returnValue = Value.createNoDebugLocal(instructionIndex, returnType);
-        strategy.defineValue(returnValue, returnValue.getNumber());
+        lirBuilder.defineValue(returnValue, returnValue.getNumber());
         lirBuilder.addReturn(returnValue);
       }
       instructionIndex += 2;
     }
 
-    return new LirCode<>(lirBuilder.build()) {
+    return new LirCode(lirBuilder.build()) {
 
       @Override
       public boolean hasExplicitCodeLens() {

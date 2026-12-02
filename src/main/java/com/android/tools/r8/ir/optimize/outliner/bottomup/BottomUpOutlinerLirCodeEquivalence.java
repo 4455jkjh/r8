@@ -8,7 +8,7 @@ import com.google.common.base.Equivalence;
 import java.util.Arrays;
 
 /** An equivalence for the simple type of LirCode produced by the {@link BottomUpOutliner}. */
-public class BottomUpOutlinerLirCodeEquivalence extends Equivalence<LirCode<?>> {
+public class BottomUpOutlinerLirCodeEquivalence extends Equivalence<LirCode> {
 
   private static final BottomUpOutlinerLirCodeEquivalence INSTANCE =
       new BottomUpOutlinerLirCodeEquivalence();
@@ -18,7 +18,7 @@ public class BottomUpOutlinerLirCodeEquivalence extends Equivalence<LirCode<?>> 
   }
 
   @Override
-  protected boolean doEquivalent(LirCode<?> lirCode, LirCode<?> other) {
+  protected boolean doEquivalent(LirCode lirCode, LirCode other) {
     assert verifyLirCode(lirCode);
     assert verifyLirCode(other);
     return lirCode.getArgumentCount() == other.getArgumentCount()
@@ -28,13 +28,13 @@ public class BottomUpOutlinerLirCodeEquivalence extends Equivalence<LirCode<?>> 
   }
 
   @Override
-  protected int doHash(LirCode<?> lirCode) {
+  protected int doHash(LirCode lirCode) {
     assert verifyLirCode(lirCode);
     return 31 * (31 + Arrays.hashCode(lirCode.getConstantPool()))
         + Arrays.hashCode(lirCode.getInstructionBytes());
   }
 
-  private boolean verifyLirCode(LirCode<?> lirCode) {
+  private boolean verifyLirCode(LirCode lirCode) {
     assert !lirCode.hasDebugLocalInfoTable();
     assert !lirCode.hasPositionTable();
     assert !lirCode.hasTryCatchTable();

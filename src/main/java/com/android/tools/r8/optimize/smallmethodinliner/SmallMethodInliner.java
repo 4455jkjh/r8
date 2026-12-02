@@ -162,7 +162,7 @@ public class SmallMethodInliner extends Inliner implements InliningReasonStrateg
     }
   }
 
-  private boolean hasAtMostOneInstruction(LirCode<?> lirCode) {
+  private boolean hasAtMostOneInstruction(LirCode lirCode) {
     int count = 0;
     for (LirInstructionView view : lirCode) {
       int opcode = view.getOpcode();

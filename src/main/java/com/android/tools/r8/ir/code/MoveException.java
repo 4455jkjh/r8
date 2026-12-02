@@ -135,7 +135,7 @@ public class MoveException extends Instruction {
   }
 
   @Override
-  public void buildLir(LirBuilder<Value, ?> builder) {
+  public void buildLir(LirBuilder builder) {
     builder.addMoveException(exceptionType);
   }
 }

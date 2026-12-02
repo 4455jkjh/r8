@@ -25,13 +25,12 @@ import com.android.tools.r8.utils.internal.IntUtils;
 import com.android.tools.r8.utils.internal.LongUtils;
 import com.android.tools.r8.utils.internal.StringUtils;
 import com.android.tools.r8.utils.internal.exceptions.Unimplemented;
-import java.util.Arrays;
-import java.util.List;
+import it.unimi.dsi.fastutil.ints.IntList;
 
-public class LirPrinter<EV> extends LirParsedInstructionCallback<EV> {
+public class LirPrinter extends LirParsedInstructionCallback {
 
   private static final String SEPERATOR = "\n";
-  private final LirCode<EV> code;
+  private final LirCode code;
   private final StringBuilder builder = new StringBuilder();
 
   private final int instructionIndexPadding;
@@ -40,7 +39,7 @@ public class LirPrinter<EV> extends LirParsedInstructionCallback<EV> {
   private int valueIndex = 0;
   private LirInstructionView view;
 
-  public LirPrinter(LirCode<EV> code) {
+  public LirPrinter(LirCode code) {
     super(code);
     this.code = code;
     instructionIndexPadding =
@@ -67,22 +66,19 @@ public class LirPrinter<EV> extends LirParsedInstructionCallback<EV> {
     return "v" + valueIndex;
   }
 
-  private String fmtValueIndex(EV valueIndex) {
-    return "v" + valueIndex.toString();
-  }
-
   private String fmtInsnIndex(int instructionIndex) {
     return instructionIndex < 0 ? "--" : ("" + instructionIndex);
   }
 
-  @SafeVarargs
-  private void appendValueArguments(EV... arguments) {
-    appendValueArguments(Arrays.asList(arguments));
+  private void appendValueArguments(int... arguments) {
+    for (int argument : arguments) {
+      builder.append(fmtValueIndex(argument)).append(' ');
+    }
   }
 
-  private void appendValueArguments(List<EV> arguments) {
+  private void appendValueArguments(IntList arguments) {
     for (int i = 0; i < arguments.size(); i++) {
-      builder.append(fmtValueIndex(arguments.get(i))).append(' ');
+      builder.append(fmtValueIndex(arguments.getInt(i))).append(' ');
     }
   }
 
@@ -204,42 +200,42 @@ public class LirPrinter<EV> extends LirParsedInstructionCallback<EV> {
   }
 
   @Override
-  public void onBinop(NumericType type, EV left, EV right) {
+  public void onBinop(NumericType type, int left, int right) {
     appendOutValue();
     appendValueArguments(left, right);
   }
 
   @Override
-  public void onNeg(NumericType type, EV value) {
+  public void onNeg(NumericType type, int value) {
     appendOutValue();
     appendValueArguments(value);
   }
 
   @Override
-  public void onNot(NumericType type, EV value) {
+  public void onNot(NumericType type, int value) {
     appendOutValue();
     appendValueArguments(value);
   }
 
   @Override
-  public void onNumberConversion(NumberConversionType type, EV value) {
+  public void onNumberConversion(NumberConversionType type, int value) {
     appendOutValue();
     appendValueArguments(value);
   }
 
   @Override
-  public void onOutlineMarker(Outline outline, List<EV> arguments) {
+  public void onOutlineMarker(Outline outline, IntList arguments) {
     appendValueArguments(arguments);
   }
 
   @Override
-  public void onIf(IfType ifKind, int blockIndex, EV valueIndex) {
+  public void onIf(IfType ifKind, int blockIndex, int valueIndex) {
     appendValueArguments(valueIndex);
     builder.append(fmtInsnIndex(blockIndex));
   }
 
   @Override
-  public void onIfCmp(IfType ifKind, int blockIndex, EV leftValueIndex, EV rightValueIndex) {
+  public void onIfCmp(IfType ifKind, int blockIndex, int leftValueIndex, int rightValueIndex) {
     appendValueArguments(leftValueIndex, rightValueIndex);
     builder.append(fmtInsnIndex(blockIndex));
   }
@@ -250,13 +246,13 @@ public class LirPrinter<EV> extends LirParsedInstructionCallback<EV> {
   }
 
   @Override
-  public void onIntSwitch(EV value, IntSwitchPayload payload) {
+  public void onIntSwitch(int value, IntSwitchPayload payload) {
     appendValueArguments(value);
     // TODO(b/225838009): Consider printing the switch payload info.
   }
 
   @Override
-  public void onStringSwitch(EV value, StringSwitchPayload payload) {
+  public void onStringSwitch(int value, StringSwitchPayload payload) {
     appendValueArguments(value);
     // TODO(b/225838009): Consider printing the switch payload info.
   }
@@ -272,7 +268,7 @@ public class LirPrinter<EV> extends LirParsedInstructionCallback<EV> {
   }
 
   @Override
-  public void onDebugLocalWrite(EV srcIndex) {
+  public void onDebugLocalWrite(int srcIndex) {
     appendOutValue().append(fmtValueIndex(srcIndex));
   }
 
@@ -282,21 +278,21 @@ public class LirPrinter<EV> extends LirParsedInstructionCallback<EV> {
   }
 
   @Override
-  public void onInvokeMultiNewArray(DexType type, List<EV> arguments) {
+  public void onInvokeMultiNewArray(DexType type, IntList arguments) {
     appendOutValue();
     appendValueArguments(arguments);
     builder.append(type);
   }
 
   @Override
-  public void onNewArrayFilled(DexType type, List<EV> arguments) {
+  public void onNewArrayFilled(DexType type, IntList arguments) {
     appendOutValue();
     appendValueArguments(arguments);
     builder.append(type);
   }
 
   @Override
-  public void onNewArrayFilledData(int elementWidth, long size, short[] data, EV src) {
+  public void onNewArrayFilledData(int elementWidth, long size, short[] data, int src) {
     appendValueArguments(src);
     builder.append("w:").append(elementWidth).append(",s:").append(size);
   }
@@ -308,7 +304,7 @@ public class LirPrinter<EV> extends LirParsedInstructionCallback<EV> {
   }
 
   @Override
-  public void onInvokeMethodInstruction(DexMethod method, List<EV> arguments) {
+  public void onInvokeMethodInstruction(DexMethod method, IntList arguments) {
     if (!method.getReturnType().isVoidType()) {
       appendOutValue();
     }
@@ -317,13 +313,13 @@ public class LirPrinter<EV> extends LirParsedInstructionCallback<EV> {
   }
 
   @Override
-  public void onInvokeCustom(DexCallSite callSite, List<EV> arguments) {
+  public void onInvokeCustom(DexCallSite callSite, IntList arguments) {
     appendValueArguments(arguments);
     builder.append(callSite);
   }
 
   @Override
-  public void onInvokePolymorphic(DexMethod target, DexProto proto, List<EV> arguments) {
+  public void onInvokePolymorphic(DexMethod target, DexProto proto, IntList arguments) {
     appendValueArguments(arguments);
     builder.append(target).append(' ').append(proto);
   }
@@ -335,38 +331,38 @@ public class LirPrinter<EV> extends LirParsedInstructionCallback<EV> {
   }
 
   @Override
-  public void onStaticPut(DexField field, EV value) {
+  public void onStaticPut(DexField field, int value) {
     builder.append(field).append(' ');
     appendValueArguments(value);
   }
 
   @Override
-  public void onStoreStoreFence(EV value) {
+  public void onStoreStoreFence(int value) {
     appendValueArguments(value);
   }
 
   @Override
-  public void onInstanceGet(DexField field, EV object) {
+  public void onInstanceGet(DexField field, int object) {
     appendOutValue();
     builder.append(field).append(' ');
     appendValueArguments(object);
   }
 
   @Override
-  public void onInstancePut(DexField field, EV object, EV value) {
+  public void onInstancePut(DexField field, int object, int value) {
     builder.append(field).append(' ');
     appendValueArguments(object, value);
   }
 
   @Override
-  public void onNewArrayEmpty(DexType type, EV size) {
+  public void onNewArrayEmpty(DexType type, int size) {
     appendOutValue();
     builder.append(type).append(' ');
     appendValueArguments(size);
   }
 
   @Override
-  public void onThrow(EV exception) {
+  public void onThrow(int exception) {
     appendValueArguments(exception);
   }
 
@@ -376,17 +372,17 @@ public class LirPrinter<EV> extends LirParsedInstructionCallback<EV> {
   }
 
   @Override
-  public void onReturn(EV value) {
+  public void onReturn(int value) {
     appendValueArguments(value);
   }
 
   @Override
-  public void onArrayLength(EV arrayValueIndex) {
+  public void onArrayLength(int arrayValueIndex) {
     appendOutValue().append(fmtValueIndex(arrayValueIndex));
   }
 
   @Override
-  public void onAssumeIntRange(EV value, int minInclusive, int maxInclusive) {
+  public void onAssumeIntRange(int value, int minInclusive, int maxInclusive) {
     appendOutValue()
         .append(" [")
         .append(minInclusive)
@@ -396,38 +392,38 @@ public class LirPrinter<EV> extends LirParsedInstructionCallback<EV> {
   }
 
   @Override
-  public void onAssumeNonNull(EV value) {
+  public void onAssumeNonNull(int value) {
     appendOutValue().append(fmtValueIndex(value));
   }
 
   @Override
-  public void onCheckCast(DexType type, EV value, boolean ignoreCompatRules) {
+  public void onCheckCast(DexType type, int value, boolean ignoreCompatRules) {
     appendOutValue();
     appendValueArguments(value);
     builder.append(type);
   }
 
   @Override
-  public void onSafeCheckCast(DexType type, EV value) {
+  public void onSafeCheckCast(DexType type, int value) {
     onCheckCast(type, value, true);
   }
 
   @Override
-  public void onInstanceOf(DexType type, EV value) {
+  public void onInstanceOf(DexType type, int value) {
     appendOutValue();
     appendValueArguments(value);
     builder.append(type);
   }
 
   @Override
-  public void onArrayGet(MemberType type, EV array, EV index) {
+  public void onArrayGet(MemberType type, int array, int index) {
     appendOutValue();
     appendValueArguments(array, index);
     builder.append(type);
   }
 
   @Override
-  public void onArrayPut(MemberType type, EV array, EV index, EV value) {
+  public void onArrayPut(MemberType type, int array, int index, int value) {
     appendValueArguments(array, index, value);
     builder.append(type);
   }
@@ -438,24 +434,24 @@ public class LirPrinter<EV> extends LirParsedInstructionCallback<EV> {
   }
 
   @Override
-  public void onPhi(List<EV> operands) {
+  public void onPhi(IntList operands) {
     appendOutValue();
     appendValueArguments(operands);
   }
 
   @Override
-  public void onCmpInstruction(int opcode, EV leftValue, EV rightValue) {
+  public void onCmpInstruction(int opcode, int leftValue, int rightValue) {
     appendOutValue();
     appendValueArguments(leftValue, rightValue);
   }
 
   @Override
-  public void onMonitorEnter(EV value) {
+  public void onMonitorEnter(int value) {
     appendValueArguments(value);
   }
 
   @Override
-  public void onMonitorExit(EV value) {
+  public void onMonitorExit(int value) {
     appendValueArguments(value);
   }
 
@@ -470,12 +466,12 @@ public class LirPrinter<EV> extends LirParsedInstructionCallback<EV> {
   }
 
   @Override
-  public void onRecordFieldValues(DexField[] fields, List<EV> values) {
+  public void onRecordFieldValues(DexField[] fields, IntList values) {
     appendValueArguments(values);
   }
 
   @Override
-  public void onOriginalFieldWitness(OriginalFieldWitness witness, EV value) {
+  public void onOriginalFieldWitness(OriginalFieldWitness witness, int value) {
     appendOutValue().append(witness);
     appendValueArguments(value);
   }

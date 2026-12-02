@@ -43,14 +43,15 @@ import com.android.tools.r8.graph.DexType;
 import com.android.tools.r8.lightir.LirBuilder.IntSwitchPayload;
 import com.android.tools.r8.lightir.LirBuilder.StringSwitchPayload;
 import com.android.tools.r8.utils.internal.exceptions.Unreachable;
+import it.unimi.dsi.fastutil.ints.IntList;
 import java.util.List;
 import java.util.Objects;
 
-public class LirSizeEstimation<EV> extends LirParsedInstructionCallback<EV> implements LirOpcodes {
+public class LirSizeEstimation extends LirParsedInstructionCallback implements LirOpcodes {
 
   private int sizeEstimate = 0;
 
-  LirSizeEstimation(LirCode<EV> code) {
+  LirSizeEstimation(LirCode code) {
     super(code);
   }
 
@@ -80,12 +81,12 @@ public class LirSizeEstimation<EV> extends LirParsedInstructionCallback<EV> impl
   }
 
   @Override
-  public void onIntSwitch(EV unusedValue, IntSwitchPayload payload) {
+  public void onIntSwitch(int unusedValue, IntSwitchPayload payload) {
     sizeEstimate += baseSwitchSize(payload.keys.length);
   }
 
   @Override
-  public void onStringSwitch(EV value, StringSwitchPayload payload) {
+  public void onStringSwitch(int value, StringSwitchPayload payload) {
     // Invoke hashcode and switch on it.
     sizeEstimate += DexInvokeVirtual.SIZE + baseSwitchSize(payload.keys.length);
     // Each case has an additional const-string, invoke equals, if check, cont-number and goto.
@@ -101,12 +102,12 @@ public class LirSizeEstimation<EV> extends LirParsedInstructionCallback<EV> impl
   }
 
   @Override
-  public void onNewArrayFilledData(int elementWidth, long size, short[] data, EV unusedSrc) {
+  public void onNewArrayFilledData(int elementWidth, long size, short[] data, int unusedSrc) {
     sizeEstimate += DexFillArrayData.SIZE + DexFillArrayDataPayload.SIZE + 4 + data.length;
   }
 
   @Override
-  public void onStringConcat(DexType[] argTypes, List<DexString> argConstants, List<EV> arguments) {
+  public void onStringConcat(DexType[] argTypes, List<DexString> argConstants, IntList arguments) {
     // NewInstance, <init>(), one append() per-args, toString(), MoveResult
     // TODO(246658291): May want to estimate based on the assumption outlining will take place.
     int numConstants = (int) argConstants.stream().filter(Objects::nonNull).count();

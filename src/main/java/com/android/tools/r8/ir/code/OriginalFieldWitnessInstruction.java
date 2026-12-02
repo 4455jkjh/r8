@@ -45,7 +45,7 @@ public class OriginalFieldWitnessInstruction extends Move {
   }
 
   @Override
-  public void buildLir(LirBuilder<Value, ?> builder) {
+  public void buildLir(LirBuilder builder) {
     builder.addOriginalFieldWitness(getWitness(), src());
   }
 

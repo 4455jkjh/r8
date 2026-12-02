@@ -26,7 +26,6 @@ import com.android.tools.r8.ir.code.BasicBlock;
 import com.android.tools.r8.ir.code.IRCode;
 import com.android.tools.r8.ir.code.InstructionIterator;
 import com.android.tools.r8.ir.code.NumberGenerator;
-import com.android.tools.r8.ir.code.Value;
 import com.android.tools.r8.ir.conversion.MethodConversionOptions.MutableMethodConversionOptions;
 import com.android.tools.r8.ir.conversion.finalizer.IRFinalizer;
 import com.android.tools.r8.ir.conversion.finalizer.IRToDexFinalizer;
@@ -102,9 +101,6 @@ import com.android.tools.r8.ir.optimize.string.StringBuilderAppendOptimizer;
 import com.android.tools.r8.lightir.IR2LirConverter;
 import com.android.tools.r8.lightir.Lir2IRConverter;
 import com.android.tools.r8.lightir.LirCode;
-import com.android.tools.r8.lightir.LirStrategy;
-import com.android.tools.r8.lightir.LirStrategy.ExternalPhisStrategy;
-import com.android.tools.r8.lightir.PhiInInstructionsStrategy;
 import com.android.tools.r8.naming.IdentifierNameStringMarker;
 import com.android.tools.r8.optimize.argumentpropagation.ArgumentPropagatorIROptimizer;
 import com.android.tools.r8.shaking.AppInfoWithLiveness;
@@ -1067,12 +1063,26 @@ public class IRConverter {
 
   private IRCode roundtripThroughLir(
       IRCode code, BytecodeMetadataProvider bytecodeMetadataProvider, Timing timing) {
-    IRCode round1 =
-        doRoundtripWithStrategy(code, new ExternalPhisStrategy(), "indirect phis", timing);
-    IRCode round2 =
-        doRoundtripWithStrategy(round1, new PhiInInstructionsStrategy(), "inline phis", timing);
-    remapBytecodeMetadataProvider(code, round2, bytecodeMetadataProvider);
-    return round2;
+    timing.begin("IR->LIR");
+    LirCode lirCode =
+        IR2LirConverter.translate(code, BytecodeMetadataProvider.empty(), appView.options());
+    timing.end();
+    // Check that printing does not fail.
+    String lirString = lirCode.toString();
+    assert !lirString.isEmpty();
+    timing.begin("LIR->IR");
+    IRCode newCode =
+        Lir2IRConverter.translate(
+            code.context(),
+            lirCode,
+            new NumberGenerator(),
+            appView,
+            null,
+            RewrittenPrototypeDescription.none(),
+            (MutableMethodConversionOptions) code.getConversionOptions());
+    timing.end();
+    remapBytecodeMetadataProvider(code, newCode, bytecodeMetadataProvider);
+    return newCode;
   }
 
   private static void remapBytecodeMetadataProvider(
@@ -1083,33 +1093,6 @@ public class IRConverter {
       bytecodeMetadataProvider.remap(it1.next(), it2.next());
     }
     assert !it1.hasNext() && !it2.hasNext();
-  }
-
-  private <EV, S extends LirStrategy<Value, EV>> IRCode doRoundtripWithStrategy(
-      IRCode code, S strategy, String name, Timing timing) {
-    timing.begin(name, n -> "IR->LIR (" + n + ")");
-    LirCode<EV> lirCode =
-        IR2LirConverter.translate(
-            code,
-            BytecodeMetadataProvider.empty(),
-            strategy.getEncodingStrategy(),
-            appView.options());
-    timing.end();
-    // Check that printing does not fail.
-    String lirString = lirCode.toString();
-    assert !lirString.isEmpty();
-    timing.begin(name, n -> "LIR->IR (" + n + ")");
-    IRCode irCode =
-        Lir2IRConverter.translate(
-            code.context(),
-            lirCode,
-            strategy.getDecodingStrategy(lirCode, new NumberGenerator()),
-            appView,
-            null,
-            RewrittenPrototypeDescription.none(),
-            (MutableMethodConversionOptions) code.getConversionOptions());
-    timing.end();
-    return irCode;
   }
 
   public void markProcessed(IRCode code, OptimizationFeedback feedback) {

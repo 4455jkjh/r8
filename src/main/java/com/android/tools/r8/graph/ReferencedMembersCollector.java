@@ -91,7 +91,7 @@ public class ReferencedMembersCollector {
     }
   }
 
-  private void processLirCode(ProgramMethod method, LirCode<Integer> code) {
+  private void processLirCode(ProgramMethod method, LirCode code) {
     for (LirConstant constant : code.getConstantPool()) {
       if (constant instanceof DexField) {
         consumer.onFieldReference((DexField) constant, method);

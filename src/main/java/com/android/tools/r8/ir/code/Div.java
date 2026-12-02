@@ -185,7 +185,7 @@ public class Div extends ArithmeticBinop {
   }
 
   @Override
-  public void buildLir(LirBuilder<Value, ?> builder) {
+  public void buildLir(LirBuilder builder) {
     builder.addDiv(type, leftValue(), rightValue());
   }
 }

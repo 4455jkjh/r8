@@ -22,7 +22,7 @@ public class OutlineCollection {
   private final AppView<?> appView;
   private final ClassToFeatureSplitMap classToFeatureSplitMap;
 
-  private final Map<FeatureSplit, Map<Wrapper<LirCode<?>>, Outline>> outlines =
+  private final Map<FeatureSplit, Map<Wrapper<LirCode>, Outline>> outlines =
       new ConcurrentHashMap<>();
 
   OutlineCollection(AppView<?> appView) {
@@ -30,13 +30,13 @@ public class OutlineCollection {
     this.classToFeatureSplitMap = appView.appInfo().getClassToFeatureSplitMap();
   }
 
-  public Outline add(LirCode<?> lirCode, DexProto proto, ProgramMethod context) {
+  public Outline add(LirCode lirCode, DexProto proto, ProgramMethod context) {
     // Get the outlines in the current feature.
     FeatureSplit feature = classToFeatureSplitMap.getFeatureSplit(context.getHolder(), appView);
-    Map<Wrapper<LirCode<?>>, Outline> outlinesInFeature =
+    Map<Wrapper<LirCode>, Outline> outlinesInFeature =
         outlines.computeIfAbsent(feature, ignoreKey(ConcurrentHashMap::new));
     // Add the outline.
-    Wrapper<LirCode<?>> lirCodeWrapper = BottomUpOutlinerLirCodeEquivalence.get().wrap(lirCode);
+    Wrapper<LirCode> lirCodeWrapper = BottomUpOutlinerLirCodeEquivalence.get().wrap(lirCode);
     return outlinesInFeature.computeIfAbsent(lirCodeWrapper, w -> new Outline(w.get(), proto));
   }
 
@@ -48,7 +48,7 @@ public class OutlineCollection {
   }
 
   private void mergeOutlinesFromFeaturesIntoBase() {
-    Map<Wrapper<LirCode<?>>, Outline> outlinesInBase = outlines.get(FeatureSplit.BASE);
+    Map<Wrapper<LirCode>, Outline> outlinesInBase = outlines.get(FeatureSplit.BASE);
     if (outlinesInBase == null) {
       return;
     }
@@ -57,11 +57,11 @@ public class OutlineCollection {
       if (feature.isBase()) {
         continue;
       }
-      Map<Wrapper<LirCode<?>>, Outline> outlinesInFeature = entry.getValue();
+      Map<Wrapper<LirCode>, Outline> outlinesInFeature = entry.getValue();
       var innerIterator = outlinesInFeature.entrySet().iterator();
       while (innerIterator.hasNext()) {
         var innerEntry = innerIterator.next();
-        Wrapper<LirCode<?>> lirCodeWrapper = innerEntry.getKey();
+        Wrapper<LirCode> lirCodeWrapper = innerEntry.getKey();
         Outline outlineInBase = outlinesInBase.get(lirCodeWrapper);
         if (outlineInBase == null) {
           continue;

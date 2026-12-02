@@ -160,7 +160,7 @@ public final class InvokeCustom extends Invoke {
   }
 
   @Override
-  public void buildLir(LirBuilder<Value, ?> builder) {
+  public void buildLir(LirBuilder builder) {
     builder.addInvokeCustom(getCallSite(), arguments());
   }
 

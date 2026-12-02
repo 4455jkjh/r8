@@ -47,7 +47,7 @@ public class AlwaysMaterializingNop extends Instruction {
   }
 
   @Override
-  public void buildLir(LirBuilder<Value, ?> builder) {
+  public void buildLir(LirBuilder builder) {
     throw new Unreachable("Unexpected use of materializing NOP prior to CF/DEX finalization.");
   }
 

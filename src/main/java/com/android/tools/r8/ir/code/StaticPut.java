@@ -235,7 +235,7 @@ public class StaticPut extends FieldInstruction implements FieldPut, StaticField
   }
 
   @Override
-  public void buildLir(LirBuilder<Value, ?> builder) {
+  public void buildLir(LirBuilder builder) {
     builder.addStaticPut(getField(), value());
   }
 

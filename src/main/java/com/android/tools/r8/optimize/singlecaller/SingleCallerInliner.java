@@ -174,7 +174,7 @@ public class SingleCallerInliner {
                 Timing.empty(),
                 null,
                 appView.options());
-            LirCode<Integer> lirCode =
+            LirCode lirCode =
                 new IRToLirFinalizer(appView)
                     .finalizeCode(code, BytecodeMetadataProvider.empty(), Timing.empty());
             method.setCode(lirCode, appView);

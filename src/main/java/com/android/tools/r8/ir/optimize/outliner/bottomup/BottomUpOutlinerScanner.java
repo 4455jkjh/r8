@@ -468,7 +468,7 @@ public class BottomUpOutlinerScanner {
             if (proto == null) {
               return;
             }
-            LirCode<?> lirCode = outlineBuilder.buildLirCode(appView, code.context());
+            LirCode lirCode = outlineBuilder.buildLirCode(appView, code.context());
             outline = outlines.add(lirCode, proto, code.context());
             assert proto.isIdenticalTo(outline.getProto());
             List<Value> arguments = outlineBuilder.buildArguments();
@@ -530,7 +530,7 @@ public class BottomUpOutlinerScanner {
             if (proto == null) {
               return;
             }
-            LirCode<?> lirCode = outlineBuilder.buildLirCode(appView, code.context());
+            LirCode lirCode = outlineBuilder.buildLirCode(appView, code.context());
             Outline outline = outlines.add(lirCode, proto, code.context());
             assert proto.isIdenticalTo(outline.getProto());
             List<Value> arguments = outlineBuilder.buildArguments();
@@ -747,7 +747,7 @@ public class BottomUpOutlinerScanner {
       return arguments;
     }
 
-    LirCode<?> buildLirCode(AppView<?> appView, ProgramMethod context) {
+    LirCode buildLirCode(AppView<?> appView, ProgramMethod context) {
       BasicBlockInstructionListIterator outlinedBlockIterator = outlinedBlock.listIterator();
       for (Argument outlinedArgument : outlinedArguments) {
         outlinedBlockIterator.add(outlinedArgument);
@@ -774,7 +774,7 @@ public class BottomUpOutlinerScanner {
               return true;
             }
           };
-      LirCode<?> lirCode =
+      LirCode lirCode =
           new IRToLirFinalizer(appView)
               .finalizeCode(outlineCode, BytecodeMetadataProvider.empty(), Timing.empty());
       assert lirCode.getArgumentCount() == outlinedArguments.size();

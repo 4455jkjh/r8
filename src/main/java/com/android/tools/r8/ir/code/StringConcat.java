@@ -220,7 +220,7 @@ public class StringConcat extends Instruction {
   }
 
   @Override
-  public void buildLir(LirBuilder<Value, ?> builder) {
+  public void buildLir(LirBuilder builder) {
     builder.addStringConcat(argTypes, argConstants, inValues);
   }
 

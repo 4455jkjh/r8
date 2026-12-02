@@ -49,7 +49,7 @@ public class NoInaccessibleFieldTypes extends SingleClassPolicyWithPreprocessing
           clazz.forEachProgramMethodMatching(
               DexEncodedMethod::hasLirCode,
               method -> {
-                LirCode<?> lirCode = method.getDefinition().getLirCode();
+                LirCode lirCode = method.getDefinition().getLirCode();
                 lirCode.<DexField>forEachConstantPoolItemThatMatches(
                     LirConstant::isDexField,
                     fieldReference -> {

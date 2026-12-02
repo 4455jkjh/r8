@@ -78,7 +78,7 @@ public class ConstructorEntryPointSynthesizedCode extends IncompleteHorizontalCl
   }
 
   @Override
-  public LirCode<Integer> toLirCode(
+  public LirCode toLirCode(
       AppView<? extends AppInfoWithClassHierarchy> appView,
       ProgramMethod method,
       HorizontalClassMergerGraphLens lens) {
@@ -86,10 +86,10 @@ public class ConstructorEntryPointSynthesizedCode extends IncompleteHorizontalCl
       entry.setValue(lens.getNextMethodSignature(entry.getValue()));
     }
     IRCode irCode = buildIR(method, appView);
-    LirCode<Integer> lirCode =
+    LirCode lirCode =
         new IRToLirFinalizer(appView)
             .finalizeCode(irCode, BytecodeMetadataProvider.empty(), Timing.empty());
-    return new LirCode<>(lirCode) {
+    return new LirCode(lirCode) {
 
       @Override
       public boolean hasExplicitCodeLens() {

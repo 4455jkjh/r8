@@ -235,7 +235,7 @@ public class Cmp extends Binop {
   }
 
   @Override
-  public void buildLir(LirBuilder<Value, ?> builder) {
+  public void buildLir(LirBuilder builder) {
     builder.addCmp(type, bias, leftValue(), rightValue());
   }
 

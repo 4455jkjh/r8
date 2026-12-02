@@ -117,7 +117,7 @@ public class InvokePolymorphic extends InvokeMethod {
   }
 
   @Override
-  public void buildLir(LirBuilder<Value, ?> builder) {
+  public void buildLir(LirBuilder builder) {
     builder.addInvokePolymorphic(getInvokedMethod(), getProto(), arguments());
   }
 

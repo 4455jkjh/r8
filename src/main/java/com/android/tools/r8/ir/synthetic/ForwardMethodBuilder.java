@@ -30,8 +30,6 @@ import com.android.tools.r8.ir.code.Value;
 import com.android.tools.r8.ir.code.ValueType;
 import com.android.tools.r8.lightir.LirBuilder;
 import com.android.tools.r8.lightir.LirCode;
-import com.android.tools.r8.lightir.LirEncodingStrategy;
-import com.android.tools.r8.lightir.LirStrategy;
 import com.android.tools.r8.utils.internal.BooleanUtils;
 import com.android.tools.r8.utils.internal.exceptions.Unimplemented;
 import com.android.tools.r8.utils.internal.exceptions.Unreachable;
@@ -245,7 +243,7 @@ public class ForwardMethodBuilder {
     return new CfCode(sourceMethod.holder, maxStack, maxLocals, instructions.build());
   }
 
-  public LirCode<Integer> buildLir(AppView<?> appView) {
+  public LirCode buildLir(AppView<?> appView) {
     assert validate();
     if (castResult
         || sourceMethodHasExtraUnusedParameter
@@ -259,10 +257,7 @@ public class ForwardMethodBuilder {
     }
 
     boolean isD8R8Synthesized = true;
-    LirEncodingStrategy<Value, Integer> strategy =
-        LirStrategy.getDefaultStrategy().getEncodingStrategy();
-    LirBuilder<Value, Integer> lirBuilder =
-        LirCode.builder(sourceMethod, isD8R8Synthesized, strategy, appView.options());
+    LirBuilder lirBuilder = LirCode.builder(sourceMethod, isD8R8Synthesized, appView.options());
 
     // Add all arguments.
     List<Value> argumentValues = new ArrayList<>();
@@ -274,7 +269,7 @@ public class ForwardMethodBuilder {
               appView, instructionIndex == 0 && !staticSource ? definitelyNotNull() : maybeNull());
       Value argumentValue = Value.createNoDebugLocal(instructionIndex, argumentTypeElement);
       argumentValues.add(argumentValue);
-      strategy.defineValue(argumentValue, argumentValue.getNumber());
+      lirBuilder.defineValue(argumentValue, argumentValue.getNumber());
       lirBuilder.addArgument(instructionIndex, argumentType.isBooleanType());
     }
 
@@ -282,7 +277,7 @@ public class ForwardMethodBuilder {
     if (isConstructorDelegate) {
       TypeElement newInstanceTypeElement = newInstanceType.toNonNullClassTypeElement(appView);
       Value newInstanceValue = Value.createNoDebugLocal(instructionIndex, newInstanceTypeElement);
-      strategy.defineValue(newInstanceValue, newInstanceValue.getNumber());
+      lirBuilder.defineValue(newInstanceValue, newInstanceValue.getNumber());
       lirBuilder.addNewInstance(newInstanceType);
       lirBuilder.addInvokeDirect(
           targetMethod,
@@ -294,7 +289,7 @@ public class ForwardMethodBuilder {
         returnValue =
             Value.createNoDebugLocal(
                 instructionIndex, sourceMethod.getReturnType().toTypeElement(appView));
-        strategy.defineValue(returnValue, returnValue.getNumber());
+        lirBuilder.defineValue(returnValue, returnValue.getNumber());
       }
       switch (invokeType) {
         case INTERFACE:

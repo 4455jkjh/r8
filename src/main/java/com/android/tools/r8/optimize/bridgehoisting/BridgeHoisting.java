@@ -338,9 +338,9 @@ public class BridgeHoisting {
     return false;
   }
 
-  private LirCode<Integer> createCodeForVirtualBridge(
+  private LirCode createCodeForVirtualBridge(
       ProgramMethod representative, DexMethod methodToInvoke) {
-    LirCode<Integer> code = representative.getDefinition().getCode().asLirCode();
+    LirCode code = representative.getDefinition().getCode().asLirCode();
     return code.newCodeWithRewrittenConstantPool(
         constant -> {
           // Only rewrite the bridge target method reference. The constant pool may also contain

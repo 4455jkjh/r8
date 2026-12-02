@@ -39,7 +39,7 @@ public abstract class R8PartialResourceUseCollector implements ReferenceChecker 
         this::analyzeMethod);
   }
 
-  protected void analyzeMethod(ProgramMethod method, LirCode<?> code) {}
+  protected void analyzeMethod(ProgramMethod method, LirCode code) {}
 
   protected abstract void keep(int resourceId);
 

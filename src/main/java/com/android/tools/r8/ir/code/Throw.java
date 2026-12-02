@@ -94,7 +94,7 @@ public class Throw extends JumpInstruction {
   }
 
   @Override
-  public void buildLir(LirBuilder<Value, ?> builder) {
+  public void buildLir(LirBuilder builder) {
     builder.addThrow(exception());
   }
 

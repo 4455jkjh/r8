@@ -32,7 +32,6 @@ import com.android.tools.r8.ir.optimize.membervaluepropagation.AssumePropagator;
 import com.android.tools.r8.ir.optimize.membervaluepropagation.assume.AssumeInfo;
 import com.android.tools.r8.lightir.IR2LirConverter;
 import com.android.tools.r8.lightir.LirCode;
-import com.android.tools.r8.lightir.LirStrategy;
 import com.android.tools.r8.naming.IdentifierNameStringMarker;
 import com.android.tools.r8.shaking.Enqueuer;
 import com.android.tools.r8.shaking.assume.AssumeInfoCollection;
@@ -151,12 +150,8 @@ public class CfToLirConverter implements FinishedEnqueuerAnalysis {
       new DeadCodeRemover(appView).run(code, Timing.empty());
     }
 
-    LirCode<Integer> lirCode =
-        IR2LirConverter.translate(
-            code,
-            BytecodeMetadataProvider.empty(),
-            LirStrategy.getDefaultStrategy().getEncodingStrategy(),
-            appView.options());
+    LirCode lirCode =
+        IR2LirConverter.translate(code, BytecodeMetadataProvider.empty(), appView.options());
     method.setCode(lirCode, appView);
   }
 

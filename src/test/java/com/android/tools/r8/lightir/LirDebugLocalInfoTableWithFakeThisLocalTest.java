@@ -37,16 +37,15 @@ public class LirDebugLocalInfoTableWithFakeThisLocalTest extends TestBase {
     DexItemFactory factory = options.dexItemFactory();
     DexType fooType = factory.createType("LFoo;");
     DexMethod method = factory.createMethod(fooType, factory.createProto(factory.voidType), "bar");
-    LirCode<Integer> code =
-        LirCode.builder(
-                method, false, LirStrategy.getDefaultStrategy().getEncodingStrategy(), options)
+    LirCode code =
+        LirCode.builder(method, false, options)
             .addArgument(0, false)
             .setDebugValue(new DebugLocalInfo(factory.thisName, fooType, null), 0)
             .addReturnVoid()
             .build();
     assertEquals("this", code.getDebugLocalInfo(0).name.toString());
     assertNull(code.getDebugLocalEnds(0));
-    LirCode<Integer> newCode = code.newCodeWithFakeThisParameter(factory);
+    LirCode newCode = code.newCodeWithFakeThisParameter(factory);
     assertEquals("_this", newCode.getDebugLocalInfo(0).name.toString());
     assertNull(newCode.getDebugLocalEnds(0));
   }

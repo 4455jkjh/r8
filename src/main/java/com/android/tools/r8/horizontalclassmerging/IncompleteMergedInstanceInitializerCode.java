@@ -25,8 +25,6 @@ import com.android.tools.r8.ir.conversion.ExtraParameter;
 import com.android.tools.r8.ir.optimize.info.field.InstanceFieldInitializationInfo;
 import com.android.tools.r8.lightir.LirBuilder;
 import com.android.tools.r8.lightir.LirCode;
-import com.android.tools.r8.lightir.LirEncodingStrategy;
-import com.android.tools.r8.lightir.LirStrategy;
 import com.android.tools.r8.utils.internal.Box;
 import com.android.tools.r8.utils.internal.ListUtils;
 import java.util.ArrayList;
@@ -71,18 +69,13 @@ public class IncompleteMergedInstanceInitializerCode extends IncompleteHorizonta
   }
 
   @Override
-  public LirCode<Integer> toLirCode(
+  public LirCode toLirCode(
       AppView<? extends AppInfoWithClassHierarchy> appView,
       ProgramMethod method,
       HorizontalClassMergerGraphLens lens) {
-    LirEncodingStrategy<Value, Integer> strategy =
-        LirStrategy.getDefaultStrategy().getEncodingStrategy();
-    LirBuilder<Value, Integer> lirBuilder =
+    LirBuilder lirBuilder =
         LirCode.builder(
-            method.getReference(),
-            method.getDefinition().isD8R8Synthesized(),
-            strategy,
-            appView.options());
+            method.getReference(), method.getDefinition().isD8R8Synthesized(), appView.options());
 
     int instructionIndex = 0;
     List<Value> argumentValues = new ArrayList<>();
@@ -92,7 +85,7 @@ public class IncompleteMergedInstanceInitializerCode extends IncompleteHorizonta
     TypeElement receiverTypeElement = receiverType.toTypeElement(appView, definitelyNotNull());
     Value receiverValue = Value.createNoDebugLocal(instructionIndex, receiverTypeElement);
     argumentValues.add(receiverValue);
-    strategy.defineValue(receiverValue, receiverValue.getNumber());
+    lirBuilder.defineValue(receiverValue, receiverValue.getNumber());
     lirBuilder.addArgument(receiverValue.getNumber(), false);
     instructionIndex++;
 
@@ -102,7 +95,7 @@ public class IncompleteMergedInstanceInitializerCode extends IncompleteHorizonta
       TypeElement argumentTypeElement = argumentType.toTypeElement(appView);
       Value argumentValue = Value.createNoDebugLocal(instructionIndex, argumentTypeElement);
       argumentValues.add(argumentValue);
-      strategy.defineValue(argumentValue, argumentValue.getNumber());
+      lirBuilder.defineValue(argumentValue, argumentValue.getNumber());
       lirBuilder.addArgument(argumentValue.getNumber(), argumentType.isBooleanType());
     }
 
@@ -120,7 +113,6 @@ public class IncompleteMergedInstanceInitializerCode extends IncompleteHorizonta
             appView,
             method,
             lirBuilder,
-            strategy,
             argumentValues,
             instructionIndex,
             instanceFieldAssignmentsPre,
@@ -152,7 +144,6 @@ public class IncompleteMergedInstanceInitializerCode extends IncompleteHorizonta
           addLirInstructionsForInitializationInfo(
               appView,
               lirBuilder,
-              strategy,
               initializationInfo,
               argumentValues,
               instructionIndex,
@@ -171,7 +162,7 @@ public class IncompleteMergedInstanceInitializerCode extends IncompleteHorizonta
             TypeElement newArgValueTypeElement =
                 parentParameterType.toTypeElement(appView, argValue.getType().nullability());
             Value newArgValue = Value.createNoDebugLocal(instructionIndex, newArgValueTypeElement);
-            strategy.defineValue(newArgValue, newArgValue.getNumber());
+            lirBuilder.defineValue(newArgValue, newArgValue.getNumber());
             lirBuilder.addSafeCheckCast(parentParameterType, argValue);
             argValue = newArgValue;
             instructionIndex++;
@@ -188,7 +179,6 @@ public class IncompleteMergedInstanceInitializerCode extends IncompleteHorizonta
           addLirInstructionsForInitializationInfo(
               appView,
               lirBuilder,
-              strategy,
               extraParameter.getValue(appView),
               argumentValues,
               instructionIndex,
@@ -207,7 +197,6 @@ public class IncompleteMergedInstanceInitializerCode extends IncompleteHorizonta
         appView,
         method,
         lirBuilder,
-        strategy,
         argumentValues,
         instructionIndex,
         instanceFieldAssignmentsPost,
@@ -217,7 +206,7 @@ public class IncompleteMergedInstanceInitializerCode extends IncompleteHorizonta
     lirBuilder.addReturnVoid();
     instructionIndex++;
 
-    return new LirCode<>(lirBuilder.build()) {
+    return new LirCode(lirBuilder.build()) {
 
       @Override
       public boolean hasExplicitCodeLens() {
@@ -234,8 +223,7 @@ public class IncompleteMergedInstanceInitializerCode extends IncompleteHorizonta
   private static int addLirInstructionsForInstanceFieldAssignments(
       AppView<? extends AppInfoWithClassHierarchy> appView,
       ProgramMethod method,
-      LirBuilder<Value, Integer> lirBuilder,
-      LirEncodingStrategy<Value, Integer> strategy,
+      LirBuilder lirBuilder,
       List<Value> argumentValues,
       int instructionIndex,
       Map<DexField, InstanceFieldInitializationInfo> instanceFieldAssignments,
@@ -251,7 +239,6 @@ public class IncompleteMergedInstanceInitializerCode extends IncompleteHorizonta
           addLirInstructionsForInitializationInfo(
               appView,
               lirBuilder,
-              strategy,
               initializationInfo,
               argumentValues,
               instructionIndex,
@@ -277,7 +264,7 @@ public class IncompleteMergedInstanceInitializerCode extends IncompleteHorizonta
                 rewrittenField.getType().toTypeElement(appView, fieldValue.getType().nullability());
             Value newFieldValue =
                 Value.createNoDebugLocal(instructionIndex, newFieldValueTypeElement);
-            strategy.defineValue(newFieldValue, newFieldValue.getNumber());
+            lirBuilder.defineValue(newFieldValue, newFieldValue.getNumber());
             lirBuilder.addSafeCheckCast(rewrittenField.getType(), fieldValue);
             fieldValue = newFieldValue;
             instructionIndex++;
@@ -293,8 +280,7 @@ public class IncompleteMergedInstanceInitializerCode extends IncompleteHorizonta
 
   private static int addLirInstructionsForInitializationInfo(
       AppView<? extends AppInfoWithClassHierarchy> appView,
-      LirBuilder<Value, Integer> lirBuilder,
-      LirEncodingStrategy<Value, Integer> strategy,
+      LirBuilder lirBuilder,
       InstanceFieldInitializationInfo initializationInfo,
       List<Value> argumentValues,
       int instructionIndex,
@@ -335,7 +321,7 @@ public class IncompleteMergedInstanceInitializerCode extends IncompleteHorizonta
         valueTypeElement = TypeElement.stringClassType(appView, definitelyNotNull());
       }
       value = Value.createNoDebugLocal(instructionIndex, valueTypeElement);
-      strategy.defineValue(value, value.getNumber());
+      lirBuilder.defineValue(value, value.getNumber());
       instructionIndex++;
     }
     valueConsumer.accept(value);

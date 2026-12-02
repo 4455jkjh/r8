@@ -302,7 +302,7 @@ public class InstancePut extends FieldInstruction implements FieldPut, InstanceF
   }
 
   @Override
-  public void buildLir(LirBuilder<Value, ?> builder) {
+  public void buildLir(LirBuilder builder) {
     builder.addInstancePut(getField(), object(), value());
   }
 }

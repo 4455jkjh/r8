@@ -165,7 +165,7 @@ public abstract class Code extends CachedHashValueDexItem {
     return asLirCode() != null;
   }
 
-  public LirCode<Integer> asLirCode() {
+  public LirCode asLirCode() {
     return null;
   }
 

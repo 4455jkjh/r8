@@ -317,7 +317,7 @@ public class ArrayGet extends ArrayAccess {
   }
 
   @Override
-  public void buildLir(LirBuilder<Value, ?> builder) {
+  public void buildLir(LirBuilder builder) {
     builder.addArrayGet(getMemberType(), array(), index());
   }
 

@@ -22,8 +22,6 @@ import com.android.tools.r8.ir.code.Value;
 import com.android.tools.r8.ir.conversion.MethodConversionOptions.MutableMethodConversionOptions;
 import com.android.tools.r8.lightir.LirBuilder;
 import com.android.tools.r8.lightir.LirCode;
-import com.android.tools.r8.lightir.LirEncodingStrategy;
-import com.android.tools.r8.lightir.LirStrategy;
 import com.android.tools.r8.shaking.AppInfoWithLiveness;
 import com.android.tools.r8.utils.RetracerForCodePrinting;
 import com.android.tools.r8.utils.internal.exceptions.Unreachable;
@@ -85,12 +83,9 @@ public class IncompleteVerticalClassMergerBridgeCode extends Code {
     method = lens.getNextBridgeMethodSignature(method);
   }
 
-  public LirCode<?> toLirCode(AppView<AppInfoWithLiveness> appView) {
+  public LirCode toLirCode(AppView<AppInfoWithLiveness> appView) {
     boolean isD8R8Synthesized = true;
-    LirEncodingStrategy<Value, Integer> strategy =
-        LirStrategy.getDefaultStrategy().getEncodingStrategy();
-    LirBuilder<Value, Integer> lirBuilder =
-        LirCode.builder(method, isD8R8Synthesized, strategy, appView.options());
+    LirBuilder lirBuilder = LirCode.builder(method, isD8R8Synthesized, appView.options());
 
     // Add all arguments.
     List<Value> argumentValues = new ArrayList<>();
@@ -102,7 +97,7 @@ public class IncompleteVerticalClassMergerBridgeCode extends Code {
               appView, instructionIndex == 0 ? definitelyNotNull() : maybeNull());
       Value argumentValue = Value.createNoDebugLocal(instructionIndex, argumentTypeElement);
       argumentValues.add(argumentValue);
-      strategy.defineValue(argumentValue, argumentValue.getNumber());
+      lirBuilder.defineValue(argumentValue, argumentValue.getNumber());
       lirBuilder.addArgument(instructionIndex, argumentType.isBooleanType());
     }
 
@@ -119,7 +114,7 @@ public class IncompleteVerticalClassMergerBridgeCode extends Code {
     } else {
       Value returnValue =
           Value.createNoDebugLocal(instructionIndex, method.getReturnType().toTypeElement(appView));
-      strategy.defineValue(returnValue, returnValue.getNumber());
+      lirBuilder.defineValue(returnValue, returnValue.getNumber());
       lirBuilder.addReturn(returnValue);
     }
 

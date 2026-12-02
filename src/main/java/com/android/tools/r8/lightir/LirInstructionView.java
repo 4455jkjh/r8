@@ -16,7 +16,7 @@ public interface LirInstructionView {
   void accept(LirInstructionCallback eventCallback);
 
   /** Get the current value index. */
-  int getValueIndex(LirCode<Integer> code);
+  int getValueIndex(LirCode code);
 
   /** Get the instruction index. */
   int getInstructionIndex();

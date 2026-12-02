@@ -161,7 +161,7 @@ public class TypeReferenceEnqueuer {
       }
     }
 
-    private void traceLirCode(LirCode<Integer> code) {
+    private void traceLirCode(LirCode code) {
       for (LirConstant constant : code.getConstantPool()) {
         constant.collectIndexedItems(appView, this);
       }

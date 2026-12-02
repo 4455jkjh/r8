@@ -76,7 +76,7 @@ public class NewArrayFilledData extends Instruction {
   }
 
   @Override
-  public void buildLir(LirBuilder<Value, ?> builder) {
+  public void buildLir(LirBuilder builder) {
     builder.addNewArrayFilledData(element_width, size, data, src());
   }
 

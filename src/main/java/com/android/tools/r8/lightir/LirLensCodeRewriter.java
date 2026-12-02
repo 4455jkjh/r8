@@ -43,6 +43,7 @@ import com.android.tools.r8.utils.internal.exceptions.Unreachable;
 import com.android.tools.r8.utils.timing.Timing;
 import com.android.tools.r8.verticalclassmerging.VerticalClassMergerGraphLens;
 import com.google.common.collect.ImmutableSet;
+import it.unimi.dsi.fastutil.ints.IntList;
 import it.unimi.dsi.fastutil.objects.Reference2IntMap;
 import it.unimi.dsi.fastutil.objects.Reference2IntOpenHashMap;
 import it.unimi.dsi.fastutil.objects.ReferenceOpenHashSet;
@@ -52,7 +53,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 
-public class LirLensCodeRewriter<EV> extends LirParsedInstructionCallback<EV> {
+public class LirLensCodeRewriter extends LirParsedInstructionCallback {
 
   private static final Set<DexField> NO_FIELD_INSTRUCTIONS_TO_REWRITE = ImmutableSet.of();
   private static final Set<DexMethod> NO_INVOKE_INSTRUCTIONS_TO_REWRITE = ImmutableSet.of();
@@ -80,7 +81,7 @@ public class LirLensCodeRewriter<EV> extends LirParsedInstructionCallback<EV> {
   @SuppressWarnings("ReferenceEquality")
   public LirLensCodeRewriter(
       AppView<?> appView,
-      LirCode<EV> code,
+      LirCode code,
       ProgramMethod context,
       GraphLens graphLens,
       LensCodeRewriterUtils helper) {
@@ -290,7 +291,7 @@ public class LirLensCodeRewriter<EV> extends LirParsedInstructionCallback<EV> {
   }
 
   @Override
-  public void onCheckCast(DexType type, EV value, boolean ignoreCompatRules) {
+  public void onCheckCast(DexType type, int value, boolean ignoreCompatRules) {
     if (graphLens.isHorizontalClassMergerGraphLens()) {
       DexType rewrittenType = graphLens.lookupType(type, codeLens);
       if (rewrittenType.isNotIdenticalTo(type)
@@ -306,7 +307,7 @@ public class LirLensCodeRewriter<EV> extends LirParsedInstructionCallback<EV> {
   }
 
   @Override
-  public void onSafeCheckCast(DexType type, EV value) {
+  public void onSafeCheckCast(DexType type, int value) {
     if (graphLens.isLirToLirDesugaringLens()
         && graphLens
             .asLirToLirDesugaringLens()
@@ -326,7 +327,7 @@ public class LirLensCodeRewriter<EV> extends LirParsedInstructionCallback<EV> {
   }
 
   @Override
-  public void onInstanceOf(DexType type, EV value) {
+  public void onInstanceOf(DexType type, int value) {
     if (graphLens.isHorizontalClassMergerGraphLens()) {
       if (appView.horizontallyMergedClasses().hasClassId(type)) {
         addTypeInstructionToRewrite(type);
@@ -346,7 +347,7 @@ public class LirLensCodeRewriter<EV> extends LirParsedInstructionCallback<EV> {
   }
 
   @Override
-  public void onInstanceGet(DexField field, EV object) {
+  public void onInstanceGet(DexField field, int object) {
     if (setHasPotentialNonTrivialFieldGetRewriting(field)) {
       return;
     }
@@ -383,7 +384,7 @@ public class LirLensCodeRewriter<EV> extends LirParsedInstructionCallback<EV> {
   }
 
   @Override
-  public void onInstancePut(DexField field, EV object, EV value) {
+  public void onInstancePut(DexField field, int object, int value) {
     if (setHasPotentialNonTrivialFieldPutRewriting(field)) {
       return;
     }
@@ -396,7 +397,7 @@ public class LirLensCodeRewriter<EV> extends LirParsedInstructionCallback<EV> {
   }
 
   @Override
-  public void onStaticPut(DexField field, EV value) {
+  public void onStaticPut(DexField field, int value) {
     if (setHasPotentialNonTrivialFieldPutRewriting(field)) {
       return;
     }
@@ -426,27 +427,27 @@ public class LirLensCodeRewriter<EV> extends LirParsedInstructionCallback<EV> {
   }
 
   @Override
-  public void onInvokeDirect(DexMethod method, List<EV> arguments, boolean isInterface) {
+  public void onInvokeDirect(DexMethod method, IntList arguments, boolean isInterface) {
     onInvoke(method, InvokeType.DIRECT, isInterface);
   }
 
   @Override
-  public void onInvokeSuper(DexMethod method, List<EV> arguments, boolean isInterface) {
+  public void onInvokeSuper(DexMethod method, IntList arguments, boolean isInterface) {
     onInvoke(method, InvokeType.SUPER, isInterface);
   }
 
   @Override
-  public void onInvokeVirtual(DexMethod method, List<EV> arguments) {
+  public void onInvokeVirtual(DexMethod method, IntList arguments) {
     onInvoke(method, InvokeType.VIRTUAL, false);
   }
 
   @Override
-  public void onInvokeStatic(DexMethod method, List<EV> arguments, boolean isInterface) {
+  public void onInvokeStatic(DexMethod method, IntList arguments, boolean isInterface) {
     onInvoke(method, InvokeType.STATIC, isInterface);
   }
 
   @Override
-  public void onInvokeInterface(DexMethod method, List<EV> arguments) {
+  public void onInvokeInterface(DexMethod method, IntList arguments) {
     onInvoke(method, InvokeType.INTERFACE, true);
   }
 
@@ -483,13 +484,13 @@ public class LirLensCodeRewriter<EV> extends LirParsedInstructionCallback<EV> {
   }
 
   @SuppressWarnings("ReferenceEquality")
-  public LirCode<EV> rewrite(Timing timing) {
+  public LirCode rewrite(Timing timing) {
     try (Timing t0 = timing.begin("Rewrite lir")) {
       if (getCode().hasExplicitCodeLens()) {
         // Only happens when the code is already rewritten, so simply clear the code lens and
         // return.
         assert getCode().getCodeLens(appView) == graphLens;
-        LirCode<EV> rewritten = new LirCode<>(getCode());
+        LirCode rewritten = new LirCode(getCode());
         assert !rewritten.hasExplicitCodeLens();
         return rewritten;
       }
@@ -497,7 +498,7 @@ public class LirLensCodeRewriter<EV> extends LirParsedInstructionCallback<EV> {
         return rewriteWithLensCodeRewriter(timing);
       }
       assert !hasNonTrivialRewritings;
-      LirCode<EV> rewritten = rewriteConstantPoolAndScanForTypeChanges(getCode(), timing);
+      LirCode rewritten = rewriteConstantPoolAndScanForTypeChanges(getCode(), timing);
       if (hasNonTrivialRewritings
           || fieldInstructionsToRewrite != NO_FIELD_INSTRUCTIONS_TO_REWRITE
           || typeInstructionsToRewrite != NO_TYPE_INSTRUCTIONS_TO_REWRITE) {
@@ -546,7 +547,7 @@ public class LirLensCodeRewriter<EV> extends LirParsedInstructionCallback<EV> {
     return false;
   }
 
-  private boolean hasPrunedCatchHandlers(LirCode<EV> rewritten) {
+  private boolean hasPrunedCatchHandlers(LirCode rewritten) {
     if (!getCode().hasTryCatchTable()) {
       return false;
     }
@@ -557,7 +558,7 @@ public class LirLensCodeRewriter<EV> extends LirParsedInstructionCallback<EV> {
     return internalHasPrunedCatchHandlers(rewritten);
   }
 
-  private boolean internalHasPrunedCatchHandlers(LirCode<EV> rewritten) {
+  private boolean internalHasPrunedCatchHandlers(LirCode rewritten) {
     TryCatchTable tryCatchTable = getCode().getTryCatchTable();
     TryCatchTable rewrittenTryCatchTable = rewritten.getTryCatchTable();
     return tryCatchTable.hasHandlerThatMatches(
@@ -565,8 +566,7 @@ public class LirLensCodeRewriter<EV> extends LirParsedInstructionCallback<EV> {
             handlers.size() > rewrittenTryCatchTable.getHandlersForBlock(blockIndex).size());
   }
 
-  @SuppressWarnings("unchecked")
-  private LirCode<EV> removeUnreachableBlocks(LirCode<EV> rewritten, Timing timing) {
+  private LirCode removeUnreachableBlocks(LirCode rewritten, Timing timing) {
     try (Timing t0 = timing.begin("Remove unreachable blocks")) {
       if (!hasPrunedCatchHandlers(rewritten)) {
         return rewritten;
@@ -576,15 +576,12 @@ public class LirLensCodeRewriter<EV> extends LirParsedInstructionCallback<EV> {
       AffectedValues affectedValues = code.removeUnreachableBlocks();
       affectedValues.narrowingWithAssumeRemoval(appView, code);
       new DeadCodeRemover(appView).run(code, timing);
-      LirCode<Integer> result =
-          new IRToLirFinalizer(appView)
-              .finalizeCode(code, BytecodeMetadataProvider.empty(), timing);
-      return (LirCode<EV>) result;
+      return new IRToLirFinalizer(appView)
+          .finalizeCode(code, BytecodeMetadataProvider.empty(), timing);
     }
   }
 
-  @SuppressWarnings("unchecked")
-  private LirCode<EV> rewriteWithLensCodeRewriter(Timing timing) {
+  private LirCode rewriteWithLensCodeRewriter(Timing timing) {
     timing.begin("Fallback to IR lens code rewriter");
     assert appView.hasClassHierarchy();
     AppView<? extends AppInfoWithClassHierarchy> appViewWithClassHierarchy =
@@ -601,12 +598,12 @@ public class LirLensCodeRewriter<EV> extends LirParsedInstructionCallback<EV> {
         .rewrite(code, context, methodProcessor, graphLens, codeLens, timing);
     new DeadCodeRemover(appView).run(code, timing);
     IRToLirFinalizer finalizer = new IRToLirFinalizer(appView);
-    LirCode<?> rewritten = finalizer.finalizeCode(code, BytecodeMetadataProvider.empty(), timing);
+    LirCode rewritten = finalizer.finalizeCode(code, BytecodeMetadataProvider.empty(), timing);
     timing.end();
-    return (LirCode<EV>) rewritten;
+    return rewritten;
   }
 
-  private LirCode<EV> rewriteConstantPoolAndScanForTypeChanges(LirCode<EV> code, Timing timing) {
+  private LirCode rewriteConstantPoolAndScanForTypeChanges(LirCode code, Timing timing) {
     try (Timing t0 = timing.begin("Rewrite constant pool and scan for type changes")) {
       // The code may need to be rewritten by the lens.
       // First pass scans just the constant pool to see if any types change or if there are any
@@ -674,7 +671,7 @@ public class LirLensCodeRewriter<EV> extends LirParsedInstructionCallback<EV> {
     }
   }
 
-  private LirCode<EV> rewriteInstructionsWithInvokeTypeChanges(LirCode<EV> code, Timing timing) {
+  private LirCode rewriteInstructionsWithInvokeTypeChanges(LirCode code, Timing timing) {
     if (numberOfInvokeOpcodeChanges == 0 && invokeInstructionsToRewrite.isEmpty()) {
       return code;
     }
@@ -748,7 +745,7 @@ public class LirLensCodeRewriter<EV> extends LirParsedInstructionCallback<EV> {
     // Note that since we assume 'null' in the mapping is identity this may end up with a stale
     // reference to a no longer used method. That is not an issue as it will be pruned when
     // building IR again, it is just a small and size overhead.
-    LirCode<EV> result =
+    LirCode result =
         code.copyWithNewConstantsAndInstructions(
             ArrayUtils.appendElements(code.getConstantPool(), methodsToAppend),
             byteWriter.toByteArray());
@@ -780,7 +777,7 @@ public class LirLensCodeRewriter<EV> extends LirParsedInstructionCallback<EV> {
     return getInterfaceBitFromInvokeOpcode(opcode);
   }
 
-  private LirCode<EV> rewriteTryCatchTable(LirCode<EV> code, Timing timing) {
+  private LirCode rewriteTryCatchTable(LirCode code, Timing timing) {
     try (Timing t0 = timing.begin("Rewrite try catch table")) {
       TryCatchTable tryCatchTable = code.getTryCatchTable();
       if (tryCatchTable == null) {

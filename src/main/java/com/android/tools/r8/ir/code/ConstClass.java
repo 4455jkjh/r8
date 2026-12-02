@@ -225,7 +225,7 @@ public class ConstClass extends ConstInstruction implements TypeInstruction {
   }
 
   @Override
-  public void buildLir(LirBuilder<Value, ?> builder) {
+  public void buildLir(LirBuilder builder) {
     builder.addConstClass(getType(), ignoreCompatRules);
   }
 

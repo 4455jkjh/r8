@@ -66,7 +66,7 @@ public class TwoDefaultMethodsWithoutTopTest extends TestBase {
       if (minApi.isLessThan(apiLevelWithDefaultInterfaceMethodsSupport())) {
         // When desugaring a forwarding method throwing ICCE is inserted.
         // Check that the resolved method throws such an exception.
-        LirCode<?> lirCode =
+        LirCode lirCode =
             resolutionResult.asSingleResolution().getResolvedMethod().getCode().asLirCode();
         assertTrue(Streams.stream(lirCode).anyMatch(i -> i.getOpcode() == LirOpcodes.ATHROW));
         assertTrue(

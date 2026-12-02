@@ -197,7 +197,7 @@ public class ConstString extends ConstInstruction {
   }
 
   @Override
-  public void buildLir(LirBuilder<Value, ?> builder) {
+  public void buildLir(LirBuilder builder) {
     builder.addConstString(value);
   }
 

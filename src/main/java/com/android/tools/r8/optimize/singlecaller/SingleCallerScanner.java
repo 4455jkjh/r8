@@ -84,7 +84,7 @@ public class SingleCallerScanner {
   private void recordCallEdges(
       ProgramMethod method, ProgramMethodMap<ProgramMethod> singleCallerMethods) {
     ProgramMethodMap<ProgramMethod> threadLocalSingleCallerMethods = ProgramMethodMap.create();
-    LirCode<Integer> code = method.getDefinition().getCode().asLirCode();
+    LirCode code = method.getDefinition().getCode().asLirCode();
     for (LirConstant constant : code.getConstantPool()) {
       if (constant instanceof DexCallSite) {
         traceCallSiteConstant(method, (DexCallSite) constant, threadLocalSingleCallerMethods);
@@ -172,7 +172,7 @@ public class SingleCallerScanner {
         callersToCallees.streamKeys()::forEach,
         caller -> {
           ProgramMethodSet callees = callersToCallees.get(caller);
-          LirCode<Integer> code = caller.getDefinition().getCode().asLirCode();
+          LirCode code = caller.getDefinition().getCode().asLirCode();
           ProgramMethodMap<Integer> counters = ProgramMethodMap.create();
           for (LirInstructionView view : code) {
             int opcode = view.getOpcode();

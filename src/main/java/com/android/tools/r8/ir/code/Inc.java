@@ -89,7 +89,7 @@ public class Inc extends Unop {
   }
 
   @Override
-  public void buildLir(LirBuilder<Value, ?> builder) {
+  public void buildLir(LirBuilder builder) {
     throw new Unreachable();
   }
 

@@ -312,7 +312,7 @@ public class CheckCast extends Instruction implements TypeInstruction {
   }
 
   @Override
-  public void buildLir(LirBuilder<Value, ?> builder) {
+  public void buildLir(LirBuilder builder) {
     builder.addCheckCast(type, object(), ignoreCompatRules);
   }
 

@@ -516,7 +516,7 @@ public class FieldAssignmentTracker {
             clazz.forEachProgramMethodMatching(
                 m -> m.hasCode() && m.getCode().isLirCode(),
                 method -> {
-                  LirCode<?> code = method.getDefinition().getCode().asLirCode();
+                  LirCode code = method.getDefinition().getCode().asLirCode();
                   Set<DexEncodedField> methodFieldWrites = new ReferenceOpenHashSet<>();
                   for (LirInstructionView instruction : code) {
                     if (instruction.getOpcode() == LirOpcodes.PUTFIELD

@@ -72,7 +72,7 @@ public class Store extends Instruction {
   }
 
   @Override
-  public void buildLir(LirBuilder<Value, ?> builder) {
+  public void buildLir(LirBuilder builder) {
     throw new Unreachable("This classfile-specific IR should not be used in LIR.");
   }
 

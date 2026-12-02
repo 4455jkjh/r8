@@ -180,7 +180,7 @@ public abstract class ArithmeticBinop extends Binop {
   }
 
   @Override
-  public void buildLir(LirBuilder<Value, ?> builder) {
+  public void buildLir(LirBuilder builder) {
     builder.addArithmeticBinop(getCfOpcode(), type, leftValue(), rightValue());
   }
 }

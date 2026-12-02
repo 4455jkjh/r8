@@ -305,7 +305,7 @@ public abstract class Instruction
 
   public abstract void buildCf(CfBuilder builder);
 
-  public abstract void buildLir(LirBuilder<Value, ?> builder);
+  public abstract void buildLir(LirBuilder builder);
 
   public void replaceValue(Value oldValue, Value newValue) {
     replaceValue(oldValue, newValue, null);

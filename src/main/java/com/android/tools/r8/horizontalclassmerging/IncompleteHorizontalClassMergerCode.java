@@ -33,7 +33,7 @@ public abstract class IncompleteHorizontalClassMergerCode extends Code {
     return true;
   }
 
-  public abstract LirCode<Integer> toLirCode(
+  public abstract LirCode toLirCode(
       AppView<? extends AppInfoWithClassHierarchy> appView,
       ProgramMethod method,
       HorizontalClassMergerGraphLens lens);

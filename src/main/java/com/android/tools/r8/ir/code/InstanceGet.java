@@ -274,7 +274,7 @@ public class InstanceGet extends FieldInstruction implements FieldGet, InstanceF
   }
 
   @Override
-  public void buildLir(LirBuilder<Value, ?> builder) {
+  public void buildLir(LirBuilder builder) {
     builder.addInstanceGet(getField(), object());
   }
 

@@ -50,7 +50,7 @@ import java.util.Map;
 public class Outline implements LirConstant {
 
   private List<AbstractValue> arguments;
-  private LirCode<?> lirCode;
+  private LirCode lirCode;
   private DexProto proto;
 
   private final Multiset<DexMethod> users = ConcurrentHashMultiset.create();
@@ -65,7 +65,7 @@ public class Outline implements LirConstant {
 
   private ProgramMethod materializedOutlineMethod;
 
-  Outline(LirCode<?> lirCode, DexProto proto) {
+  Outline(LirCode lirCode, DexProto proto) {
     this.arguments = proto.getArity() == 0 ? Collections.emptyList() : new ArrayList<>();
     this.lirCode = lirCode;
     this.proto = proto;
@@ -137,7 +137,7 @@ public class Outline implements LirConstant {
     return children != null ? children : Collections.emptyList();
   }
 
-  public LirCode<?> getLirCode() {
+  public LirCode getLirCode() {
     assert verifyNotMerged();
     return lirCode;
   }

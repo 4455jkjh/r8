@@ -92,7 +92,7 @@ public class DebugLocalWrite extends Move {
   }
 
   @Override
-  public void buildLir(LirBuilder<Value, ?> builder) {
+  public void buildLir(LirBuilder builder) {
     builder.addDebugLocalWrite(src());
   }
 }

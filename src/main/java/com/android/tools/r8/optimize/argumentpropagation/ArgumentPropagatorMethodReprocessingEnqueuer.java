@@ -197,15 +197,14 @@ public class ArgumentPropagatorMethodReprocessingEnqueuer {
       assert appView.isCfByteCodePassThrough(method);
       return;
     }
-    LirCode<Integer> lirCode = code.asLirCode();
-    LirCode<Integer> rewrittenLirCode = eliminateDeadFieldAndMethodAccesses(method, lirCode);
+    LirCode lirCode = code.asLirCode();
+    LirCode rewrittenLirCode = eliminateDeadFieldAndMethodAccesses(method, lirCode);
     if (ObjectUtils.notIdentical(lirCode, rewrittenLirCode)) {
       method.setCode(rewrittenLirCode, appView);
     }
   }
 
-  private LirCode<Integer> eliminateDeadFieldAndMethodAccesses(
-      ProgramMethod method, LirCode<Integer> lirCode) {
+  private LirCode eliminateDeadFieldAndMethodAccesses(ProgramMethod method, LirCode lirCode) {
     if (ArrayUtils.none(
         lirCode.getConstantPool(), constant -> isDeadFieldOrMethodAccess(constant, method))) {
       return lirCode;

@@ -511,7 +511,7 @@ public final class ResourceShrinker {
         InternalOptions options,
         IntConsumer resourceValueCallback,
         Consumer<DexField> fieldAccessCallback,
-        BiConsumer<ProgramMethod, LirCode<?>> methodCallback) {
+        BiConsumer<ProgramMethod, LirCode> methodCallback) {
       for (DexProgramClass programClass : programClasses) {
         if (options.removeUnreadKeptRClassResources
             && DescriptorUtils.isRClassDescriptor(programClass.getType().toDescriptorString())) {
@@ -521,7 +521,7 @@ public final class ResourceShrinker {
           if (method.getDefinition().hasCode()) {
             Code code = method.getDefinition().getCode();
             assert code.isLirCode();
-            LirCode<?> lirCode = code.asLirCode();
+            LirCode lirCode = code.asLirCode();
             LirResourceShrinkerCallbacks lirResourceShrinkerCallbacks =
                 new LirResourceShrinkerCallbacks(
                     lirCode, resourceValueCallback, fieldAccessCallback);

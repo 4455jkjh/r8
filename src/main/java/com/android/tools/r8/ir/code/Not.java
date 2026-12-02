@@ -124,7 +124,7 @@ public class Not extends Unop {
   }
 
   @Override
-  public void buildLir(LirBuilder<Value, ?> builder) {
+  public void buildLir(LirBuilder builder) {
     builder.addNot(type, source());
   }
 }

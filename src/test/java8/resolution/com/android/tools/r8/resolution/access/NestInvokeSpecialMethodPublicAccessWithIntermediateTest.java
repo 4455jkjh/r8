@@ -126,7 +126,7 @@ public class NestInvokeSpecialMethodPublicAccessWithIntermediateTest extends Tes
       Class<?> callerClass, AppInfoWithLiveness appInfo, DexMethod target) {
     CodeInspector inspector = new CodeInspector(appInfo.app());
     MethodSubject foo = inspector.clazz(callerClass).uniqueMethodWithOriginalName("foo");
-    LirCode<?> lirCode = foo.getMethod().getCode().asLirCode();
+    LirCode lirCode = foo.getMethod().getCode().asLirCode();
     assertTrue(
         Streams.stream(lirCode)
             .filter(i -> i.getOpcode() == LirOpcodes.INVOKESUPER)

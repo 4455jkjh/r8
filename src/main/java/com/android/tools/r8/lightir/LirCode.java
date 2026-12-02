@@ -38,6 +38,7 @@ import com.android.tools.r8.utils.internal.ArrayUtils;
 import com.android.tools.r8.utils.internal.ComparatorUtils;
 import com.android.tools.r8.utils.internal.FastMapUtils;
 import com.android.tools.r8.utils.internal.IntBox;
+import com.android.tools.r8.utils.internal.IntObjConsumer;
 import com.android.tools.r8.utils.internal.IntObjPredicate;
 import com.android.tools.r8.utils.internal.StringUtils;
 import com.android.tools.r8.utils.internal.exceptions.Unimplemented;
@@ -49,21 +50,17 @@ import com.android.tools.r8.utils.structural.StructuralItem;
 import com.android.tools.r8.utils.structural.StructuralMapping;
 import com.android.tools.r8.utils.structural.StructuralSpecification;
 import com.android.tools.r8.utils.timing.Timing;
-import com.google.common.collect.ImmutableMap;
 import com.google.common.collect.Iterables;
 import it.unimi.dsi.fastutil.ints.Int2ReferenceMap;
 import it.unimi.dsi.fastutil.ints.Int2ReferenceOpenHashMap;
-import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
-import java.util.Map;
 import java.util.function.BiConsumer;
 import java.util.function.Consumer;
 import java.util.function.Function;
 import java.util.function.Predicate;
 
-public class LirCode<EV> extends Code
-    implements StructuralItem<LirCode<EV>>, Iterable<LirInstructionView> {
+public class LirCode extends Code implements StructuralItem<LirCode>, Iterable<LirInstructionView> {
 
   public abstract static class PositionEntry implements StructuralItem<PositionEntry> {
 
@@ -261,17 +258,17 @@ public class LirCode<EV> extends Code
     }
   }
 
-  public static class DebugLocalInfoTable<EV> implements StructuralItem<DebugLocalInfoTable<EV>> {
-    // TODO(b/225838009): Once EV is removed use an int2ref map here.
-    private final Map<EV, DebugLocalInfo> valueToLocalMap;
+  public static class DebugLocalInfoTable implements StructuralItem<DebugLocalInfoTable> {
+    private final Int2ReferenceMap<DebugLocalInfo> valueToLocalMap;
     private final Int2ReferenceMap<int[]> instructionToEndUseMap;
 
     public DebugLocalInfoTable(
-        Map<EV, DebugLocalInfo> valueToLocalMap, Int2ReferenceMap<int[]> instructionToEndUseMap) {
+        Int2ReferenceMap<DebugLocalInfo> valueToLocalMap,
+        Int2ReferenceMap<int[]> instructionToEndUseMap) {
       assert !valueToLocalMap.isEmpty();
       // TODO(b/283049198): Debug ends may not be maintained so we can't assume they are non-empty.
       // Copy the maps to ensure they have not over-allocated the backing store.
-      this.valueToLocalMap = ImmutableMap.copyOf(valueToLocalMap);
+      this.valueToLocalMap = new Int2ReferenceOpenHashMap<>(valueToLocalMap);
       this.instructionToEndUseMap =
           instructionToEndUseMap == null || instructionToEndUseMap.isEmpty()
               ? null
@@ -285,12 +282,14 @@ public class LirCode<EV> extends Code
       return instructionToEndUseMap.get(index);
     }
 
-    public void forEachLocalDefinition(BiConsumer<EV, DebugLocalInfo> fn) {
-      valueToLocalMap.forEach(fn);
+    public void forEachLocalDefinition(IntObjConsumer<DebugLocalInfo> fn) {
+      for (Int2ReferenceMap.Entry<DebugLocalInfo> entry : valueToLocalMap.int2ReferenceEntrySet()) {
+        fn.accept(entry.getIntKey(), entry.getValue());
+      }
     }
 
     /** Renames the local 'this' to a fresh name (e.g., '_this') when the receiver is staticized. */
-    DebugLocalInfoTable<EV> withFakeThisLocal(DexItemFactory factory) {
+    DebugLocalInfoTable withFakeThisLocal(DexItemFactory factory) {
       int largestPrefix = 0;
       boolean hasThis = false;
       for (DebugLocalInfo local : valueToLocalMap.values()) {
@@ -304,30 +303,31 @@ public class LirCode<EV> extends Code
           factory.createString(
               StringUtils.times(DexCode.FAKE_THIS_PREFIX, largestPrefix + 1)
                   + DexCode.FAKE_THIS_SUFFIX);
-      ImmutableMap.Builder<EV, DebugLocalInfo> newValueToLocalMap =
-          ImmutableMap.builderWithExpectedSize(valueToLocalMap.size());
-      valueToLocalMap.forEach(
-          (value, local) ->
-              newValueToLocalMap.put(
-                  value,
-                  factory.thisName.isIdenticalTo(local.name)
-                      ? new DebugLocalInfo(fakeThisName, local.type, local.signature)
-                      : local));
-      return new DebugLocalInfoTable<>(newValueToLocalMap.build(), instructionToEndUseMap);
+      Int2ReferenceMap<DebugLocalInfo> newValueToLocalMap =
+          new Int2ReferenceOpenHashMap<>(valueToLocalMap.size());
+      for (Int2ReferenceMap.Entry<DebugLocalInfo> entry : valueToLocalMap.int2ReferenceEntrySet()) {
+        DebugLocalInfo local = entry.getValue();
+        newValueToLocalMap.put(
+            entry.getIntKey(),
+            factory.thisName.isIdenticalTo(local.name)
+                ? new DebugLocalInfo(fakeThisName, local.type, local.signature)
+                : local);
+      }
+      return new DebugLocalInfoTable(newValueToLocalMap, instructionToEndUseMap);
     }
 
     @Override
-    public DebugLocalInfoTable<EV> self() {
+    public DebugLocalInfoTable self() {
       return this;
     }
 
     @Override
-    public StructuralMapping<DebugLocalInfoTable<EV>> getStructuralMapping() {
+    public StructuralMapping<DebugLocalInfoTable> getStructuralMapping() {
       throw new Unreachable();
     }
 
     @Override
-    public int acceptCompareTo(DebugLocalInfoTable<EV> other, CompareToVisitor visitor) {
+    public int acceptCompareTo(DebugLocalInfoTable other, CompareToVisitor visitor) {
       int size = valueToLocalMap.size();
       int diff = Integer.compare(size, other.valueToLocalMap.size());
       if (diff != 0) {
@@ -347,22 +347,15 @@ public class LirCode<EV> extends Code
           return diff;
         }
       }
-      // We know EV is only instantiated with Integer so this is safe.
-      assert !(valueToLocalMap instanceof Int2ReferenceMap);
-      Int2ReferenceOpenHashMap<DebugLocalInfo> map1 = new Int2ReferenceOpenHashMap<>(size);
-      Int2ReferenceOpenHashMap<DebugLocalInfo> map2 = new Int2ReferenceOpenHashMap<>(size);
-      valueToLocalMap.forEach((k, v) -> map1.put((int) k, v));
-      other.valueToLocalMap.forEach((k, v) -> map2.put((int) k, v));
       return ComparatorUtils.compareInt2ReferenceMap(
-          map1, map2, (i1, i2) -> i1.acceptCompareTo(i2, visitor));
+          valueToLocalMap, other.valueToLocalMap, (i1, i2) -> i1.acceptCompareTo(i2, visitor));
     }
 
     @Override
     public void acceptHashing(HashingVisitor visitor) {
       visitor.visitInt(valueToLocalMap.size());
-      ArrayList<Integer> keys = new ArrayList<>(valueToLocalMap.size());
-      valueToLocalMap.forEach((k, v) -> keys.add((int) k));
-      keys.sort(Integer::compareTo);
+      int[] keys = valueToLocalMap.keySet().toIntArray();
+      Arrays.sort(keys);
       for (int key : keys) {
         visitor.visitInt(key);
         valueToLocalMap.get(key).acceptHashing(visitor);
@@ -371,18 +364,15 @@ public class LirCode<EV> extends Code
         // Instead of sorting the end map we just sum the keys and values which is commutative.
         IntBox keySum = new IntBox();
         IntBox valueSum = new IntBox();
-        instructionToEndUseMap.forEach(
-            (k, v) -> {
-              keySum.increment(k);
-              valueSum.increment(Arrays.hashCode(v));
-            });
+        for (Int2ReferenceMap.Entry<int[]> entry : instructionToEndUseMap.int2ReferenceEntrySet()) {
+          keySum.increment(entry.getIntKey());
+          valueSum.increment(Arrays.hashCode(entry.getValue()));
+        }
         visitor.visitInt(keySum.get());
         visitor.visitInt(valueSum.get());
       }
     }
   }
-
-  private final LirStrategyInfo<EV> strategyInfo;
 
   private final boolean useDexEstimationStrategy;
 
@@ -404,21 +394,17 @@ public class LirCode<EV> extends Code
   private final TryCatchTable tryCatchTable;
 
   /** Table of debug local information for each SSA value (if present). */
-  private final DebugLocalInfoTable<EV> debugLocalInfoTable;
+  private final DebugLocalInfoTable debugLocalInfoTable;
 
   /** Table of metadata for each instruction (if present). */
   private Int2ReferenceMap<BytecodeInstructionMetadata> metadataMap;
 
-  public static <V, EV> LirBuilder<V, EV> builder(
-      DexMethod method,
-      boolean isD8R8Synthesized,
-      LirEncodingStrategy<V, EV> strategy,
-      InternalOptions options) {
-    return new LirBuilder<>(method, isD8R8Synthesized, strategy, options);
+  public static LirBuilder builder(
+      DexMethod method, boolean isD8R8Synthesized, InternalOptions options) {
+    return new LirBuilder(method, isD8R8Synthesized, options);
   }
 
-  private static <EV> void specify(StructuralSpecification<LirCode<EV>, ?> spec) {
-    // strategyInfo is compiler meta-data (constant for a given compilation unit).
+  private static void specify(StructuralSpecification<LirCode, ?> spec) {
     // useDexEstimationStrategy is compiler meta-data (constant for a given compilation unit).
     spec.withCustomItemArray(c -> c.constants, LirConstantStructuralAcceptor.getInstance())
         .withItemArray(c -> c.positionTable)
@@ -430,7 +416,7 @@ public class LirCode<EV> extends Code
         .withAssert(c -> c.metadataMap == null);
   }
 
-  protected LirCode(LirCode<EV> code) {
+  protected LirCode(LirCode code) {
     this(
         code.constants,
         code.positionTable,
@@ -439,7 +425,6 @@ public class LirCode<EV> extends Code
         code.instructionCount,
         code.tryCatchTable,
         code.debugLocalInfoTable,
-        code.strategyInfo,
         code.useDexEstimationStrategy,
         code.metadataMap);
   }
@@ -452,8 +437,7 @@ public class LirCode<EV> extends Code
       byte[] instructions,
       int instructionCount,
       TryCatchTable tryCatchTable,
-      DebugLocalInfoTable<EV> debugLocalInfoTable,
-      LirStrategyInfo<EV> strategyInfo,
+      DebugLocalInfoTable debugLocalInfoTable,
       boolean useDexEstimationStrategy,
       Int2ReferenceMap<BytecodeInstructionMetadata> metadataMap) {
     assert positionTable != null;
@@ -464,25 +448,22 @@ public class LirCode<EV> extends Code
     this.instructionCount = instructionCount;
     this.tryCatchTable = tryCatchTable;
     this.debugLocalInfoTable = debugLocalInfoTable;
-    this.strategyInfo = strategyInfo;
     this.useDexEstimationStrategy = useDexEstimationStrategy;
     this.metadataMap = metadataMap;
   }
 
-  @SuppressWarnings("unchecked")
   @Override
-  public LirCode<Integer> asLirCode() {
-    // TODO(b/225838009): Unchecked cast will be removed once the encoding strategy is definitive.
-    return (LirCode<Integer>) this;
-  }
-
-  @Override
-  public LirCode<EV> self() {
+  public LirCode asLirCode() {
     return this;
   }
 
   @Override
-  public StructuralMapping<LirCode<EV>> getStructuralMapping() {
+  public LirCode self() {
+    return this;
+  }
+
+  @Override
+  public StructuralMapping<LirCode> getStructuralMapping() {
     return LirCode::specify;
   }
 
@@ -496,14 +477,12 @@ public class LirCode<EV> extends Code
     throw new Unreachable("LIR code should not be subject to equality checks.");
   }
 
-  public EV decodeValueIndex(int encodedValueIndex, int currentValueIndex) {
-    return strategyInfo
-        .getReferenceStrategy()
-        .decodeValueIndex(encodedValueIndex, currentValueIndex);
+  public static int encodeValueIndex(int absoluteValueIndex, int currentValueIndex) {
+    return currentValueIndex - absoluteValueIndex;
   }
 
-  public LirStrategyInfo<EV> getStrategyInfo() {
-    return strategyInfo;
+  public int decodeValueIndex(int encodedValueIndex, int currentValueIndex) {
+    return currentValueIndex - encodedValueIndex;
   }
 
   public boolean hasArguments() {
@@ -564,11 +543,11 @@ public class LirCode<EV> extends Code
     return debugLocalInfoTable != null;
   }
 
-  public DebugLocalInfoTable<EV> getDebugLocalInfoTable() {
+  public DebugLocalInfoTable getDebugLocalInfoTable() {
     return debugLocalInfoTable;
   }
 
-  public DebugLocalInfo getDebugLocalInfo(EV valueIndex) {
+  public DebugLocalInfo getDebugLocalInfo(int valueIndex) {
     return debugLocalInfoTable == null ? null : debugLocalInfoTable.valueToLocalMap.get(valueIndex);
   }
 
@@ -638,11 +617,10 @@ public class LirCode<EV> extends Code
       Position callerPosition,
       RewrittenPrototypeDescription protoChanges,
       MutableMethodConversionOptions conversionOptions) {
-    LirCode<Integer> typedLir = asLirCode();
     return Lir2IRConverter.translate(
         method,
-        typedLir,
-        LirStrategy.getDefaultStrategy().getDecodingStrategy(typedLir, valueNumberGenerator),
+        this,
+        valueNumberGenerator,
         appView,
         callerPosition,
         protoChanges,
@@ -659,7 +637,7 @@ public class LirCode<EV> extends Code
                 method.getReference(), method.getDefinition().isD8R8Synthesized()));
       }
     }
-    LirUseRegistryCallback<EV> registryCallbacks = new LirUseRegistryCallback<>(this, registry);
+    LirUseRegistryCallback registryCallbacks = new LirUseRegistryCallback(this, registry);
     for (LirInstructionView view : this) {
       if (metadataMap != null) {
         registryCallbacks.setCurrentMetadata(metadataMap.get(view.getInstructionIndex()));
@@ -699,7 +677,7 @@ public class LirCode<EV> extends Code
 
   @Override
   public String toString() {
-    return new LirPrinter<>(this).prettyPrint();
+    return new LirPrinter(this).prettyPrint();
   }
 
   @Override
@@ -735,7 +713,7 @@ public class LirCode<EV> extends Code
   }
 
   private int getEstimatedDexSizeForInliningIfLessThanOrEquals(int threshold) {
-    LirSizeEstimation<EV> estimation = new LirSizeEstimation<>(this);
+    LirSizeEstimation estimation = new LirSizeEstimation(this);
     for (LirInstructionView view : this) {
       estimation.onInstructionView(view);
       if (estimation.getSizeEstimate() > threshold) {
@@ -805,7 +783,7 @@ public class LirCode<EV> extends Code
     if (Arrays.equals(positionTable, newPositionTable)) {
       return this;
     }
-    return new LirCode<>(
+    return new LirCode(
         constants,
         newPositionTable,
         argumentCount,
@@ -813,7 +791,6 @@ public class LirCode<EV> extends Code
         instructionCount,
         tryCatchTable,
         debugLocalInfoTable,
-        strategyInfo,
         useDexEstimationStrategy,
         metadataMap);
   }
@@ -849,15 +826,15 @@ public class LirCode<EV> extends Code
   }
 
   @SuppressWarnings("ReferenceEquality")
-  public LirCode<EV> newCodeWithFakeThisParameter(DexItemFactory factory) {
+  public LirCode newCodeWithFakeThisParameter(DexItemFactory factory) {
     if (debugLocalInfoTable == null) {
       return this;
     }
-    DebugLocalInfoTable<EV> newDebugLocalInfoTable = debugLocalInfoTable.withFakeThisLocal(factory);
+    DebugLocalInfoTable newDebugLocalInfoTable = debugLocalInfoTable.withFakeThisLocal(factory);
     if (newDebugLocalInfoTable == debugLocalInfoTable) {
       return this;
     }
-    return new LirCode<>(
+    return new LirCode(
         constants,
         positionTable,
         argumentCount,
@@ -865,18 +842,17 @@ public class LirCode<EV> extends Code
         instructionCount,
         tryCatchTable,
         newDebugLocalInfoTable,
-        strategyInfo,
         useDexEstimationStrategy,
         metadataMap);
   }
 
   @SuppressWarnings("ReferenceEquality")
-  public LirCode<EV> newCodeWithRewrittenConstantPool(Function<LirConstant, LirConstant> rewriter) {
+  public LirCode newCodeWithRewrittenConstantPool(Function<LirConstant, LirConstant> rewriter) {
     LirConstant[] rewrittenConstants = ArrayUtils.map(constants, rewriter, new LirConstant[0]);
     if (constants == rewrittenConstants) {
       return this;
     }
-    return new LirCode<>(
+    return new LirCode(
         rewrittenConstants,
         positionTable,
         argumentCount,
@@ -884,17 +860,16 @@ public class LirCode<EV> extends Code
         instructionCount,
         tryCatchTable,
         debugLocalInfoTable,
-        strategyInfo,
         useDexEstimationStrategy,
         metadataMap);
   }
 
   @SuppressWarnings("ReferenceEquality")
-  public LirCode<EV> newCodeWithRewrittenTryCatchTable(TryCatchTable rewrittenTryCatchTable) {
+  public LirCode newCodeWithRewrittenTryCatchTable(TryCatchTable rewrittenTryCatchTable) {
     if (rewrittenTryCatchTable == tryCatchTable) {
       return this;
     }
-    return new LirCode<>(
+    return new LirCode(
         constants,
         positionTable,
         argumentCount,
@@ -902,12 +877,11 @@ public class LirCode<EV> extends Code
         instructionCount,
         rewrittenTryCatchTable,
         debugLocalInfoTable,
-        strategyInfo,
         useDexEstimationStrategy,
         metadataMap);
   }
 
-  public LirCode<EV> rewriteWithLens(
+  public LirCode rewriteWithLens(
       ProgramMethod context,
       AppView<?> appView,
       GraphLens graphLens,
@@ -918,14 +892,13 @@ public class LirCode<EV> extends Code
       return this;
     }
 
-    LirLensCodeRewriter<EV> rewriter =
-        new LirLensCodeRewriter<>(appView, this, context, graphLens, rewriterUtils);
+    LirLensCodeRewriter rewriter =
+        new LirLensCodeRewriter(appView, this, context, graphLens, rewriterUtils);
     return rewriter.rewrite(timing);
   }
 
-  public LirCode<EV> copyWithNewConstantsAndInstructions(
-      LirConstant[] constants, byte[] instructions) {
-    return new LirCode<>(
+  public LirCode copyWithNewConstantsAndInstructions(LirConstant[] constants, byte[] instructions) {
+    return new LirCode(
         constants,
         positionTable,
         argumentCount,
@@ -933,7 +906,6 @@ public class LirCode<EV> extends Code
         instructionCount,
         tryCatchTable,
         debugLocalInfoTable,
-        strategyInfo,
         useDexEstimationStrategy,
         metadataMap);
   }
