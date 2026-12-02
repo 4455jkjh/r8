@@ -166,7 +166,7 @@ public class RootSetBuilder {
   private final DependentMinimumKeepInfoCollection dependentMinimumKeepInfo =
       DependentMinimumKeepInfoCollection.createConcurrent();
   private final LinkedHashMap<DexReference, DexReference> reasonAsked = new LinkedHashMap<>();
-  private final Set<DexMethod> alwaysInline = new ReferenceOpenHashSet<>();
+  private final ReferenceOpenHashSet<DexMethod> alwaysInline = new ReferenceOpenHashSet<>();
   private final Set<DexMethod> reprocess = new ReferenceOpenHashSet<>();
   private final PredicateSet<DexType> alwaysClassInline = new PredicateSet<>();
   private final Map<DexType, Set<ProguardKeepRuleBase>> dependentKeepClassCompatRule =
