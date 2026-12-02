@@ -115,6 +115,7 @@ dependencies {
 
 dependencies {
   implementationInternal(project(":libanalyzer"))
+  apiInternal(project(":library_desugar_undesugarer"))
   apiInternal(project(":main"))
   apiExternal(project(":third_party", "jasminJar"))
   apiExternal(project(":third_party", "jdwpTestsJar"))

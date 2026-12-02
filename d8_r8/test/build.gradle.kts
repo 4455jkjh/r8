@@ -32,6 +32,15 @@ val prebuiltKeepAnnoToolsJar =
   getRoot().resolveAll("d8_r8", "keepanno", "build", "libs", "keepanno-tools.jar")
 val prebuiltKeepAnnoAndroidXAnnotationsJar =
   getRoot().resolveAll("build", "libs", keepAnnoAndroidXAnnotationsArtifactName)
+val prebuiltUndesugarerJar =
+  getRoot()
+    .resolveAll(
+      "d8_r8",
+      "library_desugar_undesugarer",
+      "build",
+      "libs",
+      "library_desugar_undesugarer.jar",
+    )
 
 val testJarsScope = configurations.dependencyScope("testJarsScope")
 val testJars = configurations.resolvable("testJars") { extendsFrom(testJarsScope.get()) }
@@ -43,6 +52,7 @@ val testbaseTestJars =
 val keepAnnoToolsJarScope = configurations.dependencyScope("keepAnnoToolsJarScope")
 val keepAnnoAndroidXAnnotationsJarScope =
   configurations.dependencyScope("keepAnnoAndroidXAnnotationsJarScope")
+val undesugarerJarScope = configurations.dependencyScope("undesugarerJarScope")
 val testDepsJarsScope = configurations.dependencyScope("testDepsJarsScope")
 val testDepsJars =
   configurations.resolvableFlavor("testDepsJars", R8Flavor.EXTERNAL, testDepsJarsScope)
@@ -53,6 +63,7 @@ val r8LibTestDeps =
     testDepsJarsScope,
     keepAnnoToolsJarScope,
     keepAnnoAndroidXAnnotationsJarScope,
+    undesugarerJarScope,
   )
 val r8LibNoDepsTestDeps =
   configurations.resolvableFlavor(
@@ -60,9 +71,15 @@ val r8LibNoDepsTestDeps =
     R8Flavor.EXTERNAL,
     testDepsJarsScope,
     keepAnnoAndroidXAnnotationsJarScope,
+    undesugarerJarScope,
   )
 val prebuiltR8LibTestDeps =
-  files(testDepsJars, prebuiltKeepAnnoToolsJar, prebuiltKeepAnnoAndroidXAnnotationsJar)
+  files(
+    testDepsJars,
+    prebuiltKeepAnnoToolsJar,
+    prebuiltKeepAnnoAndroidXAnnotationsJar,
+    prebuiltUndesugarerJar,
+  )
 
 val mainDepsJarFilesScope = configurations.dependencyScope("mainDepsJarFilesScope")
 val mainDepsJarFilesConfig =
@@ -97,6 +114,7 @@ dependencies {
   r8AssistantLibScope(project(":dist", "r8AssistantLib"))
   keepAnnoToolsJarScope(project(":keepanno", "keepannoToolsJar"))
   keepAnnoAndroidXAnnotationsJarScope(project(":keepanno", "keepannoAndroidXAnnotationsJar"))
+  undesugarerJarScope(project(":library_desugar_undesugarer", "undesugarerJar"))
   jdk25HomeScope(project(":third_party", "jdk25Home"))
   coverageExecScope(project(":tests_java_8", "jacocoExecElements"))
   coverageExecScope(project(":tests_java_11", "jacocoExecElements"))
@@ -444,6 +462,7 @@ tasks {
       val swissArmyKnifeJar = libsDir.resolve(swissArmyKnifeArtifactName)
       val keepAnnoToolsJar = prebuiltKeepAnnoToolsJar
       val keepAnnoAndroidXAnnotationsJar = prebuiltKeepAnnoAndroidXAnnotationsJar
+      val undesugarerJar = prebuiltUndesugarerJar
       val rewrittenTestBaseJar = libsDir.resolve(rewrittenTestBaseArtifactName)
       val r8LibNoDepsJarFile = libsDir.resolve(r8LibNoDepsArtifactName)
       val unpackedTestsDir =
@@ -463,6 +482,7 @@ tasks {
             r8LibJarFile,
             keepAnnoToolsJar,
             keepAnnoAndroidXAnnotationsJar,
+            undesugarerJar,
             rewrittenTestBaseJar,
             r8WithRelocatedDepsJar,
             processKeepRulesJar,

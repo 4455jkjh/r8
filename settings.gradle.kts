@@ -95,6 +95,8 @@ includeProject(":dist")
 
 includeProject(":library_desugar")
 
+includeProject(":library_desugar_undesugarer")
+
 includeProject(":swissarmyknife")
 
 includeProject(":test")
