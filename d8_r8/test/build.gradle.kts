@@ -2,6 +2,8 @@
 // for details. All rights reserved. Use of this source code is governed by a
 // BSD-style license that can be found in the LICENSE file.
 
+import javax.inject.Inject
+import org.gradle.api.file.FileSystemOperations
 import org.gradle.kotlin.dsl.register
 
 plugins {
@@ -26,7 +28,6 @@ val processKeepRulesArtifactName = "processkeepruleslib.jar"
 val r8AssistantLibArtifactName = "r8-assistantlib.jar"
 val swissArmyKnifeArtifactName = "r8-full-exclude-deps.jar"
 val keepAnnoAndroidXAnnotationsArtifactName = "keepanno-annotations-androidx.jar"
-val packageTestDepsArtifactName = "test_deps_all.jar"
 val rewrittenTestBaseArtifactName = "r8libtestbase-cf.jar"
 val prebuiltKeepAnnoToolsJar =
   getRoot().resolveAll("d8_r8", "keepanno", "build", "libs", "keepanno-tools.jar")
@@ -181,18 +182,6 @@ tasks {
       exclude("META-INF/*.kotlin_module", "**/*.kotlin_metadata")
       destinationDirectory.set(getRoot().resolveAll("build", "libs"))
       archiveFileName.set("r8tests.jar")
-    }
-
-  val packageTestDeps =
-    register<Jar>("packageTestDeps") {
-      from(zipTrees(r8LibTestDeps))
-      exclude("**/*.proto")
-      exclude("versions-offline/**")
-      exclude("META-INF/*.SF", "META-INF/*.DSA", "META-INF/*.RSA")
-      exclude("META-INF/*.kotlin_module", "**/*.kotlin_metadata", "org/jspecify/**", "org/jspecify")
-      duplicatesStrategy = DuplicatesStrategy.EXCLUDE
-      destinationDirectory.set(getRoot().resolveAll("build", "libs"))
-      archiveFileName.set(packageTestDepsArtifactName)
     }
 
   val packageTestBase =
@@ -730,14 +719,21 @@ tasks {
     }
   }
 
+  val r8LibBenchmarkClasspathProviders =
+    listOf(
+      assembleR8LibWithRelocatedDeps.flatMap { it.outputJar },
+      rewriteTestsForR8LibWithRelocatedDeps.flatMap { it.outputFile },
+      rewriteTestBaseForR8LibWithRelocatedDeps.flatMap { it.outputFile },
+    )
+
+  register<StageClasspathTask>("prepareStableBenchmark") {
+    classpathFiles.from(r8LibBenchmarkClasspathProviders, r8LibTestDeps)
+    outputDir.set(layout.buildDirectory.dir("stable-benchmark-classpath"))
+  }
+
   registerBenchmarkTasks(
     baseName = "runBenchmark",
-    classpathProviders =
-      listOf(
-        assembleR8LibWithRelocatedDeps.flatMap { it.outputJar },
-        rewriteTestsForR8LibWithRelocatedDeps.flatMap { it.outputFile },
-        rewriteTestBaseForR8LibWithRelocatedDeps.flatMap { it.outputFile },
-      ),
+    classpathProviders = r8LibBenchmarkClasspathProviders,
   )
 
   registerBenchmarkTasks(
@@ -763,3 +759,25 @@ fun Task.getSingleOutputFile(): File = getOutputs().getSingleOutputFile()
 fun TaskOutputs.getSingleOutputFile(): File = getFiles().getSingleFile()
 
 fun TaskProvider<*>.getSingleOutputFile(): File = get().getSingleOutputFile()
+
+abstract class StageClasspathTask : DefaultTask() {
+  @get:Inject abstract val fsOps: FileSystemOperations
+
+  @get:InputFiles
+  @get:PathSensitive(PathSensitivity.NAME_ONLY)
+  abstract val classpathFiles: ConfigurableFileCollection
+
+  @get:OutputDirectory abstract val outputDir: DirectoryProperty
+
+  @TaskAction
+  fun stage() {
+    val names = classpathFiles.files.map { it.name }
+    check(names.size == names.toSet().size) { "Duplicate jar names in staged classpath: $names" }
+    val dest = outputDir.get().asFile
+    fsOps.sync {
+      from(classpathFiles)
+      into(dest)
+    }
+    dest.resolve("classpath.txt").writeText(names.joinToString("\n", postfix = "\n"))
+  }
+}

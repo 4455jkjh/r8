@@ -15,18 +15,10 @@ import tempfile
 import git_utils
 import utils
 
-BASELINE_JARS = (
-    'r8lib.jar',
-    'r8libtestdeps-cf.jar',
-    'r8libtestbase-cf.jar',
-    'test_deps_all.jar',
-)
-BASELINE_GRADLE_TASKS = (
-    ':test:assembleR8LibWithRelocatedDeps',
-    ':test:rewriteTestsForR8LibWithRelocatedDeps',
-    ':test:rewriteTestBaseForR8LibWithRelocatedDeps',
-    ':test:packageTestDeps',
-)
+PREPARE_STABLE_BENCHMARK_TASK = ':test:prepareStableBenchmark'
+STAGED_CLASSPATH_SUBDIR = os.path.join('d8_r8', 'test', 'build',
+                                       'stable-benchmark-classpath')
+CLASSPATH_MANIFEST = 'classpath.txt'
 STABLE_RUNNER_MARKER = ('src/test/java/com/android/tools/r8/benchmarks/stable/'
                         'StableIterationRunner.java')
 MAX_CACHED_COMMITS = 3
@@ -86,15 +78,27 @@ def _evict_old_caches(cache_root, keep_sha):
         shutil.rmtree(path, ignore_errors=True)
 
 
+def _read_cached_classpath(cache_dir):
+    manifest_path = os.path.join(cache_dir, CLASSPATH_MANIFEST)
+    if not os.path.isfile(manifest_path):
+        return None
+    with open(manifest_path, 'r') as f:
+        jar_names = [line.strip() for line in f if line.strip()]
+    cached_jars = [os.path.join(cache_dir, name) for name in jar_names]
+    if cached_jars and all(os.path.isfile(p) for p in cached_jars):
+        return cached_jars
+    return None
+
+
 def ensure_commit_classpath(sha, quiet=False):
     root = _cache_root()
     os.makedirs(root, exist_ok=True)
     cache_dir = os.path.join(root, sha)
-    cached_jars = [os.path.join(cache_dir, jar) for jar in BASELINE_JARS]
     with open(os.path.join(root, '.lock'), 'w') as lock_file:
         if fcntl is not None:
             fcntl.flock(lock_file, fcntl.LOCK_EX)
-        if all(os.path.isfile(p) for p in cached_jars):
+        cached_jars = _read_cached_classpath(cache_dir)
+        if cached_jars is not None:
             os.utime(cache_dir)
             return os.pathsep.join(cached_jars)
 
@@ -104,7 +108,7 @@ def ensure_commit_classpath(sha, quiet=False):
         cmd = [
             sys.executable,
             os.path.join(wt, 'tools', 'gradle.py'),
-            *BASELINE_GRADLE_TASKS,
+            PREPARE_STABLE_BENCHMARK_TASK,
             '-Pno_internal',
             '--no-daemon',
         ]
@@ -114,9 +118,14 @@ def ensure_commit_classpath(sha, quiet=False):
 
         staging_dir = tempfile.mkdtemp(prefix=f'{sha}-', dir=root)
         try:
-            for jar in BASELINE_JARS:
-                shutil.copyfile(os.path.join(wt, 'build', 'libs', jar),
+            staged_src = os.path.join(wt, STAGED_CLASSPATH_SUBDIR)
+            with open(os.path.join(staged_src, CLASSPATH_MANIFEST), 'r') as f:
+                jar_names = [line.strip() for line in f if line.strip()]
+            for jar in jar_names:
+                shutil.copyfile(os.path.join(staged_src, jar),
                                 os.path.join(staging_dir, jar))
+            shutil.copyfile(os.path.join(staged_src, CLASSPATH_MANIFEST),
+                            os.path.join(staging_dir, CLASSPATH_MANIFEST))
             if os.path.exists(cache_dir):
                 shutil.rmtree(cache_dir)
             os.replace(staging_dir, cache_dir)
@@ -124,7 +133,7 @@ def ensure_commit_classpath(sha, quiet=False):
             if os.path.exists(staging_dir):
                 shutil.rmtree(staging_dir)
         _evict_old_caches(root, sha)
-    return os.pathsep.join(cached_jars)
+    return os.pathsep.join(os.path.join(cache_dir, jar) for jar in jar_names)
 
 
 def resolve_stable_gradle_args(options):
