@@ -97,4 +97,15 @@ public class DescriptorUtils {
     sb.append(baseTypeDescriptor);
     return sb.toString();
   }
+
+  /**
+   * Convert a class internal name to a descriptor.
+   *
+   * @param typeInternalName class internal name i.e. "java/lang/Object"
+   * @return a class descriptor i.e. "Ljava/lang/Object;"
+   */
+  public static String getDescriptorFromClassInternalName(String typeInternalName) {
+    assert typeInternalName != null;
+    return 'L' + typeInternalName + ';';
+  }
 }
