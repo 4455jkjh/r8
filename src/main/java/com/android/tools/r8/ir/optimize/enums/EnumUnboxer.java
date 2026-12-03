@@ -43,6 +43,7 @@ import com.android.tools.r8.graph.DexProgramClass;
 import com.android.tools.r8.graph.DexProto;
 import com.android.tools.r8.graph.DexType;
 import com.android.tools.r8.graph.FieldResolutionResult;
+import com.android.tools.r8.graph.ProgramField;
 import com.android.tools.r8.graph.ProgramMethod;
 import com.android.tools.r8.graph.PrunedItems;
 import com.android.tools.r8.graph.lens.GraphLens;
@@ -1284,8 +1285,7 @@ public class EnumUnboxer implements ReprocessingOptimization {
       case INSTANCE_GET:
         return analyzeInstanceGetUser(instruction.asInstanceGet(), enumClass);
       case INSTANCE_PUT:
-        return analyzeFieldPutUser(
-            instruction.asInstancePut(), code, context, enumClass, enumValue);
+        return analyzeFieldPutUser(instruction.asInstancePut(), context, enumClass, enumValue);
       case INVOKE_DIRECT:
       case INVOKE_INTERFACE:
         return analyzeInvokeUser(instruction.asInvokeMethod(), code, context, enumClass, enumValue);
@@ -1298,7 +1298,7 @@ public class EnumUnboxer implements ReprocessingOptimization {
       case RETURN:
         return analyzeReturnUser(context, enumClass);
       case STATIC_PUT:
-        return analyzeFieldPutUser(instruction.asStaticPut(), code, context, enumClass, enumValue);
+        return analyzeFieldPutUser(instruction.asStaticPut(), context, enumClass, enumValue);
       case STORE_STORE_FENCE:
         return analyzeStoreStoreFenceUser();
       default:
@@ -1385,30 +1385,47 @@ public class EnumUnboxer implements ReprocessingOptimization {
   @SuppressWarnings("ReferenceEquality")
   private Reason analyzeFieldPutUser(
       FieldInstruction fieldPut,
-      IRCode code,
       ProgramMethod context,
       DexProgramClass enumClass,
       Value enumValue) {
     assert fieldPut.isInstancePut() || fieldPut.isStaticPut();
-    DexEncodedField field = appView.appInfo().resolveField(fieldPut.getField()).getResolvedField();
+    ProgramField field = fieldPut.resolveField(appView, context).getSingleProgramField();
     if (field == null) {
-      return Reason.INVALID_FIELD_PUT;
-    }
-    DexProgramClass holderClass =
-        appView.programDefinitionFor(field.getHolderType(), code.context());
-    if (holderClass == null) {
       return Reason.INVALID_FIELD_PUT;
     }
     if (fieldPut.isInstancePut() && fieldPut.asInstancePut().object() == enumValue) {
       // TODO(b/249752942): The requirement to be inside an initializer of the enum can be relaxed
       //  if we support puts.
-      return context.getHolder() == enumClass && context.getDefinition().isInstanceInitializer()
-          ? Reason.ELIGIBLE
-          : Reason.ASSIGNMENT_OUTSIDE_INIT;
+      if (context.getHolder() == enumClass && context.getDefinition().isInstanceInitializer()) {
+        return Reason.ELIGIBLE;
+      }
+      // When constructor inlining is enabled, an enum's <init> may be inlined into an enum
+      // subclass's <init> (writing on `this`) or into the root enum's <clinit> (writing on a
+      // newly instantiated enum instance). Allow these non-self writes for fields that are only
+      // written in instance initializers so constructor inlining does not prevent enum unboxing;
+      // EnumUnboxingTreeFixer removes the pruned instance-put instructions in <clinit>.
+      if (appView.options().canInitNewInstanceUsingSuperclassConstructor()
+          && fieldPut.asInstancePut().value().getAliasedValue() != enumValue.getAliasedValue()) {
+        DexProgramClass representativeContext =
+            enumUnboxingCandidatesInfo.getCandidateClassOrNull(context.getHolderType());
+        if (representativeContext == enumClass
+            && appView.appInfo().isInstanceFieldWrittenOnlyInInstanceInitializers(field)) {
+          if (context.getDefinition().isInstanceInitializer()
+              && enumValue.getAliasedValue().isThis()) {
+            return Reason.ELIGIBLE;
+          }
+          if (context.getDefinition() == enumClass.getClassInitializer()
+              && enumValue
+                  .getAliasedValue()
+                  .isDefinedByInstructionSatisfying(Instruction::isNewInstance)) {
+            return Reason.ELIGIBLE;
+          }
+        }
+      }
+      return Reason.ASSIGNMENT_OUTSIDE_INIT;
     }
     // The put value has to be of the field type.
-    if (!enumUnboxingCandidatesInfo.isAssignableTo(
-        field.getReference().type.getBaseType(), enumClass.type)) {
+    if (!enumUnboxingCandidatesInfo.isAssignableTo(field.getType().getBaseType(), enumClass.type)) {
       return Reason.TYPE_MISMATCH_FIELD_PUT;
     }
     return Reason.ELIGIBLE;

@@ -6,10 +6,12 @@ package com.android.tools.r8.ir.analysis.fieldvalueanalysis;
 
 import static com.android.tools.r8.ir.code.Opcodes.ARRAY_PUT;
 import static com.android.tools.r8.ir.code.Opcodes.ASSUME;
+import static com.android.tools.r8.ir.code.Opcodes.INSTANCE_PUT;
 import static com.android.tools.r8.ir.code.Opcodes.INVOKE_DIRECT;
 import static com.android.tools.r8.ir.code.Opcodes.NEW_ARRAY_FILLED;
 import static com.android.tools.r8.ir.code.Opcodes.RETURN;
 import static com.android.tools.r8.ir.code.Opcodes.STATIC_PUT;
+import static com.android.tools.r8.ir.code.Opcodes.STORE_STORE_FENCE;
 
 import com.android.tools.r8.graph.AppView;
 import com.android.tools.r8.graph.DexClass;
@@ -33,6 +35,7 @@ import com.android.tools.r8.ir.analysis.value.objectstate.ObjectState;
 import com.android.tools.r8.ir.code.ArrayPut;
 import com.android.tools.r8.ir.code.FieldInstruction;
 import com.android.tools.r8.ir.code.IRCode;
+import com.android.tools.r8.ir.code.InstancePut;
 import com.android.tools.r8.ir.code.Instruction;
 import com.android.tools.r8.ir.code.InstructionIterator;
 import com.android.tools.r8.ir.code.InvokeDirect;
@@ -584,6 +587,19 @@ public class StaticFieldValueAnalysis extends FieldValueAnalysis {
           }
           break;
 
+        case INSTANCE_PUT:
+          InstancePut instancePut = user.asInstancePut();
+          if (instancePut.object() != value || instancePut.value().getAliasedValue() == value) {
+            return null;
+          }
+          DexClassAndField resolvedField =
+              instancePut.resolveField(appView, context).getResolutionPair();
+          if (resolvedField == null
+              || !appView.appInfo().isSubtype(newInstance.clazz, resolvedField.getHolderType())) {
+            return null;
+          }
+          break;
+
         case INVOKE_DIRECT:
           // Check that this is the corresponding constructor call.
           InvokeDirect invoke = user.asInvokeDirect();
@@ -612,6 +628,9 @@ public class StaticFieldValueAnalysis extends FieldValueAnalysis {
             }
             enumField = field;
           }
+          break;
+
+        case STORE_STORE_FENCE:
           break;
 
         default:

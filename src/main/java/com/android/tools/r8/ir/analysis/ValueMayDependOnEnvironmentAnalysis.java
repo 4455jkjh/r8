@@ -457,6 +457,33 @@ public class ValueMayDependOnEnvironmentAnalysis {
       consumedInstructions.add(constructorInvoke);
     }
 
+    // Allow instance-put instructions (e.g., from inlined constructors) that immediately follow
+    // the new-instance / constructor invocation before any other side effects.
+    for (Instruction instruction : newInstance.getBlock().instructionsAfter(newInstance)) {
+      if ((instruction == constructorInvoke && consumedInstructions.contains(constructorInvoke))
+          || instruction.isStoreStoreFence()) {
+        continue;
+      }
+      if (instruction.isInstancePut()) {
+        InstancePut instancePut = instruction.asInstancePut();
+        if (instancePut.object().getAliasedValue() != value) {
+          break;
+        }
+        graph.addDirectedEdge(node, graph.createNodeIfAbsent(instancePut.value()));
+        worklist.addIfNotSeen(instancePut.value());
+        consumedInstructions.add(instruction);
+      } else if (instruction.instructionMayHaveSideEffects(appView, context)) {
+        break;
+      }
+    }
+    for (Instruction user : value.aliasedUsers()) {
+      if (user.isInstancePut()
+          && user.asInstancePut().object().getAliasedValue() == value
+          && !consumedInstructions.contains(user)) {
+        return false;
+      }
+    }
+
     return true;
   }
 
