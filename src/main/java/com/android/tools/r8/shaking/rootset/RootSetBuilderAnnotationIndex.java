@@ -3,8 +3,6 @@
 // BSD-style license that can be found in the LICENSE file.
 package com.android.tools.r8.shaking.rootset;
 
-import static com.google.common.base.Predicates.alwaysTrue;
-
 import com.android.tools.r8.graph.AppInfoWithClassHierarchy;
 import com.android.tools.r8.graph.AppView;
 import com.android.tools.r8.graph.DexAnnotation;
@@ -23,17 +21,20 @@ import com.android.tools.r8.shaking.ProguardTypeMatcher.MatchSpecificType;
 import com.android.tools.r8.shaking.ProguardTypeMatcher.MatchSpecificTypes;
 import com.android.tools.r8.utils.ThreadUtils;
 import com.android.tools.r8.utils.internal.SetUtils;
+import com.android.tools.r8.utils.internal.collections.Pair;
 import com.android.tools.r8.utils.timing.Timing;
 import com.google.common.collect.Iterables;
 import it.unimi.dsi.fastutil.objects.ReferenceOpenHashSet;
+import java.util.ArrayList;
 import java.util.Collection;
 import java.util.IdentityHashMap;
+import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.ExecutorService;
-import java.util.concurrent.atomic.AtomicInteger;
 
 /**
  * Used to optimize rules on the form {@code -keep... class * { @<specific type> ...; }}.
@@ -167,45 +168,49 @@ public class RootSetBuilderAnnotationIndex {
       Set<DexType> memberRuleAnnotations,
       ExecutorService executorService)
       throws ExecutionException {
-    Map<DexType, Set<DexProgramClass>> memberAnnotationTypeToClasses = new ConcurrentHashMap<>();
+    Map<DexType, Set<DexProgramClass>> memberAnnotationTypeToClasses =
+        new IdentityHashMap<>(memberRuleAnnotations.size());
     for (DexType annotationType : memberRuleAnnotations) {
       memberAnnotationTypeToClasses.put(annotationType, new ReferenceOpenHashSet<>());
     }
-    AtomicInteger memberAnnotationTypeToClassesSize = new AtomicInteger();
+    Collection<Pair<DexProgramClass, Set<DexType>>> results =
+        ThreadUtils.processItemsWithResultsThatMatches(
+            appView.appInfo().classes(),
+            clazz -> {
+              Set<DexType> seen = null;
+              for (DexEncodedMember<?, ?> member : clazz.members()) {
+                seen = handleMemberAnnotations(member.annotations(), memberRuleAnnotations, seen);
+                seen =
+                    handleMemberAnnotations(
+                        member.getParameterAnnotations(), memberRuleAnnotations, seen);
+              }
+              return seen == null ? null : new Pair<>(clazz, seen);
+            },
+            Objects::nonNull,
+            appView.options().getThreadingModule(),
+            executorService);
+    int memberAnnotationTypeToClassesSize = 0;
     int memberAnnotationTypeToClassesMaxSize =
         Math.round(((float) appView.appInfo().classes().size() / 100) * MAX_TOTAL_SIZE_PERCENTAGE);
-    ThreadUtils.processItems(
-        appView.appInfo().classes(),
-        clazz -> {
-          Set<DexType> seen = new ReferenceOpenHashSet<>();
-          for (DexEncodedMember<?, ?> member : clazz.members()) {
-            handleMemberAnnotations(
-                clazz,
-                member.annotations(),
-                memberAnnotationTypeToClasses,
-                memberAnnotationTypeToClassesSize,
-                memberAnnotationTypeToClassesMaxSize,
-                memberRuleAnnotations,
-                seen);
-            handleMemberAnnotations(
-                clazz,
-                member.getParameterAnnotations(),
-                memberAnnotationTypeToClasses,
-                memberAnnotationTypeToClassesSize,
-                memberAnnotationTypeToClassesMaxSize,
-                memberRuleAnnotations,
-                seen);
+    for (Pair<DexProgramClass, Set<DexType>> result : results) {
+      DexProgramClass clazz = result.getFirst();
+      for (DexType annotationType : result.getSecond()) {
+        Set<DexProgramClass> classesWithMemberAnnotatedBy =
+            memberAnnotationTypeToClasses.get(annotationType);
+        if (classesWithMemberAnnotatedBy != null && classesWithMemberAnnotatedBy.add(clazz)) {
+          memberAnnotationTypeToClassesSize++;
+          if (memberAnnotationTypeToClassesSize > memberAnnotationTypeToClassesMaxSize
+              && classesWithMemberAnnotatedBy.size() > MAX_BUCKET_SIZE) {
+            memberAnnotationTypeToClasses.remove(annotationType);
           }
-        },
-        appView.options().getThreadingModule(),
-        executorService);
-    if (memberAnnotationTypeToClassesSize.get() > memberAnnotationTypeToClassesMaxSize) {
-      // Prune all sets above the bucket size. This is important for determinism.
-      memberAnnotationTypeToClasses
-          .values()
-          .removeIf(value -> value == null || value.size() > MAX_BUCKET_SIZE);
+        }
+      }
     }
-    return new RootSetBuilderAnnotationIndex(new IdentityHashMap<>(memberAnnotationTypeToClasses));
+    if (memberAnnotationTypeToClassesSize > memberAnnotationTypeToClassesMaxSize) {
+      // Prune all sets above the bucket size. This is important for determinism.
+      memberAnnotationTypeToClasses.values().removeIf(value -> value.size() > MAX_BUCKET_SIZE);
+    }
+    return new RootSetBuilderAnnotationIndex(memberAnnotationTypeToClasses);
   }
 
   /**
@@ -226,7 +231,11 @@ public class RootSetBuilderAnnotationIndex {
       Map<ProguardConfigurationRule, ProguardTypeMatcher> memberRuleAnnotationMatchers,
       ExecutorService executorService)
       throws ExecutionException {
-    Map<ProguardConfigurationRule, Set<DexType>> specificTypes = new ConcurrentHashMap<>();
+    if (memberRuleAnnotationMatchers.isEmpty()) {
+      return;
+    }
+    Map<ProguardConfigurationRule, Set<DexType>> specificTypes =
+        new IdentityHashMap<>(memberRuleAnnotationMatchers.size());
     for (ProguardConfigurationRule rule : memberRuleAnnotationMatchers.keySet()) {
       specificTypes.put(rule, new ReferenceOpenHashSet<>());
     }
@@ -283,17 +292,15 @@ public class RootSetBuilderAnnotationIndex {
     }
     ThreadUtils.processItems(
         appView.appInfo().classes(),
-        clazz -> {
-          Set<DexType> seen = new ReferenceOpenHashSet<>();
-          clazz.forEachAnnotation(
-              annotation -> {
-                DexType annotationType = annotation.getAnnotationType();
-                if (appView.definitionFor(annotationType) == null
-                    && seen.add(annotation.getAnnotationType())) {
-                  annotationTypes.add(annotationType);
-                }
-              });
-        },
+        clazz ->
+            clazz.forEachAnnotation(
+                annotation -> {
+                  DexType annotationType = annotation.getAnnotationType();
+                  if (!annotationTypes.contains(annotationType)
+                      && appView.definitionFor(annotationType) == null) {
+                    annotationTypes.add(annotationType);
+                  }
+                }),
         appView.options().getThreadingModule(),
         executorService);
     return annotationTypes;
@@ -306,78 +313,62 @@ public class RootSetBuilderAnnotationIndex {
       Map<ProguardConfigurationRule, Set<DexType>> specificTypes,
       ExecutorService executorService)
       throws ExecutionException {
-    ThreadUtils.processItemsThatMatches(
-        annotationTypes,
-        alwaysTrue(),
-        (annotationType, threadTiming) ->
-            memberRuleAnnotationMatchers.forEach(
-                (rule, annotationMatcher) -> {
-                  if (annotationMatcher.matches(annotationType)) {
-                    specificTypes.compute(
-                        rule,
-                        (k, v) -> {
-                          if (v != null) {
-                            v.add(annotationType);
-                            if (v.size() > 10) {
-                              return null;
-                            }
-                          }
-                          return v;
-                        });
+    Collection<Pair<DexType, List<ProguardConfigurationRule>>> results =
+        ThreadUtils.processItemsWithResultsThatMatches(
+            annotationTypes,
+            annotationType -> {
+              List<ProguardConfigurationRule> matched = null;
+              for (Map.Entry<ProguardConfigurationRule, ProguardTypeMatcher> entry :
+                  memberRuleAnnotationMatchers.entrySet()) {
+                ProguardTypeMatcher annotationMatcher = entry.getValue();
+                if (annotationMatcher.matches(annotationType)) {
+                  if (matched == null) {
+                    matched = new ArrayList<>();
                   }
-                }),
-        appView.options(),
-        executorService,
-        Timing.empty());
-  }
-
-  private static void handleMemberAnnotations(
-      DexProgramClass clazz,
-      DexAnnotationSet annotations,
-      Map<DexType, Set<DexProgramClass>> memberAnnotationTypeToClasses,
-      AtomicInteger memberAnnotationTypeToClassesSize,
-      int memberAnnotationTypeToClassesMaxSize,
-      Set<DexType> memberRuleAnnotations,
-      Set<DexType> seen) {
-    for (DexAnnotation annotation : annotations.getAnnotations()) {
-      DexType annotationType = annotation.getAnnotationType();
-      if (memberRuleAnnotations.contains(annotationType) && seen.add(annotationType)) {
-        memberAnnotationTypeToClasses.compute(
-            annotationType,
-            (k, v) -> {
-              if (v == null) {
-                return v;
-              }
-              if (v.add(clazz)) {
-                int newSize = memberAnnotationTypeToClassesSize.incrementAndGet();
-                if (newSize > memberAnnotationTypeToClassesMaxSize && v.size() > MAX_BUCKET_SIZE) {
-                  return null;
+                  matched.add(entry.getKey());
                 }
               }
-              return v;
-            });
+              return matched == null ? null : new Pair<>(annotationType, matched);
+            },
+            Objects::nonNull,
+            appView.options().getThreadingModule(),
+            executorService);
+    for (Pair<DexType, List<ProguardConfigurationRule>> result : results) {
+      DexType annotationType = result.getFirst();
+      for (ProguardConfigurationRule rule : result.getSecond()) {
+        Set<DexType> ruleAnnotationTypes = specificTypes.get(rule);
+        if (ruleAnnotationTypes != null) {
+          ruleAnnotationTypes.add(annotationType);
+          if (ruleAnnotationTypes.size() > 10) {
+            specificTypes.remove(rule);
+          }
+        }
       }
     }
   }
 
-  private static void handleMemberAnnotations(
-      DexProgramClass clazz,
+  private static Set<DexType> handleMemberAnnotations(
+      DexAnnotationSet annotations, Set<DexType> memberRuleAnnotations, Set<DexType> seen) {
+    for (DexAnnotation annotation : annotations.getAnnotations()) {
+      DexType annotationType = annotation.getAnnotationType();
+      if (memberRuleAnnotations.contains(annotationType)) {
+        if (seen == null) {
+          seen = new ReferenceOpenHashSet<>();
+        }
+        seen.add(annotationType);
+      }
+    }
+    return seen;
+  }
+
+  private static Set<DexType> handleMemberAnnotations(
       ParameterAnnotationsList parameterAnnotations,
-      Map<DexType, Set<DexProgramClass>> memberAnnotationTypeToClasses,
-      AtomicInteger memberAnnotationTypeToClassesSize,
-      int memberAnnotationTypeToClassesMaxSize,
       Set<DexType> memberRuleAnnotations,
       Set<DexType> seen) {
     for (DexAnnotationSet annotations : parameterAnnotations.getAnnotationSets()) {
-      handleMemberAnnotations(
-          clazz,
-          annotations,
-          memberAnnotationTypeToClasses,
-          memberAnnotationTypeToClassesSize,
-          memberAnnotationTypeToClassesMaxSize,
-          memberRuleAnnotations,
-          seen);
+      seen = handleMemberAnnotations(annotations, memberRuleAnnotations, seen);
     }
+    return seen;
   }
 
   public static RootSetBuilderAnnotationIndex none() {
