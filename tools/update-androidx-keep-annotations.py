@@ -56,6 +56,7 @@ def main():
                 'UsesReflectionToAccessMethod.kt',
                 'UsesReflectionToConstruct.kt',
                 'UsesReflectionToReadClassAnnotation.kt',
+                'UsesReflectionToReadMethodAnnotation.kt',
             )
             if filename not in files:
                 print('Skipping {filename}'.format(filename=filename))

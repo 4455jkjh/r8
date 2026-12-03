@@ -36,7 +36,10 @@ public final class KeepMethodPattern extends KeepMemberPattern {
 
     public Builder applyProto(MemberPatternMethod proto) {
       assert namePattern.isAny();
-      if (proto.hasName()) {
+      if (proto.getExcludeInitializers()) {
+        assert !proto.hasName() || KeepStringPattern.fromProto(proto.getName()).isAny();
+        setNamePattern(KeepMethodNamePattern.anyNonInitializer());
+      } else if (proto.hasName()) {
         setNamePattern(
             KeepMethodNamePattern.fromStringPattern(KeepStringPattern.fromProto(proto.getName())));
       }
@@ -232,6 +235,9 @@ public final class KeepMethodPattern extends KeepMemberPattern {
         MemberPatternMethod.newBuilder()
             .setName(namePattern.asStringPattern().buildProto())
             .setReturnType(returnTypePattern.buildProto());
+    if (!namePattern.allowsInitializers()) {
+      builder.setExcludeInitializers(true);
+    }
     if (!parametersPattern.isAny()) {
       builder.setParameterTypes(parametersPattern.buildProto());
     }

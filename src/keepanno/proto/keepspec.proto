@@ -281,6 +281,7 @@ message MemberPatternMethod {
   optional StringPattern name = 3;
   optional MethodReturnTypePattern return_type = 4;
   optional MethodParameterTypesPattern parameter_types = 5;
+  optional bool exclude_initializers = 6;
 }
 
 message MethodReturnTypePattern {

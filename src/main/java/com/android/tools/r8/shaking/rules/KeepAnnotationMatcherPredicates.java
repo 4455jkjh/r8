@@ -129,6 +129,9 @@ public class KeepAnnotationMatcherPredicates {
     if (pattern.isAnyMethod()) {
       return true;
     }
+    if (!pattern.getNamePattern().allowsInitializers() && method.isInitializer()) {
+      return false;
+    }
     // Check annotations and access flags before name, return type, and parameters: most methods are
     // unannotated (annotations.isEmpty() is O(1)) and access checks are simple bitmask tests, so
     // annotation-driven rules (e.g. @Composable) reject non-matching methods immediately before

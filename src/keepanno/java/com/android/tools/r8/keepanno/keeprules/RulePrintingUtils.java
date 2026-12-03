@@ -155,6 +155,10 @@ public abstract class RulePrintingUtils {
   private static RulePrinter printMethod(
       KeepMethodPattern methodPattern, RulePrinter printer, KeepRuleExtractorOptions options) {
     printMethodAccess(printer, methodPattern.getAccessPattern());
+    if (!methodPattern.getNamePattern().allowsInitializers()
+        && options.hasConstructorModifierSupport()) {
+      printer.append("!constructor ");
+    }
     printReturnType(
         printer.allowBackReferencesIf(options.hasMethodReturnTypeBackReference()),
         methodPattern.getReturnTypePattern());
