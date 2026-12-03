@@ -78,6 +78,7 @@ import java.util.Collections;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.function.BiFunction;
 import java.util.function.BiPredicate;
 import java.util.function.Consumer;
 import java.util.function.Function;
@@ -1875,28 +1876,74 @@ public class KeepEdgeReader implements Opcodes {
         "annotation-selection";
     private static final String UsesReflectionToXXXAnnotationConstant = "annotationConstant";
     private static final String UsesReflectionToXXXAnnotationName = "annotationName";
+    private static final String UsesReflectionToXXXReturnSelectionGroup = "return-selection";
+    private static final String UsesReflectionToXXXReturnType = "returnType";
+    private static final String UsesReflectionToXXXReturnTypeName = "returnTypeName";
     // NOTE: includeSubclasses is currently not part of the annotation specification, however it
     // is still procesed if seen for testing until deciding on the final semantics for this.
     private static final String UsesReflectionToXXXIncludeSubclasses = "includeSubclasses";
 
-    private static class QualifiedNameSelection {
+    private static class ConstantOrNameSelection<T> {
 
       private final AnnotationParsingContext parsingContext;
       private final String selectionGroup;
       private final String constantProperty;
       private final String nameProperty;
+      private final Function<String, T> fromDescriptor;
+      private final BiFunction<String, PropertyParsingContext, T> fromName;
       private String selectedProperty;
-      private KeepQualifiedClassNamePattern pattern;
+      private T pattern;
 
-      QualifiedNameSelection(
+      ConstantOrNameSelection(
           AnnotationParsingContext parsingContext,
           String selectionGroup,
           String constantProperty,
-          String nameProperty) {
+          String nameProperty,
+          Function<String, T> fromDescriptor,
+          BiFunction<String, PropertyParsingContext, T> fromName) {
         this.parsingContext = parsingContext;
         this.selectionGroup = selectionGroup;
         this.constantProperty = constantProperty;
         this.nameProperty = nameProperty;
+        this.fromDescriptor = fromDescriptor;
+        this.fromName = fromName;
+      }
+
+      static ConstantOrNameSelection<KeepQualifiedClassNamePattern> forQualifiedName(
+          AnnotationParsingContext parsingContext,
+          String selectionGroup,
+          String constantProperty,
+          String nameProperty) {
+        return new ConstantOrNameSelection<>(
+            parsingContext,
+            selectionGroup,
+            constantProperty,
+            nameProperty,
+            KeepQualifiedClassNamePattern::exactFromDescriptor,
+            (typeName, propertyContext) -> KeepQualifiedClassNamePattern.exact(typeName));
+      }
+
+      static ConstantOrNameSelection<KeepMethodReturnTypePattern> forReturnType(
+          AnnotationParsingContext parsingContext,
+          String selectionGroup,
+          String constantProperty,
+          String nameProperty) {
+        return new ConstantOrNameSelection<>(
+            parsingContext,
+            selectionGroup,
+            constantProperty,
+            nameProperty,
+            descriptor ->
+                ("V".equals(descriptor) || "Lkotlin/Unit;".equals(descriptor))
+                    ? KeepMethodReturnTypePattern.voidType()
+                    : KeepMethodReturnTypePattern.fromType(
+                        KeepTypePattern.fromDescriptor(descriptor)),
+            (typeName, propertyContext) ->
+                ("void".equals(typeName) || "kotlin.Unit".equals(typeName))
+                    ? KeepMethodReturnTypePattern.voidType()
+                    : KeepMethodReturnTypePattern.fromType(
+                        KeepEdgeReaderUtils.typePatternFromString(
+                            kotlinTypeToJavaType(typeName), propertyContext)));
       }
 
       boolean maybeVisit(String name, Object value) {
@@ -1905,7 +1952,7 @@ public class KeepEdgeReader implements Opcodes {
           if (!UNSPECIFIED_DESCRIPTOR.equals(descriptor)) {
             checkNotAlreadySpecified(name);
             selectedProperty = name;
-            pattern = KeepQualifiedClassNamePattern.exactFromDescriptor(descriptor);
+            pattern = fromDescriptor.apply(descriptor);
           }
           return true;
         }
@@ -1914,7 +1961,7 @@ public class KeepEdgeReader implements Opcodes {
           if (!typeName.isEmpty()) {
             checkNotAlreadySpecified(name);
             selectedProperty = name;
-            pattern = KeepQualifiedClassNamePattern.exact(typeName);
+            pattern = fromName.apply(typeName, parsingContext.property(name));
           }
           return true;
         }
@@ -1942,7 +1989,11 @@ public class KeepEdgeReader implements Opcodes {
         return nameProperty.equals(selectedProperty);
       }
 
-      KeepQualifiedClassNamePattern getRequiredPattern() {
+      T getOrDefault(T defaultValue) {
+        return pattern != null ? pattern : defaultValue;
+      }
+
+      T getRequiredPattern() {
         if (pattern == null) {
           throw parsingContext
               .group(selectionGroup)
@@ -1959,8 +2010,9 @@ public class KeepEdgeReader implements Opcodes {
 
     protected final AnnotationParsingContext parsingContext;
 
-    private final QualifiedNameSelection classSelection;
-    private final QualifiedNameSelection annotationSelection;
+    private final ConstantOrNameSelection<KeepQualifiedClassNamePattern> classSelection;
+    private final ConstantOrNameSelection<KeepQualifiedClassNamePattern> annotationSelection;
+    private final ConstantOrNameSelection<KeepMethodReturnTypePattern> returnTypeSelection;
     protected boolean includeSubclasses = true;
 
     UsesReflectionToXXXVisitor(
@@ -1968,17 +2020,23 @@ public class KeepEdgeReader implements Opcodes {
       super(parsingContext, annotationVisitor);
       this.parsingContext = parsingContext;
       this.classSelection =
-          new QualifiedNameSelection(
+          ConstantOrNameSelection.forQualifiedName(
               parsingContext,
               UsesReflectionToXXXClassSelectionGroup,
               UsesReflectionToXXXClassConstant,
               UsesReflectionToXXXClassName);
       this.annotationSelection =
-          new QualifiedNameSelection(
+          ConstantOrNameSelection.forQualifiedName(
               parsingContext,
               UsesReflectionToXXXAnnotationSelectionGroup,
               UsesReflectionToXXXAnnotationConstant,
               UsesReflectionToXXXAnnotationName);
+      this.returnTypeSelection =
+          ConstantOrNameSelection.forReturnType(
+              parsingContext,
+              UsesReflectionToXXXReturnSelectionGroup,
+              UsesReflectionToXXXReturnType,
+              UsesReflectionToXXXReturnTypeName);
       assert UsesReflectionToXXXClassSelectionGroup.equals(
           UsesReflectionToConstruct.classSelectionGroup);
       assert UsesReflectionToXXXClassSelectionGroup.equals(
@@ -2002,6 +2060,10 @@ public class KeepEdgeReader implements Opcodes {
           UsesReflectionToReadClassAnnotation.annotationConstant);
       assert UsesReflectionToXXXAnnotationName.equals(
           UsesReflectionToReadClassAnnotation.annotationName);
+      assert UsesReflectionToXXXReturnSelectionGroup.equals(
+          UsesReflectionToAccessMethod.returnSelectionGroup);
+      assert UsesReflectionToXXXReturnType.equals(UsesReflectionToAccessMethod.returnType);
+      assert UsesReflectionToXXXReturnTypeName.equals(UsesReflectionToAccessMethod.returnTypeName);
     }
 
     protected boolean maybeVisitQualifiedName(String name, Object value) {
@@ -2022,6 +2084,14 @@ public class KeepEdgeReader implements Opcodes {
 
     protected KeepQualifiedClassNamePattern getAnnotationNamePattern() {
       return annotationSelection.getRequiredPattern();
+    }
+
+    protected boolean maybeVisitReturnType(String name, Object value) {
+      return returnTypeSelection.maybeVisit(name, value);
+    }
+
+    protected KeepMethodReturnTypePattern getReturnTypePattern() {
+      return returnTypeSelection.getOrDefault(KeepMethodReturnTypePattern.any());
     }
 
     protected boolean maybeVisitIncludeSubclasses(String name, Object value) {
@@ -2222,7 +2292,6 @@ public class KeepEdgeReader implements Opcodes {
 
     private KeepMethodNamePattern methodName;
     private KeepMethodNamePattern methodNameKotlinDefault;
-    private KeepMethodReturnTypePattern returnType = KeepMethodReturnTypePattern.any();
 
     UsesReflectionToAccessMethodVisitor(
         AnnotationParsingContext parsingContext,
@@ -2248,29 +2317,12 @@ public class KeepEdgeReader implements Opcodes {
       if (maybeVisitIncludeSubclasses(name, value)) {
         return;
       }
+      if (maybeVisitReturnType(name, value)) {
+        return;
+      }
       if (name.equals(UsesReflectionToAccessMethod.methodName) && value instanceof String) {
         methodName = KeepMethodNamePattern.exact((String) value);
         methodNameKotlinDefault = KeepMethodNamePattern.exact(value + "$default");
-        return;
-      }
-      if (name.equals(UsesReflectionToAccessMethod.returnType) && value instanceof Type) {
-        returnType =
-            KeepMethodReturnTypePattern.fromType(
-                KeepTypePattern.fromDescriptor(((Type) value).getDescriptor()));
-        return;
-      }
-      if (name.equals(UsesReflectionToAccessMethod.returnTypeName) && value instanceof String) {
-        if (value.equals("void") || value.equals("Unit")) {
-          returnType = KeepMethodReturnTypePattern.voidType();
-        } else {
-          returnType =
-              KeepMethodReturnTypePattern.fromType(
-                  KeepTypePattern.fromClass(
-                      KeepClassPattern.fromName(
-                          KeepQualifiedClassNamePattern.exactFromDescriptor(
-                              DescriptorUtils.javaTypeToDescriptor(
-                                  kotlinTypeToJavaType((String) value))))));
-        }
         return;
       }
     }
@@ -2292,6 +2344,7 @@ public class KeepEdgeReader implements Opcodes {
 
     @Override
     public void visitEnd() {
+      KeepMethodReturnTypePattern returnType = getReturnTypePattern();
       KeepClassBindingReference classBinding =
           bindingsHelper.defineFreshClassBinding(getKeepClassItemPattern());
       KeepMemberBindingReference memberBinding =

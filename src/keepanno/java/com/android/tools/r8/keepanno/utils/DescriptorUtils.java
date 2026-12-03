@@ -80,4 +80,21 @@ public class DescriptorUtils {
     assert typeName.indexOf(DESCRIPTOR_PACKAGE_SEPARATOR) == -1;
     return internalToDescriptor(typeName, false, false);
   }
+
+  /**
+   * Produces an array descriptor having the number of dimensions specified and the
+   * baseTypeDescriptor as base.
+   *
+   * @param dimensions number of dimensions
+   * @param baseTypeDescriptor the base type
+   * @return the descriptor string
+   */
+  public static String toArrayDescriptor(int dimensions, String baseTypeDescriptor) {
+    StringBuilder sb = new StringBuilder();
+    for (int i = 0; i < dimensions; i++) {
+      sb.append('[');
+    }
+    sb.append(baseTypeDescriptor);
+    return sb.toString();
+  }
 }

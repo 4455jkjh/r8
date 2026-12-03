@@ -6,13 +6,16 @@ package com.android.tools.r8.keepanno.androidx;
 import static com.android.tools.r8.ToolHelper.getFilesInTestFolderRelativeToClass;
 import static org.hamcrest.CoreMatchers.containsString;
 import static org.hamcrest.MatcherAssert.assertThat;
+import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertThrows;
 import static org.junit.Assume.assumeFalse;
 import static org.junit.Assume.assumeTrue;
 
 import androidx.annotation.keep.UsesReflectionToAccessMethod;
 import com.android.tools.r8.ToolHelper.DexVm.Version;
+import com.android.tools.r8.keepanno.asm.KeepEdgeReader;
 import com.android.tools.r8.keepanno.ast.KeepAnnotationParserException;
+import com.android.tools.r8.keepanno.ast.KeepDeclaration;
 import com.android.tools.r8.references.Reference;
 import com.android.tools.r8.transformers.ClassFileTransformer.AnnotationBuilder;
 import com.android.tools.r8.transformers.ClassFileTransformer.AnnotationContentBuilder;
@@ -25,6 +28,8 @@ import java.io.IOException;
 import java.nio.file.Path;
 import java.util.Collection;
 import java.util.List;
+import java.util.Map;
+import java.util.TreeMap;
 import java.util.function.Consumer;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
@@ -356,7 +361,7 @@ public class KeepUsesReflectionToAccessMethodTest extends KeepAnnoTestExtractedR
                             "Float",
                             "Double",
                             "Char")
-                        .setField("returnTypeName", "Unit"))),
+                        .setField("returnTypeName", "kotlin.Unit"))),
         getExpectedRulesJava(
             ClassWithAnnotation.class,
             "{ void foo(java.lang.Class); }",
@@ -537,6 +542,111 @@ public class KeepUsesReflectionToAccessMethodTest extends KeepAnnoTestExtractedR
     assertThat(error.getMessage(), containsString("Mutually exclusive"));
     assertThat(error.getMessage(), containsString("classConstant"));
     assertThat(error.getMessage(), containsString("className"));
+  }
+
+  @Test
+  public void testInvalidBothReturnTypeAndReturnTypeName() throws Exception {
+    // TODO(b/587855480): Extend error handling scope.
+    assumeTrue(parameters.isExtractRules());
+    assumeFalse(parameters.isPG());
+    byte[] bytes =
+        setAnnotationOnMethod(
+            ClassWithAnnotation.class,
+            MethodPredicate.onName("foo"),
+            builder ->
+                builder
+                    .setAnnotationClass(
+                        Reference.classFromClass(UsesReflectionToAccessMethod.class))
+                    .setField("classConstant", KeptClass.class)
+                    .setField("methodName", "m")
+                    .setField("returnType", int.class)
+                    .setField("returnTypeName", "int"));
+    KeepAnnotationParserException error =
+        assertThrows(
+            KeepAnnotationParserException.class,
+            () -> testExtractedRules(ImmutableList.of(bytes), ExpectedRules.builder().build()));
+    assertThat(error.getMessage(), containsString("Mutually exclusive"));
+    assertThat(error.getMessage(), containsString("returnType"));
+    assertThat(error.getMessage(), containsString("returnTypeName"));
+  }
+
+  @Test
+  public void testArrayReturnTypeNameMatchesReturnType() throws Exception {
+    assumeTrue(parameters.isExtractRules());
+    assumeFalse(parameters.isPG());
+    Class<?>[] arrayClasses = new Class<?>[] {int[].class, long[][].class, String[].class};
+    String[] arrayTypeNames = new String[] {"int[]", "long[][]", "java.lang.String[]"};
+    for (int i = 0; i < arrayClasses.length; i++) {
+      Class<?> arrayClass = arrayClasses[i];
+      String arrayTypeName = arrayTypeNames[i];
+      byte[] withConstant =
+          setAnnotationOnMethod(
+              ClassWithAnnotation.class,
+              MethodPredicate.onName("foo"),
+              builder ->
+                  builder
+                      .setAnnotationClass(
+                          Reference.classFromClass(UsesReflectionToAccessMethod.class))
+                      .setField("classConstant", KeptClass.class)
+                      .setField("methodName", "m")
+                      .setField("returnType", arrayClass));
+      byte[] withName =
+          setAnnotationOnMethod(
+              ClassWithAnnotation.class,
+              MethodPredicate.onName("foo"),
+              builder ->
+                  builder
+                      .setAnnotationClass(
+                          Reference.classFromClass(UsesReflectionToAccessMethod.class))
+                      .setField("classConstant", KeptClass.class)
+                      .setField("methodName", "m")
+                      .setField("returnTypeName", arrayTypeName));
+      List<KeepDeclaration> constantDecls = KeepEdgeReader.readKeepEdges(withConstant);
+      List<KeepDeclaration> nameDecls = KeepEdgeReader.readKeepEdges(withName);
+      assertEquals(1, constantDecls.size());
+      assertEquals(1, nameDecls.size());
+      Map<String, String> constantBindings = new TreeMap<>();
+      constantDecls
+          .get(0)
+          .asKeepEdge()
+          .getBindings()
+          .forEach(
+              (symbol, item) ->
+                  constantBindings.put(symbol.toString(), item.buildItemProto().toString()));
+      Map<String, String> nameBindings = new TreeMap<>();
+      nameDecls
+          .get(0)
+          .asKeepEdge()
+          .getBindings()
+          .forEach(
+              (symbol, item) ->
+                  nameBindings.put(symbol.toString(), item.buildItemProto().toString()));
+      assertEquals(constantBindings, nameBindings);
+    }
+  }
+
+  @Test
+  public void testInvalidReturnTypeName() throws Exception {
+    assumeTrue(parameters.isExtractRules());
+    assumeFalse(parameters.isPG());
+    for (String invalidTypeName : ImmutableList.of("]", "[]", "int]", "void[]")) {
+      byte[] bytes =
+          setAnnotationOnMethod(
+              ClassWithAnnotation.class,
+              MethodPredicate.onName("foo"),
+              builder ->
+                  builder
+                      .setAnnotationClass(
+                          Reference.classFromClass(UsesReflectionToAccessMethod.class))
+                      .setField("classConstant", KeptClass.class)
+                      .setField("methodName", "m")
+                      .setField("returnTypeName", invalidTypeName));
+      KeepAnnotationParserException error =
+          assertThrows(
+              KeepAnnotationParserException.class,
+              () -> testExtractedRules(ImmutableList.of(bytes), ExpectedRules.builder().build()));
+      assertThat(error.getMessage(), containsString("Invalid type"));
+    }
   }
 
   // Test class without annotation to be used by multiple tests inserting annotations using a
