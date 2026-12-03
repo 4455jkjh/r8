@@ -3,6 +3,7 @@
 // BSD-style license that can be found in the LICENSE file.
 package com.android.tools.r8.internal.proto;
 
+import static com.android.tools.r8.utils.codeinspector.Matchers.isAbsent;
 import static com.android.tools.r8.utils.codeinspector.Matchers.isPresent;
 import static org.hamcrest.MatcherAssert.assertThat;
 
@@ -64,7 +65,7 @@ public class ProtoEnumSwitchMapTest extends TestBase {
         .inspect(
             inspector -> {
               assertThat(inspector.clazz(MyProtoEnum.class), isPresent());
-              assertThat(inspector.clazz(SWITCHMAP_CLASS_NAME), isPresent());
+              assertThat(inspector.clazz(SWITCHMAP_CLASS_NAME), isAbsent());
             });
   }
 
@@ -85,7 +86,7 @@ public class ProtoEnumSwitchMapTest extends TestBase {
         .inspect(
             inspector -> {
               assertThat(inspector.clazz(MyProtoEnum.class), isPresent());
-              assertThat(inspector.clazz(SWITCHMAP_CLASS_NAME), isPresent());
+              assertThat(inspector.clazz(SWITCHMAP_CLASS_NAME), isAbsent());
             });
   }
 

@@ -433,6 +433,12 @@ public class R8 {
       appView.setKotlinInlineMethodMap(
           KotlinInlineMethodMap.createForR8(appViewWithLiveness, executorService, timing));
 
+      if (options.protoShrinking().enableRemoveProtoEnumSwitchMap()) {
+        // Record live EnumLite enums before tree pruning strips unused Internal.EnumLite
+        // interfaces.
+        appView.protoShrinker().protoEnumSwitchMapRemover.recordLiveProtoEnums(appViewWithLiveness);
+      }
+
       if (options.isShrinking()) {
         // Mark dead proto extensions fields as neither being read nor written. This step must
         // run prior to the tree pruner.
