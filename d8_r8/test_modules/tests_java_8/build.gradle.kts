@@ -37,9 +37,9 @@ val distDepsFiles =
 val distProtoJarScope = configurations.dependencyScope("distProtoJarScope")
 val distProtoJar =
   configurations.resolvable("distProtoJar") { extendsFrom(distProtoJarScope.get()) }
-val r8AssistantLibScope = configurations.dependencyScope("r8AssistantLibScope")
-val r8AssistantLib =
-  configurations.resolvable("r8AssistantLib") { extendsFrom(r8AssistantLibScope.get()) }
+val assistantRuntimeDexScope = configurations.dependencyScope("assistantRuntimeDexScope")
+val assistantRuntimeDex =
+  configurations.resolvable("assistantRuntimeDex") { extendsFrom(assistantRuntimeDexScope.get()) }
 val mainResourcesScope = configurations.dependencyScope("mainResourcesScope")
 val mainResources =
   configurations.resolvable("mainResources") { extendsFrom(mainResourcesScope.get()) }
@@ -48,7 +48,7 @@ val internalClassesConfig = configurations.named("internalClassesConfig")
 dependencies {
   distDepsFilesScope(project(":dist", "depsFiles"))
   distProtoJarScope(project(":dist", "protoJar"))
-  r8AssistantLibScope(project(":dist", "r8AssistantLib"))
+  assistantRuntimeDexScope(project(":dist", "assistantRuntimeDex"))
   mainResourcesScope(project(":main", "mainResources"))
   implementationInternal(project(":libanalyzer"))
   implementationInternal(project(":main"))
@@ -232,7 +232,7 @@ fun Test.setupTestTask() {
 
 tasks.withType<Test> {
   setupTestTask()
-  dependsOn(r8AssistantLib)
+  dependsOn(assistantRuntimeDex)
 }
 
 tasks.register("testAll") {
