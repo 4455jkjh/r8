@@ -2798,6 +2798,7 @@ public class KeepEdgeReader implements Opcodes {
                           .setNamePattern(annotationPattern)
                           .addRetentionPolicy(RetentionPolicy.RUNTIME)
                           .build()))
+              .add(KeepConstraint.annotationDefault())
               .build();
       emitRetainAnnotationEdge(annotationPattern, metaInfo, retainAnnotationConstraints);
 

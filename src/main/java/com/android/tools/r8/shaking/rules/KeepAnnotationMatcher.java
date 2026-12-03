@@ -22,6 +22,7 @@ import com.android.tools.r8.keepanno.ast.KeepCheck.KeepCheckKind;
 import com.android.tools.r8.keepanno.ast.KeepClassItemPattern;
 import com.android.tools.r8.keepanno.ast.KeepCondition;
 import com.android.tools.r8.keepanno.ast.KeepConstraint.Annotation;
+import com.android.tools.r8.keepanno.ast.KeepConstraint.AnnotationDefault;
 import com.android.tools.r8.keepanno.ast.KeepConstraint.ClassInstantiate;
 import com.android.tools.r8.keepanno.ast.KeepConstraint.ClassOpenHierarchy;
 import com.android.tools.r8.keepanno.ast.KeepConstraint.FieldGet;
@@ -297,6 +298,12 @@ public class KeepAnnotationMatcher {
           @Override
           public void onGenericSignature(GenericSignature constraint) {
             joiner.disallowSignatureRemoval();
+          }
+
+          @Override
+          public void onAnnotationDefault(AnnotationDefault constraint) {
+            // R8 currently always retains @AnnotationDefault on kept annotation classes
+            // (see AnnotationRemover.shouldRetainAnnotationDefaultAnnotationOnAnnotationClass).
           }
 
           @Override

@@ -112,7 +112,9 @@ public class KeepUsesReflectionToReadMethodAnnotationTest extends KeepAnnoTestEx
           }
         };
     ExpectedRules.Builder builder =
-        ExpectedRules.builder().add(ExpectedKeepAttributesRule.buildAllRuntimeVisibleAnnotations());
+        ExpectedRules.builder()
+            .add(
+                ExpectedKeepAttributesRule.buildAllRuntimeVisibleAnnotationsAndAnnotationDefault());
     for (ExpectedReadAnnotationSpec spec : specs) {
       String consequentMember = spec.getConsequentMember(true);
       if (spec.targetClass == null) {

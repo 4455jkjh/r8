@@ -11,6 +11,7 @@ import com.android.tools.r8.TestParameters;
 import com.android.tools.r8.TestParametersCollection;
 import com.android.tools.r8.keepanno.ast.KeepBindings.KeepBindingSymbol;
 import com.android.tools.r8.keepanno.keeprules.KeepRuleExtractor;
+import com.android.tools.r8.utils.internal.BooleanUtils;
 import com.android.tools.r8.utils.internal.StringUtils;
 import com.google.common.collect.ImmutableList;
 import java.util.List;
@@ -260,6 +261,45 @@ public class KeepEdgeAstTest extends TestBase {
       }
     }
     fail("Expected extraction to fail");
+  }
+
+  @Test
+  public void testAnnotationDefaultConstraint() {
+    for (boolean addAnnotationDefault : BooleanUtils.values()) {
+      BindingsHelper helper = new BindingsHelper();
+      KeepClassBindingReference classBinding = helper.freshClassBinding(classItem(CLASS));
+      KeepConstraints constraints =
+          KeepConstraints.builder()
+              .add(KeepConstraint.annotationsAllWithRuntimeRetention())
+              .applyIf(addAnnotationDefault, b -> b.add(KeepConstraint.annotationDefault()))
+              .build();
+      KeepEdge edge =
+          KeepEdge.builder()
+              .setConsequences(
+                  KeepConsequences.builder()
+                      .addTarget(
+                          KeepTarget.builder()
+                              .setItemReference(classBinding)
+                              .setConstraints(constraints)
+                              .build())
+                      .build())
+              .setBindings(helper.build())
+              .build();
+      String expected =
+          StringUtils.unixLines(
+              "-keepattributes"
+                  + " RuntimeVisibleAnnotations,RuntimeVisibleParameterAnnotations,RuntimeVisibleTypeAnnotations"
+                  + (addAnnotationDefault ? ",AnnotationDefault" : ""),
+              "-keep,allowshrinking,allowoptimization,allowobfuscation,allowaccessmodification"
+                  + " class "
+                  + CLASS
+                  + " { void finalize(); }");
+      assertEquals(expected, extract(edge));
+      KeepDeclaration roundTripped =
+          KeepDeclaration.fromDeclarationProto(
+              edge.buildDeclarationProto().build(), KeepSpecVersion.getCurrent());
+      assertEquals(expected, extract(roundTripped.asKeepEdge()));
+    }
   }
 
   private KeepClassBindingReference classItemBinding(KeepBindingSymbol bindingName) {
