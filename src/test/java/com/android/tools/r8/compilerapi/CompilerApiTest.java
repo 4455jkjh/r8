@@ -7,6 +7,7 @@ import static org.junit.Assert.assertEquals;
 
 import com.android.tools.r8.compilerapi.mockdata.MockClass;
 import com.android.tools.r8.compilerapi.mockdata.MockClassWithAssertion;
+import com.android.tools.r8.compilerapi.mockdata.MockClassWithBackport;
 import com.android.tools.r8.compilerapi.mockdata.MockClassWithLambda;
 import com.android.tools.r8.compilerapi.mockdata.MockClassWithPrivateMethod;
 import com.android.tools.r8.compilerapi.mockdata.PostStartupMockClass;
@@ -76,6 +77,10 @@ public abstract class CompilerApiTest {
 
   public Class<?> getMockClassWithAssertion() {
     return MockClassWithAssertion.class;
+  }
+
+  public Class<?> getMockClassWithBackport() {
+    return MockClassWithBackport.class;
   }
 
   public Class<?> getMockClassWithLambda() {

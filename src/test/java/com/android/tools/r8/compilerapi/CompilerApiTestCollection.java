@@ -14,6 +14,7 @@ import com.android.tools.r8.compilerapi.assertionconfiguration.AssertionConfigur
 import com.android.tools.r8.compilerapi.cancelcompilationchecker.CancelCompilationCheckerTest;
 import com.android.tools.r8.compilerapi.classconflictresolver.ClassConflictResolverTest;
 import com.android.tools.r8.compilerapi.desugardependencies.DesugarDependenciesTest;
+import com.android.tools.r8.compilerapi.diagnostics.IgnoredBackportMethodDiagnosticApiTest;
 import com.android.tools.r8.compilerapi.diagnostics.ProguardKeepRuleDiagnosticsApiTest;
 import com.android.tools.r8.compilerapi.diagnostics.UnsupportedFeaturesDiagnosticApiTest;
 import com.android.tools.r8.compilerapi.extractmarker.ExtractMarkerApiTest;
@@ -25,8 +26,10 @@ import com.android.tools.r8.compilerapi.maindex.MainDexClassesTest;
 import com.android.tools.r8.compilerapi.maindex.MainDexListTest;
 import com.android.tools.r8.compilerapi.maindex.MainDexRulesTest;
 import com.android.tools.r8.compilerapi.mapid.CustomMapIdTest;
+import com.android.tools.r8.compilerapi.minapi.MinApiMinorLevelApiTest;
 import com.android.tools.r8.compilerapi.mockdata.MockClass;
 import com.android.tools.r8.compilerapi.mockdata.MockClassWithAssertion;
+import com.android.tools.r8.compilerapi.mockdata.MockClassWithBackport;
 import com.android.tools.r8.compilerapi.mockdata.MockClassWithLambda;
 import com.android.tools.r8.compilerapi.mockdata.MockClassWithPrivateMethod;
 import com.android.tools.r8.compilerapi.mockdata.PostStartupMockClass;
@@ -78,7 +81,9 @@ public class CompilerApiTestCollection extends BinaryCompatibilityTestCollection
           MainDexListTest.ApiTest.class,
           MainDexClassesTest.ApiTest.class,
           MainDexRulesTest.ApiTest.class,
-          ProtectApiSurfaceTest.ApiTest.class);
+          ProtectApiSurfaceTest.ApiTest.class,
+          IgnoredBackportMethodDiagnosticApiTest.ApiTest.class,
+          MinApiMinorLevelApiTest.ApiTest.class);
 
   private static final List<Class<? extends CompilerApiTest>> CLASSES_PENDING_BINARY_COMPATIBILITY =
       ImmutableList.of(
@@ -111,6 +116,7 @@ public class CompilerApiTestCollection extends BinaryCompatibilityTestCollection
         CompilerApiTest.class,
         MockClass.class,
         MockClassWithAssertion.class,
+        MockClassWithBackport.class,
         MockClassWithLambda.class,
         MockClassWithPrivateMethod.class,
         PostStartupMockClass.class);

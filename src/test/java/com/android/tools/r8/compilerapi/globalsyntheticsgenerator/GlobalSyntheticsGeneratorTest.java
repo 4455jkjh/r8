@@ -16,6 +16,7 @@ import com.android.tools.r8.TestParameters;
 import com.android.tools.r8.compilerapi.CompilerApiTest;
 import com.android.tools.r8.compilerapi.CompilerApiTestRunner;
 import com.android.tools.r8.references.ClassReference;
+import com.android.tools.r8.utils.internal.ThrowingConsumer;
 import org.junit.Test;
 
 public class GlobalSyntheticsGeneratorTest extends CompilerApiTestRunner {
@@ -31,25 +32,34 @@ public class GlobalSyntheticsGeneratorTest extends CompilerApiTestRunner {
 
   @Test
   public void testGlobalSynthetics() throws Exception {
-    new ApiTest(ApiTest.PARAMETERS)
-        .run(
-            new GlobalSyntheticsConsumer() {
-              boolean hasOutput = false;
+    runTest(new ApiTest(ApiTest.PARAMETERS)::run);
+  }
 
-              @Override
-              public void accept(
-                  ByteDataView data, ClassReference context, DiagnosticsHandler handler) {
-                assertNull(context);
-                assertFalse(hasOutput);
-                assertTrue(data.getLength() > 0);
-                hasOutput = true;
-              }
+  @Test
+  public void testGlobalSyntheticsWithMinor() throws Exception {
+    runTest(new ApiTest(ApiTest.PARAMETERS)::runWithMinor);
+  }
 
-              @Override
-              public void finished(DiagnosticsHandler handler) {
-                assertTrue(hasOutput);
-              }
-            });
+  private void runTest(ThrowingConsumer<GlobalSyntheticsConsumer, Exception> runner)
+      throws Exception {
+    runner.accept(
+        new GlobalSyntheticsConsumer() {
+          boolean hasOutput = false;
+
+          @Override
+          public void accept(
+              ByteDataView data, ClassReference context, DiagnosticsHandler handler) {
+            assertNull(context);
+            assertFalse(hasOutput);
+            assertTrue(data.getLength() > 0);
+            hasOutput = true;
+          }
+
+          @Override
+          public void finished(DiagnosticsHandler handler) {
+            assertTrue(hasOutput);
+          }
+        });
   }
 
   public static class ApiTest extends CompilerApiTest {
@@ -67,9 +77,30 @@ public class GlobalSyntheticsGeneratorTest extends CompilerApiTestRunner {
               .build());
     }
 
+    public void runWithMinor(GlobalSyntheticsConsumer consumer) throws Exception {
+      GlobalSyntheticsGenerator.run(
+          GlobalSyntheticsGeneratorCommand.builder()
+              .addLibraryFiles(getAndroidJar())
+              .setMinApiLevel(33, 0)
+              .setGlobalSyntheticsConsumer(consumer)
+              .build());
+    }
+
     @Test
     public void testGlobalSynthetics() throws Exception {
       run(
+          new GlobalSyntheticsConsumer() {
+            @Override
+            public void accept(
+                ByteDataView data, ClassReference context, DiagnosticsHandler handler) {
+              // Ignoring output in API test.
+            }
+          });
+    }
+
+    @Test
+    public void testGlobalSyntheticsWithMinor() throws Exception {
+      runWithMinor(
           new GlobalSyntheticsConsumer() {
             @Override
             public void accept(
