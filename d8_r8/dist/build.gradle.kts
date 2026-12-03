@@ -81,6 +81,8 @@ val keepAnnoToolsJarConfig =
 val assistantJarScope = configurations.dependencyScope("assistantJarScope")
 val assistantJarConfig =
   configurations.resolvable("assistantJarConfig") { extendsFrom(assistantJarScope.get()) }
+val r8RuntimeScope = configurations.dependencyScope("r8RuntimeScope")
+val r8RuntimeConfig = resolvableRuntimeClasspath("r8RuntimeConfig", r8RuntimeScope)
 val mainResourcesScope = configurations.dependencyScope("mainResourcesScope")
 val mainResourcesConfig =
   configurations.resolvable("mainResourcesConfig") { extendsFrom(mainResourcesScope.get()) }
@@ -93,6 +95,8 @@ dependencies {
   externalDepsScope(project(":threading_blocking"))
   externalDepsScope(project(":threading_single_threaded"))
   assistantJarScope(project(":assistant", "assistantJar"))
+  r8RuntimeScope(project(":main"))
+  r8RuntimeScope(project(":threading_blocking"))
   keepAnnoApiExternalScope(project(":keepanno"))
   keepAnnoDepsJarScope(project(":keepanno", "keepannoDepsJar"))
   keepAnnoToolsJarScope(project(":keepanno", "keepannoToolsJar"))
@@ -314,7 +318,7 @@ tasks {
 
   val compileAssistantRuntimeDex =
     register<CompileAssistantRuntimeDexTask>("compileAssistantRuntimeDex") {
-      d8Classpath.from(r8WithRelocatedDeps.flatMap { it.outputFile })
+      d8Classpath.from(r8RuntimeConfig)
       assistantJar.from(assistantJarConfig)
       runtimeDex = File(rootDir, "build/libs/assistant-runtime.dex")
     }
