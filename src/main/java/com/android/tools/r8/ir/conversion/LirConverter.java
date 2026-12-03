@@ -53,7 +53,6 @@ import com.android.tools.r8.utils.timing.Timing;
 import com.android.tools.r8.verticalclassmerging.IncompleteVerticalClassMergerBridgeCode;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.ExecutorService;
-import java.util.function.Consumer;
 import java.util.function.Predicate;
 
 public class LirConverter {
@@ -171,15 +170,13 @@ public class LirConverter {
       throws ExecutionException {
     LensCodeRewriterUtils rewriterUtils = new LensCodeRewriterUtils(appView, true);
     ThreadUtils.processItems(
-        (Consumer<ProgramMethod> consumer) -> {
-          for (DexProgramClass clazz : appView.appInfo().classes()) {
+        appView.appInfo().classes(),
+        clazz ->
             clazz.forEachProgramMethodMatching(
-                m -> m.hasCode() && m.getCode().isLirCode() && needsRewriting.test(m), consumer);
-          }
-        },
-        method ->
-            rewriteLirMethodWithLens(
-                method, appView, appView.graphLens(), rewriterUtils, Timing.empty()),
+                m -> m.hasCode() && m.getCode().isLirCode() && needsRewriting.test(m),
+                method ->
+                    rewriteLirMethodWithLens(
+                        method, appView, appView.graphLens(), rewriterUtils, Timing.empty())),
         appView.options().getThreadingModule(),
         executorService);
 
