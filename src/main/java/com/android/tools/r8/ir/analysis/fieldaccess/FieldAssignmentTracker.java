@@ -59,9 +59,11 @@ import it.unimi.dsi.fastutil.objects.Reference2IntMap.Entry;
 import it.unimi.dsi.fastutil.objects.Reference2IntOpenHashMap;
 import it.unimi.dsi.fastutil.objects.ReferenceOpenHashSet;
 import java.util.ArrayList;
+import java.util.Collection;
 import java.util.IdentityHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ExecutionException;
@@ -507,16 +509,16 @@ public class FieldAssignmentTracker {
       fieldsOfInterest.addAll(pendingFieldWrites.keySet());
 
       // Iterate all code objects.
-      ThreadUtils.processItems(
-          appView.appInfo().classes(),
-          clazz -> {
-            Reference2IntMap<DexEncodedField> threadLocalPendingFieldWrites =
-                new Reference2IntOpenHashMap<>();
-            threadLocalPendingFieldWrites.defaultReturnValue(0);
-            clazz.forEachProgramMethodMatching(
-                m -> m.hasCode() && m.getCode().isLirCode(),
-                method -> {
-                  LirCode code = method.getDefinition().getCode().asLirCode();
+      Collection<Reference2IntMap<DexEncodedField>> threadLocalPendingFieldWritesList =
+          ThreadUtils.processItemsWithResultsThatMatches(
+              appView.appInfo().classes(),
+              clazz -> {
+                Reference2IntMap<DexEncodedField> threadLocalPendingFieldWrites = null;
+                for (DexEncodedMethod method : clazz.methods()) {
+                  if (!method.hasLirCode()) {
+                    continue;
+                  }
+                  LirCode code = method.getLirCode();
                   Set<DexEncodedField> methodFieldWrites = new ReferenceOpenHashSet<>();
                   for (LirInstructionView instruction : code) {
                     if (instruction.getOpcode() == LirOpcodes.PUTFIELD
@@ -532,25 +534,31 @@ public class FieldAssignmentTracker {
                       if (fieldsOfInterest.contains(resolvedFieldDefinition)
                           && methodFieldWrites.add(resolvedFieldDefinition)) {
                         fieldWrites
-                            .computeIfAbsent(method.getDefinition(), ignoreKey(ArrayList::new))
+                            .computeIfAbsent(method, ignoreKey(ArrayList::new))
                             .add(resolvedField);
+                        if (threadLocalPendingFieldWrites == null) {
+                          threadLocalPendingFieldWrites = new Reference2IntOpenHashMap<>();
+                          threadLocalPendingFieldWrites.defaultReturnValue(0);
+                        }
                         Reference2IntMapUtils.increment(
                             threadLocalPendingFieldWrites, resolvedFieldDefinition);
                       }
                     }
                   }
-                });
-            // Commit the thread local data to the shared data.
-            synchronized (pendingFieldWrites) {
-              for (Entry<DexEncodedField> entry :
-                  threadLocalPendingFieldWrites.reference2IntEntrySet()) {
-                Reference2IntMapUtils.increment(
-                    pendingFieldWrites, entry.getKey(), entry.getIntValue());
-              }
-            }
-          },
-          appView.options().getThreadingModule(),
-          executorService);
+                }
+                return threadLocalPendingFieldWrites;
+              },
+              Objects::nonNull,
+              appView.options().getThreadingModule(),
+              executorService);
+
+      // Commit the thread local data to the shared data.
+      for (Reference2IntMap<DexEncodedField> threadLocalPendingFieldWrites :
+          threadLocalPendingFieldWritesList) {
+        for (Entry<DexEncodedField> entry : threadLocalPendingFieldWrites.reference2IntEntrySet()) {
+          Reference2IntMapUtils.increment(pendingFieldWrites, entry.getKey(), entry.getIntValue());
+        }
+      }
     }
 
     void markProcessed(ProgramMethod method, Consumer<ProgramField> allWritesSeenConsumer) {
