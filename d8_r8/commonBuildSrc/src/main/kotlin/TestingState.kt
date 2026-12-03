@@ -7,10 +7,10 @@ import java.io.FileOutputStream
 import java.io.FileWriter
 import java.io.PrintStream
 import java.net.URLEncoder
+import java.nio.file.Files
 import java.nio.file.Path
 import org.gradle.api.Project
 import org.gradle.api.logging.Logger
-import org.gradle.api.tasks.Exec
 import org.gradle.api.tasks.testing.Test
 import org.gradle.api.tasks.testing.TestDescriptor
 import org.gradle.api.tasks.testing.TestListener
@@ -18,7 +18,6 @@ import org.gradle.api.tasks.testing.TestOutputEvent
 import org.gradle.api.tasks.testing.TestOutputListener
 import org.gradle.api.tasks.testing.TestResult
 import org.gradle.api.tasks.testing.TestResult.ResultType
-import org.gradle.kotlin.dsl.register
 
 // Utility to install tracking of test results in status files.
 public class TestingState {
@@ -63,55 +62,41 @@ public class TestingState {
       val indexDir = File(testingStatePath.toString())
       val reportDir = indexDir.resolve(projectName)
       val index = indexDir.resolve("index.html")
-      val resuming = reportDir.exists()
-      if (resuming) {
-        applyTestFilters(testingStateMode, task, reportDir, indexDir, projectName)
-      }
+      applyTestFilters(testingStateMode, task, reportDir)
       addTestHandler(task, projectName, index, reportDir)
     }
 
-    private fun applyTestFilters(
-      mode: Mode,
-      task: Test,
-      reportDir: File,
-      indexDir: File,
-      projectName: String,
-    ) {
+    private fun applyTestFilters(mode: Mode, task: Test, reportDir: File) {
       if (mode == Mode.ALL) {
         // Running without filters will (re)run all tests.
         return
       }
       val statusType = getStatusTypeForMode(mode)
-      val statusOutputFile = indexDir.resolve("${projectName}.${statusType.name}.txt")
-      val findStatusTask =
-        task.project.tasks.register<Exec>("${projectName}-find-status-files") {
-          inputs.dir(reportDir)
-          outputs.file(statusOutputFile)
-          workingDir(reportDir)
-          commandLine("find", ".", "-name", statusType.name)
-          doFirst { standardOutput = statusOutputFile.outputStream() }
-        }
-      task.dependsOn(findStatusTask)
       task.doFirst {
+        if (!reportDir.isDirectory) {
+          return@doFirst
+        }
+        val test = this as Test
         if (mode == Mode.OUTSTANDING) {
           forEachTestReportStatusMatching(
             statusType,
-            findStatusTask.get().outputs.files.singleFile,
-            task.logger,
-            { clazz, name -> task.filter.excludeTestsMatching("${clazz}.${name}") },
+            reportDir,
+            test.logger,
+            { clazz, name -> test.filter.excludeTestsMatching("${clazz}.${name}") },
           )
         } else {
           val hasMatch =
             forEachTestReportStatusMatching(
               statusType,
-              findStatusTask.get().outputs.files.singleFile,
-              task.logger,
-              { clazz, name -> task.filter.includeTestsMatching("${clazz}.${name}") },
+              reportDir,
+              test.logger,
+              { clazz, name -> test.filter.includeTestsMatching("${clazz}.${name}") },
             )
           if (!hasMatch) {
             // Add a filter that does not match to ensure the test run is not "without filters"
             // which would run all tests.
-            task.filter.includeTestsMatching("NON_MATCHING_TEST_FILTER")
+            test.filter.setFailOnNoMatchingTests(false)
+            test.filter.includeTestsMatching("NON_MATCHING_TEST_FILTER")
           }
         }
       }
@@ -362,25 +347,29 @@ public class TestingState {
 
     private fun forEachTestReportStatusMatching(
       type: StatusType,
-      file: File,
+      reportDir: File,
       logger: Logger,
       onTest: (String, String) -> Unit,
     ): Boolean {
       val fileName = type.name
+      val rootPath = reportDir.toPath()
       var hasMatch = false
-      for (rawLine in file.bufferedReader().lineSequence()) {
-        // Lines are of the form: ./<class>/<name>/<mode>
-        try {
-          val trimmed = rawLine.trim()
-          val line = trimmed.substring(2)
-          val sep = line.indexOf("/")
-          val clazz = line.substring(0, sep)
-          val name = line.substring(sep + 1, line.length - fileName.length - 1)
-          onTest(clazz, name)
-          hasMatch = true
-        } catch (e: Exception) {
-          logger.lifecycle("WARNING: failed attempt to read test description from: '${rawLine}'")
-        }
+      Files.walk(rootPath).use { stream ->
+        stream
+          .filter { Files.isRegularFile(it) && it.fileName.toString() == fileName }
+          .forEach { statusFile ->
+            // Relative paths are of the form: <class>/<name>/<mode>
+            val rel = rootPath.relativize(statusFile).toString().replace(File.separatorChar, '/')
+            try {
+              val sep = rel.indexOf('/')
+              val clazz = rel.substring(0, sep)
+              val name = rel.substring(sep + 1, rel.length - fileName.length - 1)
+              onTest(clazz, name)
+              hasMatch = true
+            } catch (e: Exception) {
+              logger.lifecycle("WARNING: failed attempt to read test description from: '${rel}'")
+            }
+          }
       }
       return hasMatch
     }

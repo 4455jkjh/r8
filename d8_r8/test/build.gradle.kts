@@ -647,17 +647,14 @@ tasks {
   withType<Test> { extensions.configure<JacocoTaskExtension> { isEnabled = false } }
 
   named<JacocoReport>("jacocoTestReport") {
-    dependsOn(coverageExecConfig)
     executionData(
-      coverageExecConfig.map { dirs -> dirs.map { dir -> fileTree(dir) { include("*.exec") } } }
+      objects.fileCollection().from(coverageExecConfig).asFileTree.matching { include("*.exec") }
     )
     sourceDirectories.setFrom(zipTrees(internalSourcesConfig))
     classDirectories.setFrom(
-      internalClassesConfig
-        .flatMap { it.elements }
-        .map { dirs ->
-          dirs.map { dir -> fileTree(dir) { exclude("com/android/tools/r8/keepanno/proto/**") } }
-        }
+      objects.fileCollection().from(internalClassesConfig).asFileTree.matching {
+        exclude("com/android/tools/r8/keepanno/proto/**")
+      }
     )
     reports {
       xml.required.set(true)
