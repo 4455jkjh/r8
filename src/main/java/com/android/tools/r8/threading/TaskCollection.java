@@ -14,6 +14,7 @@ import com.android.tools.r8.utils.timing.Timing;
 import com.google.common.util.concurrent.Futures;
 import java.util.ArrayList;
 import java.util.Collection;
+import java.util.Collections;
 import java.util.List;
 import java.util.concurrent.Callable;
 import java.util.concurrent.ExecutionException;
@@ -134,14 +135,27 @@ public class TaskCollection<T> {
 
   // Internal getter for subclasses.
   final List<Future<T>> internalGetAndClearFutures() {
-    List<Future<T>> copy = new ArrayList<>(futures);
-    futures.clear();
+    if (futures.isEmpty()) {
+      return Collections.emptyList();
+    }
+    List<Future<T>> copy = futures;
+    futures = new ArrayList<>();
     return copy;
   }
 
   // Internal getter for subclasses.
   final ThreadingModule internalGetThreadingModule() {
     return threadingModule;
+  }
+
+  // Internal getter for subclasses.
+  final ExecutorService internalGetExecutorService() {
+    return executorService;
+  }
+
+  // Internal helper for subclasses.
+  final void internalAddFuture(Future<T> future) {
+    futures.add(future);
   }
 
   // All methods below are derived from the two primitives above.
