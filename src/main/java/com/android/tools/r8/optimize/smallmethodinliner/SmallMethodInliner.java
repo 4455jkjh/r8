@@ -51,7 +51,6 @@ import com.android.tools.r8.shaking.KeepMethodInfo;
 import com.android.tools.r8.utils.InternalOptions;
 import com.android.tools.r8.utils.ThreadUtils;
 import com.android.tools.r8.utils.collections.DexMethodSignatureSet;
-import com.android.tools.r8.utils.collections.ProgramMethodMap;
 import com.android.tools.r8.utils.collections.ProgramMethodSet;
 import com.android.tools.r8.utils.internal.TraversalContinuation;
 import com.android.tools.r8.utils.timing.Timing;
@@ -79,9 +78,10 @@ public class SmallMethodInliner extends Inliner implements InliningReasonStrateg
   private final ProgramMethodSet methodsToInline = ProgramMethodSet.createConcurrent();
   private final ProgramMethodSet failedToInline = ProgramMethodSet.createConcurrent();
 
-  // Maps a given method to its current inlining stack. Used to avoid the risk of cyclic inlining.
-  // A given method may only be present as a key during the IR processing of the method.
-  ProgramMethodMap<Deque<ProgramMethod>> inlineStacks = ProgramMethodMap.createConcurrent();
+  // Maps the current thread to its current inlining stack. Used to avoid the risk of cyclic
+  // inlining. Cleared in processCaller after processing each method.
+  private final ThreadLocal<Deque<ProgramMethod>> inlineStacks =
+      ThreadLocal.withInitial(ArrayDeque::new);
 
   // Callees that have changed as a result of inlining. These should have their IR finalized back
   // to LIR, whereas the IR for the remaining methods can simply be discarded.
@@ -201,7 +201,6 @@ public class SmallMethodInliner extends Inliner implements InliningReasonStrateg
                   callers::add),
           options.getThreadingModule(),
           executorService);
-      assert inlineStacks.isEmpty();
       return callers;
     }
   }
@@ -271,14 +270,19 @@ public class SmallMethodInliner extends Inliner implements InliningReasonStrateg
     IRCode code = method.buildIR(appView);
     DeadCodeRemover deadCodeRemover = new DeadCodeRemover(appView);
     Timing threadTiming = Timing.empty();
-    performInlining(
-        method,
-        code,
-        OptimizationFeedbackSimple.getInstance(),
-        methodProcessor,
-        threadTiming,
-        this,
-        this);
+    try {
+      performInlining(
+          method,
+          code,
+          OptimizationFeedbackSimple.getInstance(),
+          methodProcessor,
+          threadTiming,
+          this,
+          this);
+      assert inlineStacks.get().isEmpty();
+    } finally {
+      inlineStacks.remove();
+    }
 
     // Only convert IR back to LIR if any methods were inlined.
     if (needsFinalization.remove(method)) {
@@ -426,8 +430,7 @@ public class SmallMethodInliner extends Inliner implements InliningReasonStrateg
   @Override
   protected boolean shouldApplyInliningToInlinee(
       AppView<?> appView, ProgramMethod context, ProgramMethod singleTarget, int inliningDepth) {
-    Deque<ProgramMethod> inlineStack =
-        inlineStacks.computeIfAbsent(context, ignoreKey(ArrayDeque::new));
+    Deque<ProgramMethod> inlineStack = inlineStacks.get();
     // Perform a linear scan over the current inline stack to guard against cyclic inlining.
     // The depth of recursive inlining should generally be quite low, so a linear scan should be OK.
     if (Iterables.any(inlineStack, m -> m.getDefinition() == singleTarget.getDefinition())) {
@@ -450,12 +453,8 @@ public class SmallMethodInliner extends Inliner implements InliningReasonStrateg
 
   @Override
   protected void exitInlinee(ProgramMethod context) {
-    Deque<ProgramMethod> inlineStack = inlineStacks.get(context);
-    assert inlineStack != null;
+    Deque<ProgramMethod> inlineStack = inlineStacks.get();
     assert !inlineStack.isEmpty();
     inlineStack.removeLast();
-    if (inlineStack.isEmpty()) {
-      inlineStacks.remove(context);
-    }
   }
 }
