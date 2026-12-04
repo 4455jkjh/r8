@@ -343,7 +343,7 @@ public class ClassNamingForNameMapper implements ClassNaming {
 
   private final List<MappingInformation> additionalMappingInfo;
 
-  // Populated by prepareWrite to avoid calculating multiple times.
+  // Populated by prepareWrite on the two-pass path to avoid calculating multiple times.
   private String serializedContent = null;
 
   private ClassNamingForNameMapper(
@@ -507,7 +507,11 @@ public class ClassNamingForNameMapper implements ClassNaming {
     return methodMembers.values();
   }
 
-  String prepareWrite() {
+  void prepareWrite() {
+    serializedContent = toProguardMapSource();
+  }
+
+  public String toProguardMapSource() {
     if (serializedContent != null) {
       return serializedContent;
     }
@@ -558,21 +562,16 @@ public class ClassNamingForNameMapper implements ClassNaming {
         builder.append(spacing).append("  # ").append(info.serialize()).append('\n');
       }
     }
-    serializedContent = builder.toString();
-    return serializedContent;
+    return builder.toString();
   }
 
   void write(ChainableStringConsumer consumer) {
-    consumer.accept(prepareWrite());
+    consumer.accept(toProguardMapSource());
   }
 
   @Override
   public String toString() {
     return toProguardMapSource();
-  }
-
-  public String toProguardMapSource() {
-    return prepareWrite();
   }
 
   @Override

@@ -7,6 +7,7 @@ import com.android.tools.r8.utils.Reporter;
 import com.android.tools.r8.utils.UncheckedApiLevel;
 import com.android.tools.r8.utils.internal.FileUtils;
 import com.android.tools.r8.utils.internal.exceptions.Unreachable;
+import java.nio.charset.StandardCharsets;
 import java.nio.file.Path;
 import java.util.function.Consumer;
 
@@ -71,5 +72,28 @@ public class BaseCompilerCommandUtils {
   public static void validateMinApiLevel(
       UncheckedApiLevel minApiLevel, Reporter reporter, Consumer<UncheckedApiLevel> setter) {
     BaseCommand.validateMinApiLevel(minApiLevel, reporter, setter);
+  }
+
+  /**
+   * Returns the output path if {@code mapConsumer} is an unwrapped UTF-8 {@link
+   * MapConsumer.FileConsumer}, allowing direct single-pass file writing, or {@code null} otherwise.
+   */
+  // Bridge to avoid public methods in @KeepForApi classes.
+  public static Path getSingleUtf8OutputPath(MapConsumer mapConsumer) {
+    // Exact class check ensures subclasses overriding accept()/finished() are not bypassed.
+    if (mapConsumer == null || mapConsumer.getClass() != MapConsumer.FileConsumer.class) {
+      return null;
+    }
+    MapConsumer.FileConsumer fileConsumer = (MapConsumer.FileConsumer) mapConsumer;
+    if (fileConsumer.hasForwardingConsumer()
+        || !fileConsumer.getEncoding().equals(StandardCharsets.UTF_8)) {
+      return null;
+    }
+    return fileConsumer.getOutputPath();
+  }
+
+  // Bridge to avoid public methods in @KeepForApi classes.
+  public static int getFileConsumerOutputBufferSize() {
+    return MapConsumer.FileConsumer.OUTPUT_BUFFER_SIZE;
   }
 }

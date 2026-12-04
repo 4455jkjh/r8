@@ -6,6 +6,7 @@ package com.android.tools.r8.naming;
 
 import com.android.tools.r8.DiagnosticsHandler;
 import com.android.tools.r8.Finishable;
+import java.nio.file.Path;
 
 /**
  * This is an internal consumer that can accept our internal representation of a mapping format.
@@ -16,4 +17,8 @@ public interface InternalMapConsumer extends Finishable {
   void accept(DiagnosticsHandler diagnosticsHandler, ClassNameMapper classNameMapper);
 
   default void acceptMapId(String mapId) {}
+
+  default Path getSingleUtf8OutputPath() {
+    return null;
+  }
 }

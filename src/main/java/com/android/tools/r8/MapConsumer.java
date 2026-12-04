@@ -21,7 +21,7 @@ public interface MapConsumer extends StringConsumer {
 
     // Mapping files can be hundreds of MB, so flush encoded bytes in larger chunks to reduce the
     // number of write system calls.
-    private static final int OUTPUT_BUFFER_SIZE = 256 * 1024;
+    static final int OUTPUT_BUFFER_SIZE = 256 * 1024;
 
     private final MapConsumer consumer;
 
@@ -32,6 +32,10 @@ public interface MapConsumer extends StringConsumer {
     public FileConsumer(Path outputPath, MapConsumer consumer) {
       super(outputPath, consumer, OUTPUT_BUFFER_SIZE);
       this.consumer = consumer;
+    }
+
+    boolean hasForwardingConsumer() {
+      return consumer != null;
     }
 
     @Override
