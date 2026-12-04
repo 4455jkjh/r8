@@ -417,6 +417,7 @@ public class KeepItemAnnotationGenerator {
     final ClassReference USES_REFLECTION_TO_ACCESS_FIELD;
     final ClassReference USES_REFLECTION_TO_READ_CLASS_ANNOTATION;
     final ClassReference USES_REFLECTION_TO_READ_METHOD_ANNOTATION;
+    final ClassReference USES_REFLECTION_TO_READ_CONSTRUCTOR_ANNOTATION;
     final ClassReference UNCONDITIONALLY_KEEP;
     final List<ClassReference> REPEATABLE_ANNOTATIONS;
 
@@ -513,6 +514,8 @@ public class KeepItemAnnotationGenerator {
       USES_REFLECTION_TO_ACCESS_FIELD = annoClass("UsesReflectionToAccessField");
       USES_REFLECTION_TO_READ_CLASS_ANNOTATION = annoClass("UsesReflectionToReadClassAnnotation");
       USES_REFLECTION_TO_READ_METHOD_ANNOTATION = annoClass("UsesReflectionToReadMethodAnnotation");
+      USES_REFLECTION_TO_READ_CONSTRUCTOR_ANNOTATION =
+          annoClass("UsesReflectionToReadConstructorAnnotation");
       UNCONDITIONALLY_KEEP = annoClass("UnconditionallyKeep");
       REPEATABLE_ANNOTATIONS =
           ImmutableList.of(
@@ -520,7 +523,8 @@ public class KeepItemAnnotationGenerator {
               USES_REFLECTION_TO_ACCESS_METHOD,
               USES_REFLECTION_TO_ACCESS_FIELD,
               USES_REFLECTION_TO_READ_CLASS_ANNOTATION,
-              USES_REFLECTION_TO_READ_METHOD_ANNOTATION);
+              USES_REFLECTION_TO_READ_METHOD_ANNOTATION,
+              USES_REFLECTION_TO_READ_CONSTRUCTOR_ANNOTATION);
       KEEP_ITEM_KIND = annoClass("KeepItemKind");
       KIND_ONLY_CLASS = enumRef(KEEP_ITEM_KIND, "ONLY_CLASS");
       KIND_ONLY_MEMBERS = enumRef(KEEP_ITEM_KIND, "ONLY_MEMBERS");
@@ -2347,6 +2351,87 @@ public class KeepItemAnnotationGenerator {
       printCloseAnnotationClass();
     }
 
+    private void generateUsesReflectionToReadConstructorAnnotation() {
+      printCopyRight(2026);
+      printPackage();
+      printAnnotationImports(true);
+      if (generateKotlin()) {
+        println("import kotlin.reflect.KClass");
+      }
+      DocPrinter.printer()
+          .setDocTitle(
+              "The annotated code uses reflection to inspect a runtime visible annotation on"
+                  + " constructors of a class/interface, or its subclasses / interface"
+                  + " implementers.")
+          .addSection(
+              "This annotation indicates to optimizers or shrinkers that the specified runtime"
+                  + " annotation should be retained on matching constructors that remain in the"
+                  + " final application build, if the annotated code is reachable. Matching"
+                  + " classes and constructors may still be shrunk, optimized, or renamed if not"
+                  + " otherwise kept.")
+          .addSection(
+              "@see UsesReflectionToReadClassAnnotation",
+              "@see UsesReflectionToReadMethodAnnotation")
+          .printDoc(this::println);
+      printOpenAnnotationClassTargetingClassMethodCtor(
+          USES_REFLECTION_TO_READ_CONSTRUCTOR_ANNOTATION);
+      println();
+      withIndent(
+          () -> {
+            createAndroidXAnnotationSelection(
+                    g ->
+                        g.setDocTitle("Annotation class read by reflection.")
+                            .addSection(
+                                "Either `annotationConstant` or [annotationName] must be"
+                                    + " specified."),
+                    g ->
+                        g.setDocTitle("Annotation class name read by reflection.")
+                            .addSection(
+                                "Either [annotationConstant] or `annotationName` must be"
+                                    + " specified."))
+                .generate(this);
+            println();
+            createAndroidXClassSelection(
+                    g ->
+                        g.setDocTitle(
+                                "Class (and its subclasses / interface implementers) containing the"
+                                    + " constructors on which the annotation is read by"
+                                    + " reflection.")
+                            .addSection(
+                                "If neither `classConstant` nor `className` is specified then the"
+                                    + " annotation is retained on matching constructors of all"
+                                    + " classes."),
+                    g ->
+                        g.setDocTitle(
+                                "Class name (and its subclasses / interface implementers)"
+                                    + " containing the constructors on which the annotation is read"
+                                    + " by reflection.")
+                            .addSection(
+                                "If neither `classConstant` nor `className` is specified then the"
+                                    + " annotation is retained on matching constructors of all"
+                                    + " classes."))
+                .generate(this);
+            println();
+            createAndroidXParameterSelection(
+                    g ->
+                        g.setDocTitle(
+                                "Defines which constructors to retain the annotation on by"
+                                    + " specifying the parameter list types.")
+                            .addSection(
+                                "If neither `parameterTypes` nor `parameterTypeNames` is specified"
+                                    + " then constructors with all parameter lists are matched."),
+                    g ->
+                        g.setDocTitle(
+                                "Defines which constructors to retain the annotation on by"
+                                    + " specifying the parameter list types.")
+                            .addSection(
+                                "If neither `parameterTypes` nor `parameterTypeNames` is specified"
+                                    + " then constructors with all parameter lists are matched."))
+                .generate(this);
+          });
+      printCloseAnnotationClass();
+    }
+
     private void generateUnconditionallyKeep() {
       printCopyRight(2025);
       printPackage();
@@ -2516,6 +2601,7 @@ public class KeepItemAnnotationGenerator {
             generateUsesReflectionToAccessFieldConstants();
             generateUsesReflectionToReadClassAnnotationConstants();
             generateUsesReflectionToReadMethodAnnotationConstants();
+            generateUsesReflectionToReadConstructorAnnotationConstants();
             generateUnconditionallyKeepConstants();
             // Common item fields.
             generateItemConstants();
@@ -2701,6 +2787,12 @@ public class KeepItemAnnotationGenerator {
       fn.accept(createAndroidXReturnTypeSelection());
     }
 
+    private void forEachUsesReflectionToReadConstructorAnnotationGroup(Consumer<Group> fn) {
+      fn.accept(createAndroidXAnnotationSelection(g -> {}, g -> {}));
+      fn.accept(createAndroidXClassSelection(g -> {}, g -> {}));
+      fn.accept(createAndroidXParameterSelection(g -> {}, g -> {}));
+    }
+
     private void generateUsesReflectionToConstructConstants() {
       println("public static final class UsesReflectionToConstruct {");
       withIndent(
@@ -2762,6 +2854,17 @@ public class KeepItemAnnotationGenerator {
           () -> {
             generateAnnotationConstants(USES_REFLECTION_TO_READ_METHOD_ANNOTATION);
             forEachUsesReflectionToReadMethodAnnotationGroup(g -> g.generateConstants(this));
+          });
+      println("}");
+      println();
+    }
+
+    private void generateUsesReflectionToReadConstructorAnnotationConstants() {
+      println("public static final class UsesReflectionToReadConstructorAnnotation {");
+      withIndent(
+          () -> {
+            generateAnnotationConstants(USES_REFLECTION_TO_READ_CONSTRUCTOR_ANNOTATION);
+            forEachUsesReflectionToReadConstructorAnnotationGroup(g -> g.generateConstants(this));
           });
       println("}");
       println();
@@ -3213,6 +3316,11 @@ public class KeepItemAnnotationGenerator {
           ANDROIDX_ANNO_PKG,
           generator -> generator.USES_REFLECTION_TO_READ_METHOD_ANNOTATION,
           (generator, clazz) -> generator.generateUsesReflectionToReadMethodAnnotation(),
+          write);
+      writeFile(
+          ANDROIDX_ANNO_PKG,
+          generator -> generator.USES_REFLECTION_TO_READ_CONSTRUCTOR_ANNOTATION,
+          (generator, clazz) -> generator.generateUsesReflectionToReadConstructorAnnotation(),
           write);
       writeFile(
           ANDROIDX_ANNO_PKG,
