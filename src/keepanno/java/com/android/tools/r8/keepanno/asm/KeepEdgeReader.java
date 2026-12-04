@@ -1973,6 +1973,7 @@ public class KeepEdgeReader implements Opcodes {
         "constructor-parameters";
     private static final String UsesReflectionToXXXParameterTypes = "parameterTypes";
     private static final String UsesReflectionToXXXParameterTypeNames = "parameterTypeNames";
+    private static final String UsesReflectionToXXXFieldName = "fieldName";
     private static final String UsesReflectionToXXXFieldTypeSelectionGroup = "field-type-selection";
     private static final String UsesReflectionToXXXFieldType = "fieldType";
     private static final String UsesReflectionToXXXFieldTypeName = "fieldTypeName";
@@ -2250,6 +2251,7 @@ public class KeepEdgeReader implements Opcodes {
     private final ConstantOrNameSelection<KeepMethodReturnTypePattern> returnTypeSelection;
     private final ParameterTypesSelection parametersSelection;
     private final ConstantOrNameSelection<KeepFieldTypePattern> fieldTypeSelection;
+    private KeepFieldNamePattern fieldName;
     protected boolean includeSubclasses = true;
 
     UsesReflectionToXXXVisitor(
@@ -2374,6 +2376,8 @@ public class KeepEdgeReader implements Opcodes {
           UsesReflectionToReadMethodAnnotation.parameterTypeNames);
       assert UsesReflectionToXXXParameterTypeNames.equals(
           UsesReflectionToReadConstructorAnnotation.parameterTypeNames);
+      assert UsesReflectionToXXXFieldName.equals(UsesReflectionToAccessField.fieldName);
+      assert UsesReflectionToXXXFieldName.equals(UsesReflectionToReadFieldAnnotation.fieldName);
       assert UsesReflectionToXXXFieldTypeSelectionGroup.equals(
           UsesReflectionToAccessField.fieldTypeSelectionGroup);
       assert UsesReflectionToXXXFieldTypeSelectionGroup.equals(
@@ -2420,6 +2424,30 @@ public class KeepEdgeReader implements Opcodes {
 
     protected KeepMethodParametersPattern getParametersPattern() {
       return parametersSelection.getOrDefault(KeepMethodParametersPattern.any());
+    }
+
+    protected boolean maybeVisitFieldName(String name, Object value) {
+      if (name.equals(UsesReflectionToXXXFieldName) && value instanceof String) {
+        String fieldNameValue = (String) value;
+        if (!fieldNameValue.isEmpty()) {
+          fieldName = KeepFieldNamePattern.exact(fieldNameValue);
+        }
+        return true;
+      }
+      return false;
+    }
+
+    protected KeepFieldNamePattern getFieldNamePattern() {
+      return fieldName != null ? fieldName : KeepFieldNamePattern.any();
+    }
+
+    protected KeepFieldNamePattern getRequiredFieldNamePattern() {
+      if (fieldName == null) {
+        throw parsingContext
+            .property(UsesReflectionToXXXFieldName)
+            .error("Expected '" + UsesReflectionToXXXFieldName + "' to be specified");
+      }
+      return fieldName;
     }
 
     protected boolean maybeVisitFieldType(String name, Object value) {
@@ -2806,9 +2834,6 @@ public class KeepEdgeReader implements Opcodes {
     private final KeepEdgeMetaInfo.Builder metaInfoBuilder = KeepEdgeMetaInfo.builder();
     private final UserBindingsHelper bindingsHelper = new UserBindingsHelper();
 
-    private KeepFieldNamePattern fieldName;
-    private KeepFieldTypePattern fieldType = KeepFieldTypePattern.any();
-
     UsesReflectionToAccessFieldVisitor(
         AnnotationParsingContext parsingContext,
         Parent<KeepEdge> parent,
@@ -2833,22 +2858,10 @@ public class KeepEdgeReader implements Opcodes {
       if (maybeVisitIncludeSubclasses(name, value)) {
         return;
       }
-      if (name.equals(UsesReflectionToAccessField.fieldName) && value instanceof String) {
-        fieldName = KeepFieldNamePattern.exact((String) value);
+      if (maybeVisitFieldName(name, value)) {
         return;
       }
-      if (name.equals(UsesReflectionToAccessField.fieldType) && value instanceof Type) {
-        fieldType =
-            KeepFieldTypePattern.fromType(
-                KeepTypePattern.fromDescriptor(((Type) value).getDescriptor()));
-        return;
-      }
-      if (name.equals(UsesReflectionToAccessField.fieldTypeName) && value instanceof String) {
-        fieldType =
-            KeepFieldTypePattern.fromType(
-                KeepTypePattern.fromClass(
-                    KeepClassPattern.fromName(
-                        KeepQualifiedClassNamePattern.exact((String) value))));
+      if (maybeVisitFieldType(name, value)) {
         return;
       }
     }
@@ -2863,8 +2876,8 @@ public class KeepEdgeReader implements Opcodes {
                   .setClassReference(classBinding)
                   .setMemberPattern(
                       KeepFieldPattern.builder()
-                          .setNamePattern(fieldName)
-                          .setTypePattern(fieldType)
+                          .setNamePattern(getRequiredFieldNamePattern())
+                          .setTypePattern(getFieldTypePattern())
                           .build())
                   .build());
 
@@ -3485,8 +3498,6 @@ public class KeepEdgeReader implements Opcodes {
   private static class UsesReflectionToReadFieldAnnotationVisitor
       extends UsesReflectionToReadAnnotationVisitorBase {
 
-    private KeepFieldNamePattern fieldName = KeepFieldNamePattern.any();
-
     UsesReflectionToReadFieldAnnotationVisitor(
         AnnotationParsingContext parsingContext,
         Parent<KeepEdge> parent,
@@ -3508,14 +3519,10 @@ public class KeepEdgeReader implements Opcodes {
       if (maybeVisitIncludeSubclasses(name, value)) {
         return;
       }
-      if (maybeVisitFieldType(name, value)) {
+      if (maybeVisitFieldName(name, value)) {
         return;
       }
-      if (name.equals(UsesReflectionToReadFieldAnnotation.fieldName) && value instanceof String) {
-        String fieldNameValue = (String) value;
-        if (!fieldNameValue.isEmpty()) {
-          fieldName = KeepFieldNamePattern.exact(fieldNameValue);
-        }
+      if (maybeVisitFieldType(name, value)) {
         return;
       }
       unhandledValue(name, value);
@@ -3543,7 +3550,7 @@ public class KeepEdgeReader implements Opcodes {
                   .setMemberPattern(
                       KeepFieldPattern.builder()
                           .setAnnotatedByPattern(OptionalPattern.of(annotationPattern))
-                          .setNamePattern(fieldName)
+                          .setNamePattern(getFieldNamePattern())
                           .setTypePattern(getFieldTypePattern())
                           .build())
                   .build());
