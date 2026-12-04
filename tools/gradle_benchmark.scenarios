@@ -19,7 +19,9 @@ scenario-groups {
         "r8_with_relocate_deps_cleaned",
         "assemble_tests",
         "assemble_tests_cleaned",
-        "assemble_tests_abi_change_LambdaFactoryTest"
+        "assemble_tests_abi_change_LambdaFactoryTest",
+        "assemble_tests_abi_change_InternalOptions",
+        "assemble_tests_non_abi_change_InternalOptions"
     ]
 }
 
@@ -95,5 +97,15 @@ assemble_tests_cleaned = ${assemble_tests_config} {
 
 assemble_tests_abi_change_LambdaFactoryTest = ${assemble_tests_config} {
     apply-abi-change-to = ["src/test/java8/desugar/com/android/tools/r8/desugar/lambdas/LambdaFactoryTest.java"]
+    iterations = 2
+}
+
+assemble_tests_abi_change_InternalOptions = ${assemble_tests_config} {
+    apply-abi-change-to = ["src/main/java/com/android/tools/r8/utils/InternalOptions.java"]
+    iterations = 2
+}
+
+assemble_tests_non_abi_change_InternalOptions = ${assemble_tests_config} {
+    apply-non-abi-change-to = ["src/main/java/com/android/tools/r8/utils/InternalOptions.java"]
     iterations = 2
 }
