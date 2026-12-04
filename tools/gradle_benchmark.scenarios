@@ -1,6 +1,11 @@
 # Format example here:
 # https://github.com/gradle/gradle-profiler?tab=readme-ov-file#advanced-profiling-scenarios
 
+# Resolved to the current checkout's tools/ directory by gradle_benchmark.py so
+# --commit runs against older commits still use the current init scripts.
+tools_dir = "tools"
+tools_dir = ${?R8_BENCHMARK_TOOLS_DIR}
+
 scenario-groups {
     # This is the target run by gradle_benchmark.py.
     # Remember to propagate any modifications to this list into perf.py.
@@ -71,31 +76,24 @@ r8_with_relocate_deps_cleaned = ${base_config} {
     iterations = 2
 }
 
-assemble_tests = ${base_config} {
+assemble_tests_config = ${base_config} {
     tasks = [":test:test"]
     gradle-args = ${base_config.gradle-args} [
-        "-I", "tools/gradle_benchmark_test_skipper.gradle.kts",
+        "-I", ${tools_dir}"/gradle_benchmark_test_skipper.gradle.kts",
         "-Pno_internal"
     ]
+}
+
+assemble_tests = ${assemble_tests_config} {
     iterations = 5
 }
 
-assemble_tests_cleaned = ${base_config} {
-    tasks = [":test:test"]
-    gradle-args = ${base_config.gradle-args} [
-        "-I", "tools/gradle_benchmark_test_skipper.gradle.kts",
-        "-Pno_internal"
-    ]
+assemble_tests_cleaned = ${assemble_tests_config} {
     cleanup-tasks = ["clean"]
     iterations = 2
 }
 
-assemble_tests_abi_change_LambdaFactoryTest = ${base_config} {
-    tasks = [":test:test"]
-    gradle-args = ${base_config.gradle-args} [
-        "-I", "tools/gradle_benchmark_test_skipper.gradle.kts",
-        "-Pno_internal"
-    ]
+assemble_tests_abi_change_LambdaFactoryTest = ${assemble_tests_config} {
     apply-abi-change-to = ["src/test/java8/desugar/com/android/tools/r8/desugar/lambdas/LambdaFactoryTest.java"]
     iterations = 2
 }
