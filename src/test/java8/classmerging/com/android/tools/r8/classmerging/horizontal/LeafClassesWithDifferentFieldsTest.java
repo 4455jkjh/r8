@@ -122,6 +122,7 @@ public class LeafClassesWithDifferentFieldsTest extends HorizontalClassMergingTe
 
     private final char c;
 
+    @NeverInline
     public D(char c) {
       this.c = c;
     }

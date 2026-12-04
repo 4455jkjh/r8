@@ -947,6 +947,10 @@ public class Inliner {
         return this;
       }
 
+      public boolean hasStoreStoreFenceCauses() {
+        return shouldEnsureStoreStoreFenceCauses != null;
+      }
+
       Builder setTarget(ProgramMethod target) {
         this.target = target;
         return this;

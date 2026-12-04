@@ -2036,7 +2036,7 @@ public class InternalOptions implements GlobalKeepInfoConfiguration {
     public boolean enableSimpleInliningInstructionLimitIncrement = true;
 
     public int[] multiCallerInliningInstructionLimits =
-        new int[] {Integer.MAX_VALUE, 28, 16, 12, 10, 9, 8, 7, 7, 6, 6, 6};
+        new int[] {Integer.MAX_VALUE, 32, 18, 14, 12, 10, 9, 8, 8, 7, 7, 6};
 
     // This defines how many instructions of inlinees we can inlinee overall.
     public int inliningInstructionAllowance = 1500;
@@ -2082,10 +2082,9 @@ public class InternalOptions implements GlobalKeepInfoConfiguration {
       if (simpleInliningInstructionLimit >= 0) {
         return simpleInliningInstructionLimit;
       }
-      // Allow 4 instructions when using LIR regardless of backend.
-      // TODO(b/288226522): We should reevaluate this for size and other inputs as it regresses
-      //  compared to DEX code with limit 5 for tivi. This is set to 5 to avoid discard errors
-      //  in chrome. Using 5 also improves size for chrome compared to a lower value.
+      if (options.isGeneratingDex()) {
+        return 7;
+      }
       return 5;
     }
 

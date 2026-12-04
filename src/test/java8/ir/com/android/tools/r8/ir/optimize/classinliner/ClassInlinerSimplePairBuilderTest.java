@@ -81,7 +81,10 @@ public class ClassInlinerSimplePairBuilderTest extends ClassInlinerTestBase {
     ClassSubject clazz = inspector.clazz(TestClass.class);
     assertThat(inspector.clazz(PairBuilder.class), not(isPresent()));
 
-    Set<String> expected = ImmutableSet.of(StringBuilder.class.getTypeName());
+    Set<String> expected =
+        parameters.isCfRuntime()
+            ? ImmutableSet.of(StringBuilder.class.getTypeName())
+            : ImmutableSet.of();
     assertEquals(expected, collectTypes(clazz.uniqueMethodWithOriginalName("testSimpleBuilder1")));
     assertEquals(expected, collectTypes(clazz.uniqueMethodWithOriginalName("testSimpleBuilder2")));
     assertEquals(expected, collectTypes(clazz.uniqueMethodWithOriginalName("testSimpleBuilder3")));
