@@ -78,17 +78,21 @@ public class SdkIntMemberValuePropagationTest extends TestBase {
   @Parameterized.Parameters(name = "{0}, rule: {1}")
   public static List<Object[]> data() {
     return buildParameters(
-        getTestParameters().withDexRuntimesAndAllApiLevels().build(), Rule.values());
+        getTestParameters()
+            .withDexRuntimesAndAllApiLevels()
+            // SDK_INT field is introduced in API level D.
+            .withApiLevel(AndroidApiLevel.D)
+            .build(),
+        Rule.values());
   }
 
   @Test
   public void testD8() throws Exception {
-    assumeTrue(rule.getRule().equals(""));
-    testForD8()
+    assumeTrue(rule.getRule().isEmpty());
+    testForD8(parameters)
         .addProgramClassFileData(getTransformedMainClass())
         .addLibraryClassFileData(getTransformedBuildVERSIONClass())
         .addLibraryFiles(parameters.getDefaultRuntimeLibrary())
-        .setMinApi(parameters)
         .setMode(RELEASE)
         .compile()
         .inspect(inspector -> verifyOutput(inspector, Compiler.D8))
@@ -99,13 +103,12 @@ public class SdkIntMemberValuePropagationTest extends TestBase {
 
   @Test
   public void testR8() throws Exception {
-    testForR8(parameters.getBackend())
+    testForR8(parameters)
         .addProgramClassFileData(getTransformedMainClass())
         .addKeepMainRule(Main.class)
         .addKeepRules(rule.getRule())
         .addLibraryClassFileData(getTransformedBuildVERSIONClass())
         .addLibraryFiles(parameters.getDefaultRuntimeLibrary())
-        .setMinApi(parameters)
         .compile()
         .inspect(inspector -> verifyOutput(inspector, Compiler.R8))
         .addRunClasspathClassFileData(getTransformedBuildVERSIONClass())
@@ -117,7 +120,7 @@ public class SdkIntMemberValuePropagationTest extends TestBase {
     if (compiler == Compiler.D8) {
       return parameters.getApiLevel().isLessThan(AndroidApiLevel.N) ? "<N" : ">=N";
     } else {
-      if (rule.getRule().equals("")) {
+      if (rule.getRule().isEmpty()) {
         if (parameters.isDexRuntime()) {
           return getExpectedOutput(Compiler.D8);
         }
@@ -153,7 +156,7 @@ public class SdkIntMemberValuePropagationTest extends TestBase {
         mainSubject
             .streamInstructions()
             .anyMatch(x -> x.isStaticGet() && x.getField().getName().toString().equals("SDK_INT"));
-    if (compiler == Compiler.D8 || rule.getRule().equals("")) {
+    if (compiler == Compiler.D8 || rule.getRule().isEmpty()) {
       assertEquals(
           parameters.isCfRuntime() || parameters.getApiLevel().isLessThan(AndroidApiLevel.N),
           hasIf);
@@ -162,7 +165,10 @@ public class SdkIntMemberValuePropagationTest extends TestBase {
           readsMinSdkField);
     } else {
       assertFalse(hasIf);
-      assertEquals(rule.getRule().startsWith("-assumevalues"), readsMinSdkField);
+      assertEquals(
+          rule.getRule().startsWith("-assumevalues")
+              || parameters.getApiLevel().isLessThan(AndroidApiLevel.D),
+          readsMinSdkField);
     }
   }
 

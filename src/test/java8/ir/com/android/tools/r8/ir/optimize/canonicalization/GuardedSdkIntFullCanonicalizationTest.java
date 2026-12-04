@@ -49,13 +49,7 @@ public class GuardedSdkIntFullCanonicalizationTest extends TestBase {
         .compile()
         .addRunClasspathClassFileData(getTransformedRuntimeBuildVersionClass())
         .run(parameters.getRuntime(), Main.class)
-        .applyIf(
-            parameters.getApiLevel().isLessThan(AndroidApiLevel.BAKLAVA),
-            // TODO(b/593084631): ConstantCanonicalizer hoists the guarded
-            //  Build.VERSION.SDK_INT_FULL read into the entry block when marked side-effect-free,
-            //  causing NoSuchFieldError on API < 36. Should succeed with output lines "middle".
-            rr -> rr.assertFailureWithErrorThatThrows(NoSuchFieldError.class),
-            rr -> rr.assertSuccessWithOutputLines(getExpectedOutput()));
+        .assertSuccessWithOutputLines(getExpectedOutput());
   }
 
   @Test

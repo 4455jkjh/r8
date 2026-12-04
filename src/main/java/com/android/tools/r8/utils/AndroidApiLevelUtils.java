@@ -14,6 +14,7 @@ import com.android.tools.r8.graph.AppView;
 import com.android.tools.r8.graph.ClassResolutionResult;
 import com.android.tools.r8.graph.Definition;
 import com.android.tools.r8.graph.DexClass;
+import com.android.tools.r8.graph.DexClassAndField;
 import com.android.tools.r8.graph.DexEncodedMethod;
 import com.android.tools.r8.graph.DexItemFactory;
 import com.android.tools.r8.graph.DexMember;
@@ -174,6 +175,12 @@ public class AndroidApiLevelUtils {
       return false;
     }
     return apiLevelOfOriginal.max(apiLevel).isLessThanOrEqualTo(options.getMinApiLevel()).isTrue();
+  }
+
+  public static boolean isApiSafeForReference(DexClassAndField field, AppView<?> appView) {
+    return field.getHolder().isResolvable(appView)
+        && isApiSafeForReference(field.getType(), appView)
+        && (!field.isLibraryField() || isApiSafeForReference((LibraryDefinition) field, appView));
   }
 
   public static boolean isApiSafeForReference(DexType type, AppView<?> appView) {
