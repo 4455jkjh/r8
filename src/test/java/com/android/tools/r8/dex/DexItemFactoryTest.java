@@ -7,6 +7,7 @@ package com.android.tools.r8.dex;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNotEquals;
+import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertSame;
 import static org.junit.Assert.assertTrue;
@@ -18,9 +19,17 @@ import com.android.tools.r8.graph.DexItem;
 import com.android.tools.r8.graph.DexItemFactory;
 import com.android.tools.r8.graph.DexString;
 import com.android.tools.r8.graph.DexType;
+import it.unimi.dsi.fastutil.objects.ReferenceOpenHashSet;
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.Collection;
 import java.util.List;
+import java.util.Set;
+import java.util.concurrent.CyclicBarrier;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
+import java.util.concurrent.TimeUnit;
 import org.junit.Test;
 import org.junit.runner.RunWith;
 import org.junit.runners.Parameterized;
@@ -153,5 +162,260 @@ public class DexItemFactoryTest extends TestBase {
     }
     assertSame(s1, factory1.createString("Lfoo/Bar;"));
     assertSame(t1, factory1.lookupType(s1));
+  }
+
+  @FunctionalInterface
+  private interface ConcurrentWorker {
+    void run(int threadIndex) throws Exception;
+  }
+
+  private static void runConcurrently(int threadCount, ConcurrentWorker worker) throws Exception {
+    ExecutorService executor = Executors.newFixedThreadPool(threadCount);
+    CyclicBarrier startBarrier = new CyclicBarrier(threadCount);
+    List<Future<?>> futures = new ArrayList<>(threadCount);
+    try {
+      for (int t = 0; t < threadCount; t++) {
+        int threadIndex = t;
+        futures.add(
+            executor.submit(
+                () -> {
+                  startBarrier.await(30, TimeUnit.SECONDS);
+                  worker.run(threadIndex);
+                  return null;
+                }));
+      }
+      for (Future<?> future : futures) {
+        future.get(60, TimeUnit.SECONDS);
+      }
+    } finally {
+      executor.shutdownNow();
+    }
+  }
+
+  @Test
+  public void concurrentStringCreationAndRehashing() throws Exception {
+    DexItemFactory factory = new DexItemFactory();
+    int threadCount = 8;
+    int asciiCount = 4096;
+    int utf8Count = 256;
+    int nulCount = 64;
+    List<String> inputList = new ArrayList<>(asciiCount + utf8Count + nulCount + 2);
+    for (int i = 0; i < asciiCount; i++) {
+      inputList.add("Lcom/example/ConcurrentString" + i + ";");
+    }
+    for (int i = 0; i < utf8Count; i++) {
+      inputList.add("\u00e6\u00f8\u00e5_" + i);
+    }
+    for (int i = 0; i < nulCount; i++) {
+      inputList.add("a\u0000b_" + i);
+    }
+    inputList.add("SfaNaFg");
+    inputList.add("");
+
+    int totalCount = inputList.size();
+    String[] inputs = inputList.toArray(new String[0]);
+    byte[][] encodedInputs = new byte[totalCount][];
+    for (int i = 0; i < totalCount; i++) {
+      encodedInputs[i] = DexString.encodeToMutf8(inputs[i]);
+    }
+
+    DexString[][] results = new DexString[threadCount][totalCount];
+    runConcurrently(
+        threadCount,
+        threadIndex -> {
+          boolean sameKeyRacers = threadIndex < threadCount / 2;
+          int strideOffset =
+              sameKeyRacers ? 0 : (threadIndex * (totalCount / threadCount)) % totalCount;
+          boolean reverseOrder = !sameKeyRacers && (threadIndex & 1) == 1;
+          boolean useEncodedOverload = (threadIndex & 1) == 1;
+          for (int step = 0; step < totalCount; step++) {
+            int idx =
+                reverseOrder
+                    ? (totalCount - 1 - ((strideOffset + step) % totalCount))
+                    : ((strideOffset + step) % totalCount);
+            DexString created =
+                useEncodedOverload
+                    ? factory.createString(inputs[idx].length(), encodedInputs[idx])
+                    : factory.createString(inputs[idx]);
+            assertNotNull(created);
+            assertSame(created, factory.lookupString(inputs[idx]));
+            results[threadIndex][idx] = created;
+          }
+        });
+
+    Set<DexString> distinct = new ReferenceOpenHashSet<>();
+    for (int i = 0; i < totalCount; i++) {
+      DexString canonical = results[0][i];
+      assertNotNull(canonical);
+      assertTrue(distinct.add(canonical));
+      for (int t = 1; t < threadCount; t++) {
+        assertSame(canonical, results[t][i]);
+      }
+      assertSame(canonical, factory.lookupString(inputs[i]));
+      assertSame(canonical, factory.createString(inputs[i]));
+      assertSame(canonical, factory.createString(inputs[i].length(), encodedInputs[i]));
+    }
+  }
+
+  @Test
+  public void concurrentStringHashCollisionChainsAndRehashing() throws Exception {
+    DexItemFactory factory = new DexItemFactory();
+    int chunks = 7;
+    int totalColliding = 1 << chunks;
+    String[] all = new String[totalColliding];
+    byte[][] encodedAll = new byte[totalColliding][];
+    int expectedHash = 0;
+    for (int mask = 0; mask < totalColliding; mask++) {
+      StringBuilder sb = new StringBuilder(1 + chunks * 2 + 1);
+      sb.append('L');
+      for (int bit = 0; bit < chunks; bit++) {
+        sb.append(((mask >> bit) & 1) == 0 ? "Aa" : "BB");
+      }
+      sb.append(';');
+      String value = sb.toString();
+      all[mask] = value;
+      encodedAll[mask] = DexString.encodeToMutf8(value);
+      int byteHash = Arrays.hashCode(encodedAll[mask]);
+      int asciiHash = DexString.tryComputeAsciiMutf8Hash(value);
+      assertEquals(byteHash, asciiHash);
+      assertNotEquals(DexString.NON_ASCII_MUTF8_HASH, asciiHash);
+      if (mask == 0) {
+        expectedHash = asciiHash;
+      } else {
+        assertEquals(expectedHash, asciiHash);
+      }
+    }
+
+    int presentCount = totalColliding / 2;
+    String[] present = Arrays.copyOfRange(all, 0, presentCount);
+    byte[][] encodedPresent = Arrays.copyOfRange(encodedAll, 0, presentCount);
+    String[] absent = Arrays.copyOfRange(all, presentCount, totalColliding);
+
+    int threadCount = 8;
+    DexString[][] results = new DexString[threadCount][presentCount];
+    runConcurrently(
+        threadCount,
+        threadIndex -> {
+          boolean sameKeyRacers = threadIndex < threadCount / 2;
+          int strideOffset =
+              sameKeyRacers ? 0 : (threadIndex * (presentCount / threadCount)) % presentCount;
+          boolean reverseOrder = !sameKeyRacers && (threadIndex & 1) == 1;
+          boolean useEncodedOverload = (threadIndex & 1) == 1;
+          for (int step = 0; step < presentCount; step++) {
+            int idx =
+                reverseOrder
+                    ? (presentCount - 1 - ((strideOffset + step) % presentCount))
+                    : ((strideOffset + step) % presentCount);
+            DexString created =
+                useEncodedOverload
+                    ? factory.createString(present[idx].length(), encodedPresent[idx])
+                    : factory.createString(present[idx]);
+            assertNotNull(created);
+            assertSame(created, factory.lookupString(present[idx]));
+            assertNull(factory.lookupString(absent[idx]));
+            results[threadIndex][idx] = created;
+          }
+        });
+
+    Set<DexString> distinct = new ReferenceOpenHashSet<>();
+    for (int i = 0; i < presentCount; i++) {
+      DexString canonical = results[0][i];
+      assertNotNull(canonical);
+      assertTrue(distinct.add(canonical));
+      for (int t = 1; t < threadCount; t++) {
+        assertSame(canonical, results[t][i]);
+      }
+      assertSame(canonical, factory.lookupString(present[i]));
+      assertNull(factory.lookupString(absent[i]));
+    }
+  }
+
+  @Test
+  public void concurrentTypeCreationNestedArraysRehashingAndGetTypes() throws Exception {
+    DexItemFactory factory = new DexItemFactory();
+    int threadCount = 8;
+    int baseClassCount = 1024;
+    String[] prefixes = new String[] {"", "[", "[[", "[[[", "[[[["};
+    int depthCount = prefixes.length;
+    String[][] descriptors = new String[baseClassCount][depthCount];
+    DexString[] absentDescriptors = new DexString[baseClassCount];
+    for (int i = 0; i < baseClassCount; i++) {
+      String base = "Lpkg/ConcurrentType" + i + ";";
+      for (int d = 0; d < depthCount; d++) {
+        descriptors[i][d] = prefixes[d] + base;
+      }
+      absentDescriptors[i] = factory.createString("Lpkg/AbsentConcurrentType" + i + ";");
+    }
+
+    Collection<DexType> initialTypesCollection = factory.getTypes();
+    Set<DexType> initialTypes = new ReferenceOpenHashSet<>(initialTypesCollection);
+    assertEquals(initialTypesCollection.size(), initialTypes.size());
+    assertTrue(initialTypes.contains(factory.objectType));
+    assertTrue(initialTypes.contains(factory.stringType));
+    assertTrue(initialTypes.contains(factory.intType));
+
+    DexType[][][] results = new DexType[threadCount][baseClassCount][depthCount];
+    runConcurrently(
+        threadCount,
+        threadIndex -> {
+          boolean sameKeyRacers = threadIndex < threadCount / 2;
+          int strideOffset =
+              sameKeyRacers ? 0 : (threadIndex * (baseClassCount / threadCount)) % baseClassCount;
+          boolean reverseOrder = !sameKeyRacers && (threadIndex & 1) == 1;
+          boolean bottomUp = (threadIndex & 1) == 1;
+          for (int step = 0; step < baseClassCount; step++) {
+            int i =
+                reverseOrder
+                    ? (baseClassCount - 1 - ((strideOffset + step) % baseClassCount))
+                    : ((strideOffset + step) % baseClassCount);
+            assertNull(factory.lookupType(absentDescriptors[i]));
+            for (int dStep = 0; dStep < depthCount; dStep++) {
+              // Even threads insert top-down (4 -> 0) to trigger recursive element creation across
+              // stripes; odd threads insert bottom-up (0 -> 4).
+              int d = bottomUp ? dStep : (depthCount - 1 - dStep);
+              String descriptor = descriptors[i][d];
+              DexType type =
+                  bottomUp
+                      ? factory.createType(factory.createString(descriptor))
+                      : factory.createType(descriptor);
+              assertNotNull(type);
+              assertSame(type, factory.lookupType(type.descriptor));
+              results[threadIndex][i][d] = type;
+            }
+          }
+        });
+
+    Set<DexType> distinct = new ReferenceOpenHashSet<>();
+    for (int i = 0; i < baseClassCount; i++) {
+      for (int d = 0; d < depthCount; d++) {
+        DexType canonical = results[0][i][d];
+        assertNotNull(canonical);
+        assertTrue(distinct.add(canonical));
+        for (int t = 1; t < threadCount; t++) {
+          assertSame(canonical, results[t][i][d]);
+        }
+        if (d > 0) {
+          assertTrue(canonical.isArrayType());
+          assertEquals(d, canonical.getArrayTypeDimensions());
+          assertSame(results[0][i][d - 1], canonical.getArrayElementType());
+          assertSame(canonical, results[0][i][0].toArrayType(factory, d));
+        }
+      }
+    }
+
+    Collection<DexType> allTypes = factory.getTypes();
+    Set<DexType> collected = new ReferenceOpenHashSet<>();
+    for (DexType type : allTypes) {
+      assertTrue(collected.add(type));
+    }
+    assertEquals(initialTypes.size() + baseClassCount * depthCount, collected.size());
+    assertTrue(collected.containsAll(initialTypes));
+    for (int i = 0; i < baseClassCount; i++) {
+      assertNull(factory.lookupType(absentDescriptors[i]));
+      for (int d = 0; d < depthCount; d++) {
+        assertFalse(initialTypes.contains(results[0][i][d]));
+        assertTrue(collected.contains(results[0][i][d]));
+      }
+    }
   }
 }

@@ -103,7 +103,7 @@ public class RelocatorMapping {
     factory.commitPendingItems();
     Map<DexType, DexString> typeMappings = new ConcurrentHashMap<>();
     ThreadUtils.processItemsThatMatches(
-        factory.getCommittedTypes(),
+        factory.getTypes(),
         DexType::isClassType,
         (type, threadTiming) ->
             computeTypeMapping(type, factory, typeMappings, packageMappingForResourceRewriting),

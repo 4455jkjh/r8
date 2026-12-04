@@ -5,142 +5,156 @@ package com.android.tools.r8.graph;
 
 import it.unimi.dsi.fastutil.HashCommon;
 import java.util.Arrays;
-import java.util.Map;
+import java.util.concurrent.atomic.AtomicReferenceArray;
+import java.util.function.BiPredicate;
 
 /**
- * Flat open-addressed hash table for committed {@link DexString} instances.
+ * Striped concurrent open-addressed hash table for canonical {@link DexString} instances.
  *
- * <p>Compared to storing committed strings in a {@code Map<DexStringCanonicalizationKey,
- * DexString>}, this avoids retaining a {@link DexStringCanonicalizationKey} wrapper and map entry
- * node per committed string, and allows probing directly with a raw MUTF-8 {@code byte[]} or an
- * ASCII {@link String} ({@link #getAscii}) without allocating a key object or encoding an ASCII
- * {@link String} to {@code byte[]} on lookups.
+ * <p>All canonical strings live in 64 independently synchronized open-addressed stripes supporting
+ * lock-free zero-allocation ASCII lookups ({@link #get}) and immediate cross-thread visibility
+ * without canonicalization key wrappers or pending-to-committed migration.
  */
-final class DexStringStorage {
+final class DexStringStorage extends DexItemStorageBase<DexString, DexStringStorage.Table> {
 
-  private static final int INITIAL_CAPACITY = 16;
-  private static final float LOAD_FACTOR = 0.75f;
+  static final class Table {
+    final AtomicReferenceArray<DexString> items;
+    // Caches each entry's MUTF-8 content hash (Arrays.hashCode(item.content)) alongside its slot.
+    // DexString uses identity hashCode(), so caching the content hash here avoids scanning
+    // item.content byte arrays on probe collisions and during per-stripe rehashing.
+    final int[] hashes;
 
-  private DexString[] items = new DexString[INITIAL_CAPACITY];
-  private int[] hashes = new int[INITIAL_CAPACITY];
-  // The table capacity is always a power of two, so capacity - 1 is a bitmask of all ones in the
-  // low bits and masking with it keeps indices within bounds.
-  private int mask = INITIAL_CAPACITY - 1;
-  private int count = 0;
-  private int maxFill = computeMaxFill(INITIAL_CAPACITY);
-
-  private static int computeMaxFill(int capacity) {
-    return Math.min((int) (capacity * LOAD_FACTOR), capacity - 1);
+    Table(int capacity) {
+      items = new AtomicReferenceArray<>(capacity);
+      hashes = new int[capacity];
+    }
   }
 
-  private static int firstIndex(int hash, int mask) {
-    // HashCommon#mix scrambles the 32-bit hash (multiplying by the Fibonacci hashing constant
-    // 0x9E3779B9 and XOR-folding the upper 16 bits into the lower 16 bits) so poorly distributed
-    // low bits do not cluster when masked into a power-of-two table.
-    return HashCommon.mix(hash) & mask;
+  DexStringStorage() {
+    super(Table::new);
   }
 
-  DexString get(byte[] content, int contentHash) {
-    DexString[] tableItems = this.items;
-    int[] tableHashes = this.hashes;
-    int tableMask = this.mask;
-    int pos = firstIndex(contentHash, tableMask);
+  @Override
+  AtomicReferenceArray<DexString> getItems(Table table) {
+    return table.items;
+  }
+
+  @Override
+  int getItemHash(Table table, int index, DexString item) {
+    return table.hashes[index];
+  }
+
+  @Override
+  void setEntry(Table table, int index, DexString item, int hash) {
+    // Write hashes[index] before the volatile set() so readers observing items.get(index) != null
+    // see the matching hash and live inserts remain linearizable.
+    table.hashes[index] = hash;
+    table.items.set(index, item);
+  }
+
+  @Override
+  void setEntryLazy(Table table, int index, DexString item, int hash) {
+    table.hashes[index] = hash;
+    table.items.lazySet(index, item);
+  }
+
+  DexString get(String source) {
+    int asciiHash = DexString.tryComputeAsciiMutf8Hash(source);
+    if (asciiHash != DexString.NON_ASCII_MUTF8_HASH) {
+      return getAscii(source, asciiHash);
+    }
+    return get(DexString.encodeToMutf8(source));
+  }
+
+  private DexString get(byte[] content) {
+    return get(content, Arrays.hashCode(content));
+  }
+
+  private DexString get(byte[] content, int hash) {
+    int mix = HashCommon.mix(hash);
+    return probe(stripeFor(mix).table, hash, mix, content, DexStringStorage::equalsContent);
+  }
+
+  private DexString getAscii(String source, int hash) {
+    int mix = HashCommon.mix(hash);
+    return probe(stripeFor(mix).table, hash, mix, source, DexString::isEqualToAscii);
+  }
+
+  DexString getOrCreate(int size, byte[] content) {
+    return getOrCreate(size, content, Arrays.hashCode(content));
+  }
+
+  private DexString getOrCreate(int size, byte[] content, int hash) {
+    int mix = HashCommon.mix(hash);
+    Stripe<Table> stripe = stripeFor(mix);
+    DexString existing = probe(stripe.table, hash, mix, content, DexStringStorage::equalsContent);
+    if (existing != null) {
+      return existing;
+    }
+    return insertAfterMiss(stripe, hash, mix, content, size);
+  }
+
+  DexString getOrCreate(String source) {
+    int asciiHash = DexString.tryComputeAsciiMutf8Hash(source);
+    if (asciiHash != DexString.NON_ASCII_MUTF8_HASH) {
+      return getOrCreateAscii(source, asciiHash);
+    }
+    return getOrCreate(source.length(), DexString.encodeToMutf8(source));
+  }
+
+  private DexString getOrCreateAscii(String source, int hash) {
+    int mix = HashCommon.mix(hash);
+    Stripe<Table> stripe = stripeFor(mix);
+    DexString existing = probe(stripe.table, hash, mix, source, DexString::isEqualToAscii);
+    if (existing != null) {
+      return existing;
+    }
+    return insertAfterMiss(
+        stripe, hash, mix, DexString.encodeAsciiToMutf8(source), source.length());
+  }
+
+  private DexString insertAfterMiss(
+      Stripe<Table> stripe, int hash, int mix, byte[] content, int size) {
+    synchronized (stripe) {
+      Table table = stripe.table;
+      AtomicReferenceArray<DexString> items = table.items;
+      int[] hashes = table.hashes;
+      int mask = hashes.length - 1;
+      int pos = mix & mask;
+      while (true) {
+        DexString current = items.get(pos);
+        if (current == null) {
+          DexString candidate = new DexString(size, content);
+          insertAtEmptySlot(stripe, table, pos, candidate, hash, mix);
+          return candidate;
+        }
+        if (hashes[pos] == hash && Arrays.equals(current.content, content)) {
+          return current;
+        }
+        pos = (pos + 1) & mask;
+      }
+    }
+  }
+
+  private static <K> DexString probe(
+      Table table, int hash, int mix, K key, BiPredicate<DexString, K> matcher) {
+    AtomicReferenceArray<DexString> items = table.items;
+    int[] hashes = table.hashes;
+    int mask = hashes.length - 1;
+    int pos = mix & mask;
     while (true) {
-      DexString existing = tableItems[pos];
+      DexString existing = items.get(pos);
       if (existing == null) {
         return null;
       }
-      if (tableHashes[pos] == contentHash && Arrays.equals(existing.content, content)) {
+      if (hashes[pos] == hash && matcher.test(existing, key)) {
         return existing;
       }
-      pos = (pos + 1) & tableMask;
+      pos = (pos + 1) & mask;
     }
   }
 
-  DexString getAscii(String source, int contentHash) {
-    DexString[] tableItems = this.items;
-    int[] tableHashes = this.hashes;
-    int tableMask = this.mask;
-    int pos = firstIndex(contentHash, tableMask);
-    while (true) {
-      DexString existing = tableItems[pos];
-      if (existing == null) {
-        return null;
-      }
-      if (tableHashes[pos] == contentHash && existing.isEqualToAscii(source)) {
-        return existing;
-      }
-      pos = (pos + 1) & tableMask;
-    }
-  }
-
-  void commit(Map<DexStringCanonicalizationKey, DexString> pending) {
-    int pendingSize = pending.size();
-    if (pendingSize == 0) {
-      return;
-    }
-    int requiredCount = count + pendingSize;
-    if (requiredCount > maxFill) {
-      int newCapacity =
-          Math.max(INITIAL_CAPACITY, HashCommon.arraySize(requiredCount, LOAD_FACTOR));
-      while (computeMaxFill(newCapacity) < requiredCount) {
-        newCapacity <<= 1;
-      }
-      rehash(newCapacity);
-    }
-    for (Map.Entry<DexStringCanonicalizationKey, DexString> entry : pending.entrySet()) {
-      put(entry.getValue(), entry.getKey().getHash());
-    }
-    pending.clear();
-  }
-
-  private void put(DexString value, int valueHash) {
-    if (count >= maxFill) {
-      rehash(items.length << 1);
-    }
-    DexString[] tableItems = this.items;
-    int[] tableHashes = this.hashes;
-    int tableMask = this.mask;
-    int pos = firstIndex(valueHash, tableMask);
-    while (true) {
-      DexString existing = tableItems[pos];
-      if (existing == null) {
-        tableItems[pos] = value;
-        tableHashes[pos] = valueHash;
-        count++;
-        return;
-      }
-      if (existing.isIdenticalTo(value)
-          || (tableHashes[pos] == valueHash && Arrays.equals(existing.content, value.content))) {
-        return;
-      }
-      pos = (pos + 1) & tableMask;
-    }
-  }
-
-  private void rehash(int newCapacity) {
-    assert Integer.bitCount(newCapacity) == 1;
-    DexString[] newItems = new DexString[newCapacity];
-    int[] newHashes = new int[newCapacity];
-    int newMask = newCapacity - 1;
-    DexString[] oldItems = this.items;
-    int[] oldHashes = this.hashes;
-    for (int i = 0; i < oldItems.length; i++) {
-      DexString item = oldItems[i];
-      if (item == null) {
-        continue;
-      }
-      int itemHash = oldHashes[i];
-      int pos = firstIndex(itemHash, newMask);
-      while (newItems[pos] != null) {
-        pos = (pos + 1) & newMask;
-      }
-      newItems[pos] = item;
-      newHashes[pos] = itemHash;
-    }
-    this.items = newItems;
-    this.hashes = newHashes;
-    this.mask = newMask;
-    this.maxFill = computeMaxFill(newCapacity);
+  private static boolean equalsContent(DexString existing, byte[] content) {
+    return Arrays.equals(existing.content, content);
   }
 }

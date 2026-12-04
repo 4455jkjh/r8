@@ -95,11 +95,9 @@ public class DexItemFactory {
   private Map<DexMethodHandle, DexMethodHandle> methodHandles = new ConcurrentHashMap<>();
   private Map<DexMethodHandle, DexMethodHandle> committedMethodHandles = new HashMap<>();
 
-  private final Map<DexStringCanonicalizationKey, DexString> strings = new ConcurrentHashMap<>();
-  private final DexStringStorage committedStrings = new DexStringStorage();
+  private final DexStringStorage strings = new DexStringStorage();
 
-  private final Map<DexString, DexType> types = new ConcurrentHashMap<>();
-  private final Map<DexString, DexType> committedTypes = new IdentityHashMap<>();
+  private final DexTypeStorage types = new DexTypeStorage();
 
   private Map<DexField, DexField> fields = new ConcurrentHashMap<>();
   private Map<DexField, DexField> committedFields = new HashMap<>();
@@ -4593,43 +4591,13 @@ public class DexItemFactory {
   }
 
   public DexString createString(int size, byte[] content) {
-    int hash = Arrays.hashCode(content);
-    DexString committed = committedStrings.get(content, hash);
-    if (committed != null) {
-      return committed;
-    }
-    return getOrCreatePendingString(size, content, hash);
+    assert content != null;
+    return strings.getOrCreate(size, content);
   }
 
   public DexString createString(String source) {
-    int asciiHash = DexString.tryComputeAsciiMutf8Hash(source);
-    if (asciiHash != DexString.NON_ASCII_MUTF8_HASH) {
-      DexString committed = committedStrings.getAscii(source, asciiHash);
-      if (committed != null) {
-        return committed;
-      }
-      return getOrCreatePendingString(
-          source.length(), DexString.encodeAsciiToMutf8(source), asciiHash);
-    }
-    byte[] content = DexString.encodeToMutf8(source);
-    int hash = Arrays.hashCode(content);
-    DexString committed = committedStrings.get(content, hash);
-    if (committed != null) {
-      return committed;
-    }
-    return getOrCreatePendingString(source.length(), content, hash);
-  }
-
-  private DexString getOrCreatePendingString(int size, byte[] content, int hash) {
-    DexStringCanonicalizationKey key = new DexStringCanonicalizationKey(content, hash);
-    DexString pending = strings.get(key);
-    if (pending != null) {
-      return pending;
-    }
-    DexString item = new DexString(size, content);
-    assert !DexItemFactory.isInternalSentinel(item);
-    DexString previous = strings.putIfAbsent(key, item);
-    return previous != null ? previous : item;
+    assert source != null;
+    return strings.getOrCreate(source);
   }
 
   public static String escapeMemberString(String str) {
@@ -4934,22 +4902,8 @@ public class DexItemFactory {
   }
 
   public DexString lookupString(String source) {
-    int asciiHash = DexString.tryComputeAsciiMutf8Hash(source);
-    if (asciiHash != DexString.NON_ASCII_MUTF8_HASH) {
-      DexString committed = committedStrings.getAscii(source, asciiHash);
-      if (committed != null) {
-        return committed;
-      }
-      return strings.get(
-          new DexStringCanonicalizationKey(DexString.encodeAsciiToMutf8(source), asciiHash));
-    }
-    byte[] content = DexString.encodeToMutf8(source);
-    int hash = Arrays.hashCode(content);
-    DexString committed = committedStrings.get(content, hash);
-    if (committed != null) {
-      return committed;
-    }
-    return strings.get(new DexStringCanonicalizationKey(content, hash));
+    assert source != null;
+    return strings.get(source);
   }
 
   // Debugging support to extract marking string.
@@ -5016,19 +4970,7 @@ public class DexItemFactory {
 
   public DexType createType(DexString descriptor) {
     assert descriptor != null;
-    DexType committed = committedTypes.get(descriptor);
-    if (committed != null) {
-      return committed;
-    }
-    DexType pending = types.get(descriptor);
-    if (pending != null) {
-      return pending;
-    }
-    if (descriptor.getFirstByteAsChar() != '[') {
-      return types.computeIfAbsent(descriptor, DexType::new);
-    }
-    DexType elementType = createType(descriptor.toArrayElementDescriptor(this));
-    return types.computeIfAbsent(descriptor, d -> new DexArrayType(d, elementType));
+    return types.getOrCreate(descriptor, this);
   }
 
   public DexType createType(String descriptor) {
@@ -5040,10 +4982,7 @@ public class DexItemFactory {
   }
 
   public DexType lookupType(DexString descriptor) {
-    DexType committed = committedTypes.get(descriptor);
-    if (committed != null) {
-      return committed;
-    }
+    assert descriptor != null;
     return types.get(descriptor);
   }
 
@@ -5292,26 +5231,19 @@ public class DexItemFactory {
     return method.name == classConstructorMethodName;
   }
 
-  public Collection<DexType> getCommittedTypes() {
-    return committedTypes.values();
+  public Collection<DexType> getTypes() {
+    return types.collectAll();
   }
 
   public void commitPendingItems() {
     commitPendingItems(committedMethodHandles, methodHandles);
-    committedStrings.commit(strings);
-    commitPendingItems(committedTypes, types);
     commitPendingItems(committedFields, fields);
     commitPendingItems(committedProtos, protos);
     commitPendingItems(committedMethods, methods);
   }
 
   public int getNumberOfUncommittedItems() {
-    return methodHandles.size()
-        + strings.size()
-        + types.size()
-        + fields.size()
-        + protos.size()
-        + methods.size();
+    return methodHandles.size() + fields.size() + protos.size() + methods.size();
   }
 
   private static <K, V> void commitPendingItems(Map<K, V> committed, Map<K, V> pending) {
