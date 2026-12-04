@@ -63,7 +63,6 @@ GRADLE_TASK_KEEPANNOTOOLS = ':dist:keepAnnoToolsWithRelocatedDeps'
 GRADLE_TASK_KEEPANNOTOOLSLIB = ':dist:keepAnnoToolsLib'
 GRADLE_TASK_TEST = ':test:test'
 GRADLE_TASK_PREPARE_TEST_ARTIFACTS = ':test:prepareTestArtifactsForR8LibWithRelocatedDeps'
-GRADLE_TASK_PREPARE_TEST_ARTIFACTS_NO_DEPS = ':test:prepareTestArtifactsForR8LibNoDeps'
 GRADLE_TASK_PREPARE_TEST_ARTIFACTS_NO_R8LIB = ':test:prepareTestArtifactsNoR8Lib'
 
 R8 = 'r8'

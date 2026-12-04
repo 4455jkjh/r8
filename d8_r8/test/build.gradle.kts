@@ -22,7 +22,6 @@ configure<JacocoPluginExtension> {
 val r8LibArtifactName = "r8lib.jar"
 val r8LibNoDepsArtifactName = "r8lib-exclude-deps.jar"
 val r8LibPartitionMapName = "r8lib.jar_map.zip"
-val r8LibNoDepsPartitionMapName = "r8lib-exclude-deps.jar_map.zip"
 val r8WithRelocatedDepsArtifactName = "r8.jar"
 val processKeepRulesArtifactName = "processkeepruleslib.jar"
 val r8AssistantLibArtifactName = "r8-assistantlib.jar"
@@ -50,6 +49,14 @@ val testbaseTestJarsScope = configurations.dependencyScope("testbaseTestJarsScop
 val testbaseTestJars =
   configurations.resolvable("testbaseTestJars") { extendsFrom(testbaseTestJarsScope.get()) }
 
+val mainDepsJarFilesScope = configurations.dependencyScope("mainDepsJarFilesScope")
+val mainDepsJarFilesConfig =
+  configurations.resolvable("mainDepsJarFilesConfig") { extendsFrom(mainDepsJarFilesScope.get()) }
+val mainProtoJarScope = configurations.dependencyScope("mainProtoJarScope")
+val mainProtoJarConfig =
+  configurations.resolvable("mainProtoJarConfig") { extendsFrom(mainProtoJarScope.get()) }
+val threadingModulesScope = configurations.dependencyScope("threadingModulesScope")
+
 val keepAnnoToolsJarScope = configurations.dependencyScope("keepAnnoToolsJarScope")
 val keepAnnoAndroidXAnnotationsJarScope =
   configurations.dependencyScope("keepAnnoAndroidXAnnotationsJarScope")
@@ -66,6 +73,9 @@ val r8LibTestDeps =
     keepAnnoAndroidXAnnotationsJarScope,
     undesugarerJarScope,
   )
+// Extra classpath jars needed alongside r8lib-exclude-deps.jar when generating keep rules,
+// rewriting tests, and running tests (omits keepanno-tools since swissarmyknife bundles it,
+// and includes proto.jar + threading modules which are excluded from swissarmyknife).
 val r8LibNoDepsTestDeps =
   configurations.resolvableFlavor(
     "r8LibNoDepsTestDeps",
@@ -73,6 +83,8 @@ val r8LibNoDepsTestDeps =
     testDepsJarsScope,
     keepAnnoAndroidXAnnotationsJarScope,
     undesugarerJarScope,
+    mainProtoJarScope,
+    threadingModulesScope,
   )
 val prebuiltR8LibTestDeps =
   files(
@@ -81,13 +93,6 @@ val prebuiltR8LibTestDeps =
     prebuiltKeepAnnoAndroidXAnnotationsJar,
     prebuiltUndesugarerJar,
   )
-
-val mainDepsJarFilesScope = configurations.dependencyScope("mainDepsJarFilesScope")
-val mainDepsJarFilesConfig =
-  configurations.resolvable("mainDepsJarFilesConfig") { extendsFrom(mainDepsJarFilesScope.get()) }
-val mainProtoJarScope = configurations.dependencyScope("mainProtoJarScope")
-val mainProtoJarConfig =
-  configurations.resolvable("mainProtoJarConfig") { extendsFrom(mainProtoJarScope.get()) }
 
 val assistantJarScope = configurations.dependencyScope("assistantJarScope")
 val assistantJarConfig =
@@ -115,6 +120,8 @@ dependencies {
   implementation(project(":threading_blocking"))
   implementation(project(":threading_single_threaded"))
   mainProtoJarScope(project(":dist", "protoJar"))
+  threadingModulesScope(project(":threading_blocking", "threadingModuleJar"))
+  threadingModulesScope(project(":threading_single_threaded", "threadingModuleJar"))
   assistantJarScope(project(":assistant", "assistantJar"))
   r8AssistantLibScope(project(":dist", "r8AssistantLib"))
   keepAnnoToolsJarScope(project(":keepanno", "keepannoToolsJar"))
@@ -249,7 +256,7 @@ tasks {
   val generateKeepRulesForR8LibNoDeps =
     register<SwissArmyKnifeTask>("generateKeepRulesForR8LibNoDeps") {
       generateKeepRulesForR8Lib(
-        files(swissArmyKnifeTask.flatMap { it.archiveFile }, mainProtoJarConfig),
+        files(swissArmyKnifeTask.flatMap { it.archiveFile }),
         files(packageTests.flatMap { it.archiveFile }, packageTestBase.flatMap { it.archiveFile }),
         files(r8LibNoDepsTestDeps),
         "generated-keep-rules-r8lib-exclude-deps.txt",
@@ -361,6 +368,18 @@ tasks {
       )
     }
 
+  val rewriteTestBaseForR8LibNoDeps =
+    register<SwissArmyKnifeTask>("rewriteTestBaseForR8LibNoDeps") {
+      rewriteTestsForR8Lib(
+        assembleR8LibNoDeps.flatMap { it.outputPgMap },
+        swissArmyKnifeTask.flatMap { it.archiveFile },
+        packageTestBase.flatMap { it.archiveFile },
+        files(r8LibNoDepsTestDeps),
+        "r8lib-exclude-deps-testbase-cf.jar",
+        false,
+      )
+    }
+
   val unzipTests =
     register<Sync>("unzipTests") {
       val injected = project.objects.newInstance<InjectedArcOps>()
@@ -408,6 +427,7 @@ tasks {
   fun Test.setupR8LibTestEnvironment(
     testDeps: FileCollection,
     r8LibJar: Provider<RegularFile>,
+    r8RuntimePath: FileCollection,
     unpackedTests: FileCollection,
     rewrittenTestBase: File,
     r8WithRelocatedDepsJar: File,
@@ -435,26 +455,29 @@ tasks {
       processKeepRulesJar,
       usePrebuiltLib,
     )
-    addAsInputAvailableViaSystemProperty("BUILD_PROP_R8_RUNTIME_PATH", r8LibJar, usePrebuiltLib)
+    if (!usePrebuiltLib) {
+      inputs
+        .files(r8RuntimePath)
+        .withPropertyName("BUILD_PROP_R8_RUNTIME_PATH")
+        .withNormalizer(ClasspathNormalizer::class.java)
+    }
+    systemProperty("BUILD_PROP_R8_RUNTIME_PATH", r8RuntimePath.asPath)
     addAsInputAvailableViaSystemProperty("R8_SWISS_ARMY_KNIFE", swissArmyKnifeJar, usePrebuiltLib)
   }
 
   fun Test.testR8Lib(
     r8Lib: TaskProvider<CreateR8LibraryTask>,
     unzipRewrittenTests: TaskProvider<Sync>,
+    rewriteTestBase: TaskProvider<SwissArmyKnifeTask>,
   ) {
     logger.info("NOTE: Number of processors " + Runtime.getRuntime().availableProcessors())
     logger.info("NOTE: Max parallel forks " + maxParallelForks)
     val usePrebuiltLib = project.hasProperty("use_prebuilt_lib")
+    val excludingDepsVariant = r8Lib.name == "assembleR8LibNoDeps"
     if (usePrebuiltLib) {
       val libsDir = getRoot().resolveAll("build", "libs")
-      val excludingDepsVariant = r8Lib.name == "assembleR8LibNoDeps"
-      val r8LibJarFile =
-        libsDir.resolve(if (excludingDepsVariant) r8LibNoDepsArtifactName else r8LibArtifactName)
-      val r8LibPartitionMapFile =
-        libsDir.resolve(
-          if (excludingDepsVariant) r8LibNoDepsPartitionMapName else r8LibPartitionMapName
-        )
+      val r8LibJarFile = libsDir.resolve(r8LibArtifactName)
+      val r8LibPartitionMapFile = libsDir.resolve(r8LibPartitionMapName)
       val r8WithRelocatedDepsJar = libsDir.resolve(r8WithRelocatedDepsArtifactName)
       val processKeepRulesJar = libsDir.resolve(processKeepRulesArtifactName)
       val r8AssistantJar = libsDir.resolve(r8AssistantLibArtifactName)
@@ -464,21 +487,15 @@ tasks {
       val undesugarerJar = prebuiltUndesugarerJar
       val rewrittenTestBaseJar = libsDir.resolve(rewrittenTestBaseArtifactName)
       val r8LibNoDepsJarFile = libsDir.resolve(r8LibNoDepsArtifactName)
-      val unpackedTestsDir =
-        layout.buildDirectory
-          .dir(
-            if (excludingDepsVariant) "unpacked/rewrittentests-r8lib-exclude-deps"
-            else "unpacked/rewrittentests-r8lib"
-          )
-          .get()
-          .asFile
+      val unpackedTestsDir = layout.buildDirectory.dir("unpacked/rewrittentests-r8lib").get().asFile
       val unpackedTestDir = layout.buildDirectory.dir("unpacked/test").get().asFile
       val unpackedTestBaseDir = layout.buildDirectory.dir("unpacked/testbase").get().asFile
 
       doFirst {
         val requiredFiles =
-          mutableListOf(
+          listOf(
             r8LibJarFile,
+            r8LibNoDepsJarFile,
             keepAnnoToolsJar,
             keepAnnoAndroidXAnnotationsJar,
             undesugarerJar,
@@ -488,9 +505,6 @@ tasks {
             r8AssistantJar,
             swissArmyKnifeJar,
           )
-        if (!excludingDepsVariant) {
-          requiredFiles.add(r8LibNoDepsJarFile)
-        }
         for (file in requiredFiles) {
           if (!file.exists()) {
             throw GradleException(
@@ -511,6 +525,7 @@ tasks {
       setupR8LibTestEnvironment(
         testDeps = prebuiltR8LibTestDeps,
         r8LibJar = layout.file(provider { r8LibJarFile }),
+        r8RuntimePath = files(r8LibJarFile),
         unpackedTests = files(unpackedTestsDir),
         rewrittenTestBase = rewrittenTestBaseJar,
         r8WithRelocatedDepsJar = r8WithRelocatedDepsJar,
@@ -527,20 +542,30 @@ tasks {
         r8WithRelocatedDepsTask,
         assembleR8LibNoDeps,
         r8AssistantLibConfig,
-        rewriteTestBaseForR8LibWithRelocatedDeps,
+        rewriteTestBase,
         unzipRewrittenTests,
         unzipTests,
         unzipTestBase,
       )
+      if (excludingDepsVariant) {
+        dependsOn(mainDepsJarFilesConfig, mainProtoJarConfig)
+      }
       val r8LibJar = r8Lib.flatMap { it.outputJar }
       val r8LibPartitionMapFile = r8Lib.flatMap { it.outputPartitionMap }
       val r8WithRelocatedDepsJar = r8WithRelocatedDepsTask.getSingleOutputFile()
+      val r8RuntimePath =
+        if (excludingDepsVariant) {
+          files(r8LibJar, mainDepsJarFilesConfig, mainProtoJarConfig)
+        } else {
+          files(r8LibJar)
+        }
 
       setupR8LibTestEnvironment(
-        testDeps = files(r8LibTestDeps),
+        testDeps = files(if (excludingDepsVariant) r8LibNoDepsTestDeps else r8LibTestDeps),
         r8LibJar = r8LibJar,
+        r8RuntimePath = r8RuntimePath,
         unpackedTests = unzipRewrittenTests.get().getOutputs().getFiles(),
-        rewrittenTestBase = rewriteTestBaseForR8LibWithRelocatedDeps.getSingleOutputFile(),
+        rewrittenTestBase = rewriteTestBase.getSingleOutputFile(),
         r8WithRelocatedDepsJar = r8WithRelocatedDepsJar,
         r8LibPartitionMapFile = r8LibPartitionMapFile.get().asFile,
         testDataLocation = unzipTests.getSingleOutputFile(),
@@ -562,12 +587,20 @@ tasks {
 
   val testR8LibWithRelocatedDeps =
     register<Test>("testR8LibWithRelocatedDeps") {
-      testR8Lib(assembleR8LibWithRelocatedDeps, unzipRewrittenTestsForR8LibWithRelocatedDeps)
+      testR8Lib(
+        assembleR8LibWithRelocatedDeps,
+        unzipRewrittenTestsForR8LibWithRelocatedDeps,
+        rewriteTestBaseForR8LibWithRelocatedDeps,
+      )
     }
 
   val testR8LibNoDeps =
     register<Test>("testR8LibNoDeps") {
-      testR8Lib(assembleR8LibNoDeps, unzipRewrittenTestsForR8LibNoDeps)
+      testR8Lib(
+        assembleR8LibNoDeps,
+        unzipRewrittenTestsForR8LibNoDeps,
+        rewriteTestBaseForR8LibNoDeps,
+      )
     }
 
   val packageStableDriver =
@@ -595,24 +628,6 @@ tasks {
         unzipTestBase,
         r8LibTestDeps,
         packageStableDriver,
-        processKeepRulesLibWithRelocatedDepsTask,
-        r8AssistantLibConfig,
-        swissArmyKnifeTask,
-      )
-    }
-
-  // Prepares all build and test artifacts required to support use_prebuilt_lib for the
-  // excluding-deps variant.
-  val prepareTestArtifactsForR8LibNoDeps =
-    register("prepareTestArtifactsForR8LibNoDeps") {
-      dependsOn(
-        assembleR8LibNoDeps,
-        r8WithRelocatedDepsTask,
-        rewriteTestBaseForR8LibWithRelocatedDeps,
-        unzipRewrittenTestsForR8LibNoDeps,
-        unzipTests,
-        unzipTestBase,
-        r8LibTestDeps,
         processKeepRulesLibWithRelocatedDepsTask,
         r8AssistantLibConfig,
         swissArmyKnifeTask,

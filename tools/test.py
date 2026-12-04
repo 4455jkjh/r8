@@ -489,6 +489,12 @@ def test(options, args):
             'Inconsistent arguments: both --no-r8lib and --r8lib-no-deps specified.'
         )
         exit(1)
+    if options.r8lib_no_deps and (options.use_prebuilt_lib or
+                                  options.compile_only):
+        print(
+            'Unsupported arguments: --use-prebuilt-lib and --compile-only are '
+            'not supported with --r8lib-no-deps.')
+        exit(1)
     if options.with_code_coverage and not options.no_r8lib:
         print('Can not run code coverage on r8lib, please specify --no-r8lib.')
         exit(1)
@@ -518,9 +524,7 @@ def test(options, args):
         gradle_args.append('-Puse_prebuilt_lib=true')
 
     if options.compile_only:
-        if options.r8lib_no_deps:
-            gradle_args.append(utils.GRADLE_TASK_PREPARE_TEST_ARTIFACTS_NO_DEPS)
-        elif not options.no_r8lib:
+        if not options.no_r8lib:
             gradle_args.append(utils.GRADLE_TASK_PREPARE_TEST_ARTIFACTS)
         else:
             gradle_args.append(
