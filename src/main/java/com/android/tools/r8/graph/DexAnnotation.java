@@ -158,7 +158,8 @@ public class DexAnnotation extends DexItem implements StructuralItem<DexAnnotati
   public static boolean alwaysRetainCompileTimeAnnotation(
       DexType annotationType, InternalOptions options) {
     DexItemFactory factory = options.itemFactory;
-    if (annotationType.isIdenticalTo(factory.annotationSynthesizedClass)) {
+    if (annotationType.isIdenticalTo(factory.annotationSynthesizedClass)
+        || annotationType.isIdenticalTo(factory.typeDiscriminator)) {
       return true;
     }
     DexString descriptor = annotationType.getDescriptor();

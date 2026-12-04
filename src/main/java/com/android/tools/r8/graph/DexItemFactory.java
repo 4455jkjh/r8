@@ -952,6 +952,8 @@ public class DexItemFactory {
       createStaticallyKnownType("Lcom/android/tools/r8/annotations/SynthesizedClassV2;");
   public final DexType lambdaMethodAnnotation =
       createStaticallyKnownType(lambdaMethodAnnotationDescriptor);
+  public final DexType typeDiscriminator =
+      createStaticallyKnownType("Ldalvik/annotation/debug/TypeDiscriminator;");
 
   public final String annotationReachabilitySensitiveDesc =
       "Ldalvik/annotation/optimization/ReachabilitySensitive;";
