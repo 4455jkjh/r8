@@ -21,6 +21,7 @@ import com.android.tools.r8.utils.internal.ArrayUtils;
 import com.android.tools.r8.utils.internal.ListUtils;
 import com.android.tools.r8.utils.timing.Timing;
 import com.google.common.base.Predicate;
+import it.unimi.dsi.fastutil.ints.IntArrayList;
 import it.unimi.dsi.fastutil.ints.IntArrays;
 import it.unimi.dsi.fastutil.objects.Reference2IntMap;
 import it.unimi.dsi.fastutil.objects.Reference2IntOpenHashMap;
@@ -47,9 +48,10 @@ import java.util.function.Function;
  *   <li>Each refinement pass concurrently screens active classes across files for beneficial moves
  *       ({@code refCount == 1} savings in source vs {@code refCount == 0} cost in target), orders
  *       candidate classes by descending exclusive item savings, and applies moves with live
- *       reference-count updates. Small or two-file passes run sequentially in place, while larger
- *       multi-file passes process bounded waves with parallel target selection and concurrent
- *       per-(file, item-kind) reference-count updates.
+ *       reference-count updates and immediate neighbor/type cascade. Small or two-file passes run
+ *       sequentially in place, while larger multi-file passes process bounded waves with parallel
+ *       target selection, cascade evaluation, and concurrent per-(file, item-kind) reference-count
+ *       updates.
  * </ol>
  */
 public class DexDistributionRefinement {
@@ -61,8 +63,8 @@ public class DexDistributionRefinement {
   // Maximum candidate count for sequential in-place move application before switching to waves.
   // Lowering this (e.g., to 128) yields no consistent build-speed gain on small/medium apps
   // because wave dispatch/update overhead offsets parallelism on a few hundred candidates, while
-  // batching moves reduces live reference-count precision (e.g., hurting Tivi at default settings
-  // and losing ~12 KB on Signal with 7% legroom). Large multi-file apps exceed 1,024 candidates on
+  // batching moves reduces live cascade precision (e.g., hurting Tivi at default settings and
+  // losing ~12 KB on Signal with 7% legroom). Large multi-file apps exceed 1,024 candidates on
   // every pass and always use waves.
   private static final int SEQUENTIAL_CANDIDATE_THRESHOLD = 1024;
   // Number of primary candidates processed per wave on large multi-file passes.
@@ -85,6 +87,8 @@ public class DexDistributionRefinement {
   private ExpandedClassItems[] allClassItems;
   // Current owning FileRefinementState for each class in allClassItems.
   private FileRefinementState[] classFile;
+  // Maps each program DexType in the partition to its index in allClassItems (-1 if absent).
+  private Reference2IntOpenHashMap<DexType> typeToClassIndex;
 
   private DexDistributionRefinement(
       AppView<?> appView,
@@ -152,6 +156,8 @@ public class DexDistributionRefinement {
     // moves, and populate the flat global arrays directly.
     allClassItems = new ExpandedClassItems[numClasses];
     classFile = new FileRefinementState[numClasses];
+    typeToClassIndex = new Reference2IntOpenHashMap<>(numClasses);
+    typeToClassIndex.defaultReturnValue(-1);
     DexProgramClass[] allClasses = new DexProgramClass[numClasses];
     int[] fileOffsets = new int[fileStates.length + 1];
     int offset = 0;
@@ -161,6 +167,9 @@ public class DexDistributionRefinement {
       Arrays.sort(sorted, Comparator.comparing(DexClass::getType));
       System.arraycopy(sorted, 0, allClasses, offset, sorted.length);
       Arrays.fill(classFile, offset, offset + sorted.length, state);
+      for (int j = 0; j < sorted.length; j++) {
+        typeToClassIndex.put(sorted[j].getType(), offset + j);
+      }
       offset += sorted.length;
       fileOffsets[i + 1] = offset;
     }
@@ -257,7 +266,7 @@ public class DexDistributionRefinement {
 
   // Runs up to `passes` global refinement passes. Each pass screens all active classes in parallel
   // against the initial pass snapshot, sorts candidates by descending savings, and applies moves
-  // with live reference-count updates.
+  // with live reference-count updates and immediate neighbor/type cascade.
   private void runPasses(int passes, ExecutorService executorService, Timing timing)
       throws ExecutionException {
     PassScratch scratch = new PassScratch(allClassItems.length);
@@ -290,15 +299,19 @@ public class DexDistributionRefinement {
               FileRefinementState sourceState = classFile[classId];
               ExpandedClassItems items = allClassItems[classId];
               int savings = countItemsWithReferenceCountOne(items, sourceState);
-              scratch.classSavings[classId] =
-                  hasBeneficialTargetForClass(items, sourceState, savings) ? savings : -1;
+              if (hasBeneficialTargetForClass(items, sourceState, savings)) {
+                scratch.classSavings[classId] = savings;
+                scratch.candidateSources[classId] = sourceState;
+              } else {
+                scratch.classSavings[classId] = -1;
+              }
             }
             threadTiming.end().notifyThreadTimingFinished();
           });
     }
 
     // Phase 2: Order candidates by descending exclusive savings and apply moves with live
-    // reference-count updates.
+    // reference-count updates and immediate neighbor/type cascade.
     boolean changed;
     try (Timing t2 = timing.begin("Move classes to target files")) {
       int numCandidates = 0;
@@ -352,15 +365,18 @@ public class DexDistributionRefinement {
   private boolean applyMovesSequentially(int[] classMoveOrder, int numCandidates) {
     boolean changed = false;
     for (int idx = 0; idx < numCandidates; idx++) {
-      if (tryMoveSingleClass(classMoveOrder[idx])) {
+      int classId = classMoveOrder[idx];
+      FileRefinementState sourceState = classFile[classId];
+      if (tryMoveSingleClass(classId)) {
         changed = true;
+        cascadeFromMovedClass(classId, sourceState);
       }
     }
     return changed;
   }
 
-  // Processes large candidate sets in bounded waves so target evaluation and reference-counter map
-  // updates run concurrently while preserving 64K section limits.
+  // Processes large candidate sets in bounded waves so target evaluation, cascade evaluation, and
+  // reference-counter map updates run concurrently while preserving 64K section limits.
   private boolean applyMovesInWaves(
       int numCandidates, PassScratch scratch, ExecutorService executorService)
       throws ExecutionException {
@@ -368,8 +384,20 @@ public class DexDistributionRefinement {
     for (int waveStart = 0; waveStart < numCandidates; waveStart += WAVE_SIZE) {
       int waveEnd = Math.min(numCandidates, waveStart + WAVE_SIZE);
       evaluateWaveConcurrently(waveStart, waveEnd, scratch, executorService);
-      if (commitAndApplyWave(waveStart, waveEnd, scratch, executorService)) {
+
+      if (commitAndApplyWave(
+          scratch.classMoveOrder, waveStart, waveEnd, scratch, executorService)) {
         changed = true;
+        collectWaveCascadeCandidates(scratch.nextWaveId++, scratch);
+        if (!scratch.cascadeCandidates.isEmpty()) {
+          evaluateCascadeConcurrently(scratch, executorService);
+          commitAndApplyWave(
+              scratch.cascadeCandidates.elements(),
+              0,
+              scratch.cascadeCandidates.size(),
+              scratch,
+              executorService);
+        }
       }
     }
     return changed;
@@ -387,6 +415,12 @@ public class DexDistributionRefinement {
           for (int idx = bucketStart; idx < bucketEnd; idx++) {
             int classId = scratch.classMoveOrder[idx];
             FileRefinementState sourceState = classFile[classId];
+            // Skip classes that an earlier wave's cascade step already moved out of their Phase 1
+            // source file in this pass.
+            if (sourceState != scratch.candidateSources[classId]) {
+              scratch.waveTargets[classId] = null;
+              continue;
+            }
             ExpandedClassItems items = allClassItems[classId];
             int savings = countItemsWithReferenceCountOne(items, sourceState);
             // Evaluate the best target against live reference counts and file capacities (Phase 1
@@ -398,17 +432,17 @@ public class DexDistributionRefinement {
   }
 
   // Sequentially reserves 64K section capacity and updates `classFile` / `classes` sets for valid
-  // moves in `classMoveOrder[waveStart..waveEnd)`, then updates item reference counts concurrently.
+  // moves in `ids[start..end)`, then updates item reference counts concurrently.
   private boolean commitAndApplyWave(
-      int waveStart, int waveEnd, PassScratch scratch, ExecutorService executorService)
+      int[] ids, int start, int end, PassScratch scratch, ExecutorService executorService)
       throws ExecutionException {
+    scratch.movedClasses.clear();
     for (FileRefinementState state : fileStates) {
       state.resetWaveBuffers();
     }
 
-    boolean anyMoved = false;
-    for (int idx = waveStart; idx < waveEnd; idx++) {
-      int classId = scratch.classMoveOrder[idx];
+    for (int idx = start; idx < end; idx++) {
+      int classId = ids[idx];
       FileRefinementState targetState = scratch.waveTargets[classId];
       if (targetState == null) {
         continue;
@@ -426,15 +460,83 @@ public class DexDistributionRefinement {
       assert added;
 
       sourceState.waveRemoved.add(items);
-      anyMoved = true;
+      scratch.movedClasses.add(new MovedClass(classId, sourceState, targetState));
     }
 
-    if (!anyMoved) {
+    if (scratch.movedClasses.isEmpty()) {
       return false;
     }
 
     applyWaveReferenceCounterUpdatesConcurrently(executorService);
     return true;
+  }
+
+  // Collects deduplicated adjacent (+/-2) and referenced program classes in deterministic order for
+  // all classes moved in the current wave, pairing each with the moved class's destination file.
+  private void collectWaveCascadeCandidates(int waveId, PassScratch scratch) {
+    scratch.cascadeCandidates.clear();
+    scratch.cascadeTargetHints.clear();
+    int numClasses = allClassItems.length;
+    for (MovedClass movedClass : scratch.movedClasses) {
+      int movedClassId = movedClass.classId;
+      FileRefinementState sourceState = movedClass.sourceState;
+      FileRefinementState targetState = movedClass.targetState;
+      assert sourceState != targetState;
+      // See `cascadeFromMovedClass` for why +/-2 neighbors capture related peers cheaply.
+      int start = Math.max(0, movedClassId - 2);
+      int end = Math.min(numClasses - 1, movedClassId + 2);
+      for (int neighbor = start; neighbor <= end; neighbor++) {
+        if (neighbor != movedClassId
+            && classFile[neighbor] == sourceState
+            && scratch.lastSeenWaveId[neighbor] != waveId) {
+          scratch.lastSeenWaveId[neighbor] = waveId;
+          scratch.cascadeCandidates.add(neighbor);
+          scratch.cascadeTargetHints.add(targetState);
+        }
+      }
+      // Also reconsider program classes referenced by `movedClassId` that remain in `sourceState`.
+      for (DexType type : allClassItems[movedClassId].getTypesWithDeterministicOrder()) {
+        int referencedClassId = typeToClassIndex.getInt(type);
+        if (referencedClassId >= 0
+            && referencedClassId != movedClassId
+            && classFile[referencedClassId] == sourceState
+            && scratch.lastSeenWaveId[referencedClassId] != waveId) {
+          scratch.lastSeenWaveId[referencedClassId] = waveId;
+          scratch.cascadeCandidates.add(referencedClassId);
+          scratch.cascadeTargetHints.add(targetState);
+        }
+      }
+    }
+  }
+
+  private void evaluateCascadeConcurrently(PassScratch scratch, ExecutorService executorService)
+      throws ExecutionException {
+    processIndexBuckets(
+        0,
+        scratch.cascadeCandidates.size(),
+        TARGET_FILE_BUCKET_SIZE,
+        executorService,
+        (bucketStart, bucketEnd) -> {
+          int[] cascadeIds = scratch.cascadeCandidates.elements();
+          for (int idx = bucketStart; idx < bucketEnd; idx++) {
+            int classId = cascadeIds[idx];
+            FileRefinementState sourceState = classFile[classId];
+            FileRefinementState targetState = scratch.cascadeTargetHints.get(idx);
+            assert targetState != sourceState;
+            assert targetState.active;
+            ExpandedClassItems items = allClassItems[classId];
+            if (targetState.cannotFit(items)) {
+              scratch.waveTargets[classId] = null;
+            } else {
+              int savings = countItemsWithReferenceCountOne(items, sourceState);
+              scratch.waveTargets[classId] =
+                  savings >= 1
+                          && countNewItemsBounded(items, targetState.file, savings - 1) < savings
+                      ? targetState
+                      : null;
+            }
+          }
+        });
   }
 
   // Updates each touched (file, item-kind) Reference2IntOpenHashMap concurrently across the wave's
@@ -492,6 +594,35 @@ public class DexDistributionRefinement {
   // preserve the input order (typically ascending class index) for determinism.
   private static void sortDescendingByScore(int[] order, int count, int[] scores) {
     IntArrays.mergeSort(order, 0, count, (a, b) -> Integer.compare(scores[b], scores[a]));
+  }
+
+  // Immediately reconsiders nearby classes (+/-2 in DexType order) and program classes referenced
+  // by `movedClassId` that remain in `sourceState`. Dropping items from `movedClassId` may leave
+  // those peers as the sole remaining referrer (`refCount == 1`) so they can now move too.
+  //
+  // Because `allClassItems` is sorted in DexType order and `getTypesWithDeterministicOrder()` only
+  // follows outgoing references, checking a small +/-2 neighbor window cheaply catches related
+  // peers without outgoing edges — reverse-direction referrers (e.g., `Outer$1` before `Outer` or
+  // `Foo` before `FooKt`) and non-mutually-referencing sibling classes (`R$*`, `Outer$A`/`Outer$B`,
+  // co-named minifier peers) — without building a reverse-reference index.
+  private void cascadeFromMovedClass(int movedClassId, FileRefinementState sourceState) {
+    int start = Math.max(0, movedClassId - 2);
+    int end = Math.min(allClassItems.length - 1, movedClassId + 2);
+    for (int neighbor = start; neighbor <= end; neighbor++) {
+      if (neighbor != movedClassId && classFile[neighbor] == sourceState) {
+        tryMoveSingleClass(neighbor);
+      }
+    }
+    // Reconsider program classes referenced by `movedClassId` that remain in `sourceState` in
+    // deterministic DexType order.
+    for (DexType type : allClassItems[movedClassId].getTypesWithDeterministicOrder()) {
+      int referencedClassId = typeToClassIndex.getInt(type);
+      if (referencedClassId >= 0
+          && referencedClassId != movedClassId
+          && classFile[referencedClassId] == sourceState) {
+        tryMoveSingleClass(referencedClassId);
+      }
+    }
   }
 
   // Re-evaluates class `classId` against live reference counts and moves it if a strictly
@@ -659,12 +790,29 @@ public class DexDistributionRefinement {
     return currentCost;
   }
 
-  // Reusable per-pass scratch buffers, with wave buffers allocated lazily when needed.
+  // Records a single move applied during a wave to seed immediate cascade candidates.
+  private static final class MovedClass {
+
+    final int classId;
+    final FileRefinementState sourceState;
+    final FileRefinementState targetState;
+
+    MovedClass(int classId, FileRefinementState sourceState, FileRefinementState targetState) {
+      this.classId = classId;
+      this.sourceState = sourceState;
+      this.targetState = targetState;
+    }
+  }
+
+  // Reusable per-pass scratch buffers, with wave/cascade buffers allocated lazily when needed.
   private static final class PassScratch {
 
     // Exclusive item savings in the source file for each class ID (-1 if not a candidate this
     // pass).
     final int[] classSavings;
+    // Phase 1 source file for each candidate class ID, used in wave mode to skip classes already
+    // moved by an earlier wave's cascade step within the same pass.
+    final FileRefinementState[] candidateSources;
     // Candidate class IDs for the current pass, sorted by descending `classSavings`.
     final int[] classMoveOrder;
 
@@ -672,16 +820,33 @@ public class DexDistributionRefinement {
     // allocated on the first wave-mode pass. Every class evaluated in a wave overwrites its own
     // `classId` slot, so stale entries from earlier waves or passes are never read.
     FileRefinementState[] waveTargets;
+    // Last wave ID in which each class ID was queued for cascade (0 if never queued), avoiding
+    // resetting the array across waves and passes.
+    int[] lastSeenWaveId;
+    // Monotonically increasing wave identifier shared across waves and passes (0 means unseen).
+    int nextWaveId = 1;
+    // Classes moved in the current wave commit step, used to seed cascade candidates.
+    List<MovedClass> movedClasses;
+    // Deduplicated class IDs queued for cascade evaluation after the current wave.
+    IntArrayList cascadeCandidates;
+    // Destination file of the triggering moved class for each entry in `cascadeCandidates`.
+    List<FileRefinementState> cascadeTargetHints;
 
     PassScratch(int numClasses) {
       this.classSavings = new int[numClasses];
+      this.candidateSources = new FileRefinementState[numClasses];
       this.classMoveOrder = new int[numClasses];
     }
 
     void ensureWaveBuffers(int numClasses) {
-      if (waveTargets == null) {
-        this.waveTargets = new FileRefinementState[numClasses];
+      if (waveTargets != null) {
+        return;
       }
+      this.waveTargets = new FileRefinementState[numClasses];
+      this.lastSeenWaveId = new int[numClasses];
+      this.movedClasses = new ArrayList<>();
+      this.cascadeCandidates = new IntArrayList();
+      this.cascadeTargetHints = new ArrayList<>();
     }
   }
 

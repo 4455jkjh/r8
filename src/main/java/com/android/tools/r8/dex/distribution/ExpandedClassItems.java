@@ -16,6 +16,7 @@ import com.android.tools.r8.graph.DexString;
 import com.android.tools.r8.graph.DexType;
 import com.android.tools.r8.ir.conversion.LensCodeRewriterUtils;
 import it.unimi.dsi.fastutil.objects.ReferenceOpenHashSet;
+import java.util.Arrays;
 import java.util.HashMap;
 import java.util.Map;
 import java.util.Set;
@@ -53,6 +54,11 @@ final class ExpandedClassItems {
     this.strings = strings;
     this.callSites = callSites;
     this.methodHandles = methodHandles;
+  }
+
+  // Returns the referenced types in deterministic DexType order (sorted during expansion).
+  DexType[] getTypesWithDeterministicOrder() {
+    return types;
   }
 
   static final class ExpandedItemCollector implements IndexedItemCollection {
@@ -102,6 +108,7 @@ final class ExpandedClassItems {
       DexField[] drainedFields = drain(fields, DexField.EMPTY_ARRAY);
       DexMethod[] drainedMethods = drain(methods, DexMethod.EMPTY_ARRAY);
       DexType[] drainedTypes = drain(types, DexType.EMPTY_ARRAY);
+      Arrays.sort(drainedTypes, DexType::compareTo);
       DexProto[] drainedProtos = drain(protos, DexProto.EMPTY_ARRAY);
       DexString[] drainedStrings = drain(strings, DexString.EMPTY_ARRAY);
       DexCallSite[] drainedCallSites = drain(callSites, DexCallSite.EMPTY_ARRAY);
