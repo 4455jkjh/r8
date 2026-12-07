@@ -280,6 +280,7 @@ tasks {
       // TODO(b/294351878): Remove once enum issue is fixed
       File(rootDir, "src/main/keep_r8resourceshrinker.txt"),
     )
+    pgConfigIncludes.from(File(rootDir, "src/main/dontwarn.txt"))
     enableKeepAnnotations = true
     enableHorizontalClassMerging = true
 
