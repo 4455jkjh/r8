@@ -39,8 +39,8 @@ public interface TraceReferencesNativeReferencesConsumer {
    * methods.
    *
    * <p>The consumer is expected not to throw, but instead report any errors via the diagnostics
-   * {@param handler}. If an error is reported via {@param handler} and no exceptions are thrown,
-   * then trace references guaranties to exit with an error.
+   * {@code handler}. If an error is reported via {@code handler} and no exceptions are thrown, then
+   * trace references guaranties to exit with an error.
    *
    * @param handler Diagnostics handler for reporting.
    */

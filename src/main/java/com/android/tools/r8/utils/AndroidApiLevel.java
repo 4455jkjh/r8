@@ -272,6 +272,8 @@ public class AndroidApiLevel implements Ordered<AndroidApiLevel> {
   }
 
   /**
+   * Returns the {@link AndroidApiLevel} for the given major and minor version.
+   *
    * @throws IllegalArgumentException if the parsed API version is invalid (e.g. 99.99).
    */
   public static AndroidApiLevel getAndroidApiLevel(int major, int minor) {

@@ -294,11 +294,13 @@ public abstract class KeepAnnoTestExtractedRulesBase extends KeepAnnoTestBase {
     private final boolean runtimeVisibleAnnotations;
     private final boolean runtimeVisibleParameterAnnotations;
     private final boolean runtimeVisibleTypeAnnotations;
+    private final boolean annotationDefault;
 
     private ExpectedKeepAttributesRule(Builder builder) {
       this.runtimeVisibleAnnotations = builder.runtimeVisibleAnnotations;
       this.runtimeVisibleParameterAnnotations = builder.runtimeVisibleParameterAnnotations;
       this.runtimeVisibleTypeAnnotations = builder.runtimeVisibleTypeAnnotations;
+      this.annotationDefault = builder.annotationDefault;
     }
 
     @Override
@@ -312,6 +314,9 @@ public abstract class KeepAnnoTestExtractedRulesBase extends KeepAnnoTestBase {
       }
       if (runtimeVisibleTypeAnnotations) {
         attributes.add(ProguardKeepAttributes.RUNTIME_VISIBLE_TYPE_ANNOTATIONS);
+      }
+      if (annotationDefault) {
+        attributes.add(ProguardKeepAttributes.ANNOTATION_DEFAULT);
       }
       return "-keepattributes " + String.join(",", attributes);
     }
@@ -328,11 +333,22 @@ public abstract class KeepAnnoTestExtractedRulesBase extends KeepAnnoTestBase {
           .build();
     }
 
+    public static ExpectedKeepAttributesRule
+        buildAllRuntimeVisibleAnnotationsAndAnnotationDefault() {
+      return builder()
+          .setRuntimeVisibleAnnotations()
+          .setRuntimeVisibleParameterAnnotations()
+          .setRuntimeVisibleTypeAnnotations()
+          .setAnnotationDefault()
+          .build();
+    }
+
     public static class Builder {
 
       private boolean runtimeVisibleAnnotations = false;
       private boolean runtimeVisibleParameterAnnotations = false;
       private boolean runtimeVisibleTypeAnnotations = false;
+      private boolean annotationDefault = false;
 
       public Builder setRuntimeVisibleAnnotations() {
         this.runtimeVisibleAnnotations = true;
@@ -346,6 +362,11 @@ public abstract class KeepAnnoTestExtractedRulesBase extends KeepAnnoTestBase {
 
       public Builder setRuntimeVisibleTypeAnnotations() {
         this.runtimeVisibleTypeAnnotations = true;
+        return this;
+      }
+
+      public Builder setAnnotationDefault() {
+        this.annotationDefault = true;
         return this;
       }
 

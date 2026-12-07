@@ -40,13 +40,7 @@ public class AbstractEnumMergingTest extends EnumUnboxingTestBase {
         .addKeepMainRule(Main.class)
         .addKeepRules(enumKeepRules.getKeepRules())
         .addEnumUnboxingInspector(
-            inspector ->
-                inspector
-                    .assertUnboxed(MyEnum2Cases.class)
-                    // TODO(b/383488282): Should always be unboxed.
-                    .assertUnboxedIf(
-                        !parameters.canUseJavaLangInvokeVarHandleStoreStoreFence(),
-                        myEnum1CaseSubClass))
+            inspector -> inspector.assertUnboxed(MyEnum2Cases.class, myEnum1CaseSubClass))
         .addVerticallyMergedClassesInspector(
             inspector ->
                 inspector

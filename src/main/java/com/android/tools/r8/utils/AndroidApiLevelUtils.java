@@ -14,6 +14,7 @@ import com.android.tools.r8.graph.AppView;
 import com.android.tools.r8.graph.ClassResolutionResult;
 import com.android.tools.r8.graph.Definition;
 import com.android.tools.r8.graph.DexClass;
+import com.android.tools.r8.graph.DexClassAndField;
 import com.android.tools.r8.graph.DexEncodedMethod;
 import com.android.tools.r8.graph.DexItemFactory;
 import com.android.tools.r8.graph.DexMember;
@@ -174,6 +175,12 @@ public class AndroidApiLevelUtils {
       return false;
     }
     return apiLevelOfOriginal.max(apiLevel).isLessThanOrEqualTo(options.getMinApiLevel()).isTrue();
+  }
+
+  public static boolean isApiSafeForReference(DexClassAndField field, AppView<?> appView) {
+    return field.getHolder().isResolvable(appView)
+        && isApiSafeForReference(field.getType(), appView)
+        && (!field.isLibraryField() || isApiSafeForReference((LibraryDefinition) field, appView));
   }
 
   public static boolean isApiSafeForReference(DexType type, AppView<?> appView) {
@@ -431,7 +438,7 @@ public class AndroidApiLevelUtils {
    * comparison with the computed api level.
    */
   public static boolean isOutlinedAtSameOrLowerLevel(
-      DexProgramClass clazz, ComputedApiLevel apiLevel) {
+      DexProgramClass clazz, ComputedApiLevel apiLevel, AppView<?> appView) {
     assert apiLevel.isKnownApiLevel();
     if (!clazz.getType().getDescriptor().startsWith("Landroidx/")) {
       return false;
@@ -455,8 +462,16 @@ public class AndroidApiLevelUtils {
       return false;
     }
     AndroidApiLevel knownApiLevel = apiLevel.asKnownApiLevel().getApiLevel();
-    return knownApiLevel.getMajor() < apiLevelAsInt
-        || (knownApiLevel.getMajor() == apiLevelAsInt && knownApiLevel.getMinor() == 0);
+    if (knownApiLevel.getMajor() < apiLevelAsInt
+        || (knownApiLevel.getMajor() == apiLevelAsInt && knownApiLevel.getMinor() == 0)) {
+      // Force-base-split synthetics (e.g., STORE_STORE_FENCE_HELPER) inherit their package and
+      // name prefix from an arbitrarily chosen deterministic context class, so an androidx
+      // ApiXXImpl prefix does not mean the synthetic is guarded at API XX.
+      return !appView
+          .getSyntheticItems()
+          .hasKindThatMatches(clazz, (kind, naming) -> kind.getForceBaseSplit());
+    }
+    return false;
   }
 
   public static boolean isApiLevelLessThanOrEqualToG(ComputedApiLevel apiLevel) {

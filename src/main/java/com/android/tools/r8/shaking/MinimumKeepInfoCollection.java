@@ -105,6 +105,10 @@ public class MinimumKeepInfoCollection {
   }
 
   public KeepInfo.Joiner<?, ?, ?> getOrCreateMinimumKeepInfoFor(DexReference reference) {
+    KeepInfo.Joiner<?, ?, ?> existing = minimumKeepInfo.get(reference);
+    if (existing != null) {
+      return existing;
+    }
     return minimumKeepInfo.computeIfAbsent(
         reference, ignoreKey(() -> KeepInfo.newEmptyJoinerFor(reference)));
   }

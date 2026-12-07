@@ -10,17 +10,16 @@ import com.android.tools.r8.ir.code.IRCode;
 import com.android.tools.r8.ir.code.Instruction;
 import com.android.tools.r8.lightir.IR2LirConverter;
 import com.android.tools.r8.lightir.LirCode;
-import com.android.tools.r8.lightir.LirStrategy;
 import com.android.tools.r8.utils.timing.Timing;
 
-public class IRToLirFinalizer extends IRFinalizer<LirCode<Integer>> {
+public class IRToLirFinalizer extends IRFinalizer<LirCode> {
 
   public IRToLirFinalizer(AppView<?> appView) {
     super(appView);
   }
 
   @Override
-  public LirCode<Integer> finalizeCode(
+  public LirCode finalizeCode(
       IRCode code,
       BytecodeMetadataProvider bytecodeMetadataProvider,
       Timing timing,
@@ -29,12 +28,7 @@ public class IRToLirFinalizer extends IRFinalizer<LirCode<Integer>> {
     assert code.streamInstructions()
         .filter(Instruction::isAssume)
         .allMatch(i -> i.asAssume().hasNonNullAssumption());
-    LirCode<Integer> lirCode =
-        IR2LirConverter.translate(
-            code,
-            bytecodeMetadataProvider,
-            LirStrategy.getDefaultStrategy().getEncodingStrategy(),
-            appView.options());
+    LirCode lirCode = IR2LirConverter.translate(code, bytecodeMetadataProvider, appView.options());
     timing.end();
     return lirCode;
   }

@@ -51,7 +51,7 @@ public class UninitializedThisLocalRead extends Instruction {
   }
 
   @Override
-  public void buildLir(LirBuilder<Value, ?> builder) {
+  public void buildLir(LirBuilder builder) {
     throw new Unreachable(ERROR_MESSAGE);
   }
 

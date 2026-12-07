@@ -32,8 +32,8 @@ public interface LibraryMethodModelCollection<T extends State> {
   DexType getType();
 
   /**
-   * Invoked for instructions in {@param code} that invoke a method on the class returned by {@link
-   * #getType()}. The given {@param singleTarget} is guaranteed to be non-null.
+   * Invoked for instructions in {@code code} that invoke a method on the class returned by {@link
+   * #getType()}. The given {@code singleTarget} is guaranteed to be non-null.
    */
   InstructionListIterator optimize(
       IRCode code,

@@ -20,14 +20,14 @@ import com.android.tools.r8.ir.code.IfType;
 import com.android.tools.r8.ir.code.NumericType;
 import com.android.tools.r8.naming.dexitembasedstring.NameComputationInfo;
 import com.android.tools.r8.utils.internal.exceptions.Unimplemented;
-import java.util.List;
+import it.unimi.dsi.fastutil.ints.IntList;
 
-public class LirUseRegistryCallback<EV> extends LirParsedInstructionCallback<EV> {
+public class LirUseRegistryCallback extends LirParsedInstructionCallback {
 
   private final UseRegistry registry;
   private BytecodeInstructionMetadata currentMetadata;
 
-  public LirUseRegistryCallback(LirCode<EV> code, UseRegistry registry) {
+  public LirUseRegistryCallback(LirCode code, UseRegistry registry) {
     super(code);
     this.registry = registry;
   }
@@ -69,7 +69,7 @@ public class LirUseRegistryCallback<EV> extends LirParsedInstructionCallback<EV>
   }
 
   @Override
-  public void onThrow(EV exception) {
+  public void onThrow(int exception) {
     // Nothing to register.
   }
 
@@ -84,7 +84,7 @@ public class LirUseRegistryCallback<EV> extends LirParsedInstructionCallback<EV>
   }
 
   @Override
-  public void onReturn(EV value) {
+  public void onReturn(int value) {
     // Nothing to register.
   }
 
@@ -94,7 +94,7 @@ public class LirUseRegistryCallback<EV> extends LirParsedInstructionCallback<EV>
   }
 
   @Override
-  public void onPhi(List<EV> operands) {
+  public void onPhi(IntList operands) {
     // Nothing to register.
   }
 
@@ -104,22 +104,22 @@ public class LirUseRegistryCallback<EV> extends LirParsedInstructionCallback<EV>
   }
 
   @Override
-  public void onCmpInstruction(int opcode, EV leftValue, EV rightValue) {
+  public void onCmpInstruction(int opcode, int leftValue, int rightValue) {
     // Nothing to register.
   }
 
   @Override
-  public void onIf(IfType ifKind, int blockIndex, EV valueIndex) {
+  public void onIf(IfType ifKind, int blockIndex, int valueIndex) {
     // Nothing to register.
   }
 
   @Override
-  public void onCheckCast(DexType type, EV value, boolean ignoreCompatRules) {
+  public void onCheckCast(DexType type, int value, boolean ignoreCompatRules) {
     registry.registerCheckCast(type, ignoreCompatRules);
   }
 
   @Override
-  public void onSafeCheckCast(DexType type, EV value) {
+  public void onSafeCheckCast(DexType type, int value) {
     registry.registerSafeCheckCast(type);
   }
 
@@ -154,12 +154,12 @@ public class LirUseRegistryCallback<EV> extends LirParsedInstructionCallback<EV>
   }
 
   @Override
-  public void onInstanceGet(DexField field, EV object) {
+  public void onInstanceGet(DexField field, int object) {
     registry.registerInstanceFieldReadWithMetadata(field, currentMetadata);
   }
 
   @Override
-  public void onInstancePut(DexField field, EV object, EV value) {
+  public void onInstancePut(DexField field, int object, int value) {
     registry.registerInstanceFieldWrite(field);
   }
 
@@ -169,62 +169,62 @@ public class LirUseRegistryCallback<EV> extends LirParsedInstructionCallback<EV>
   }
 
   @Override
-  public void onStaticPut(DexField field, EV value) {
+  public void onStaticPut(DexField field, int value) {
     registry.registerStaticFieldWrite(field);
   }
 
   @Override
-  public void onStoreStoreFence(EV value) {
+  public void onStoreStoreFence(int value) {
     registry.registerStoreStoreFence();
   }
 
   @Override
-  public void onInstanceOf(DexType type, EV value) {
+  public void onInstanceOf(DexType type, int value) {
     registry.registerInstanceOf(type);
   }
 
   @Override
-  public void onInvokeCustom(DexCallSite callSite, List<EV> arguments) {
+  public void onInvokeCustom(DexCallSite callSite, IntList arguments) {
     registry.registerCallSite(callSite);
   }
 
   @Override
-  public void onInvokeDirect(DexMethod method, List<EV> arguments, boolean isInterface) {
+  public void onInvokeDirect(DexMethod method, IntList arguments, boolean isInterface) {
     registry.registerInvokeDirect(method);
   }
 
   @Override
-  public void onInvokeInterface(DexMethod method, List<EV> arguments) {
+  public void onInvokeInterface(DexMethod method, IntList arguments) {
     registry.registerInvokeInterface(method);
   }
 
   @Override
-  public void onInvokeStatic(DexMethod method, List<EV> arguments, boolean isInterface) {
+  public void onInvokeStatic(DexMethod method, IntList arguments, boolean isInterface) {
     registry.registerInvokeStatic(method);
   }
 
   @Override
-  public void onInvokeSuper(DexMethod method, List<EV> arguments, boolean isInterface) {
+  public void onInvokeSuper(DexMethod method, IntList arguments, boolean isInterface) {
     registry.registerInvokeSuper(method);
   }
 
   @Override
-  public void onInvokeVirtual(DexMethod method, List<EV> arguments) {
+  public void onInvokeVirtual(DexMethod method, IntList arguments) {
     registry.registerInvokeVirtual(method);
   }
 
   @Override
-  public void onInvokeMultiNewArray(DexType type, List<EV> arguments) {
+  public void onInvokeMultiNewArray(DexType type, IntList arguments) {
     registry.registerTypeReference(type);
   }
 
   @Override
-  public void onNewArrayFilled(DexType type, List<EV> arguments) {
+  public void onNewArrayFilled(DexType type, IntList arguments) {
     registry.registerTypeReference(type);
   }
 
   @Override
-  public void onNewArrayEmpty(DexType type, EV size) {
+  public void onNewArrayEmpty(DexType type, int size) {
     registry.registerTypeReference(type);
   }
 
@@ -244,12 +244,12 @@ public class LirUseRegistryCallback<EV> extends LirParsedInstructionCallback<EV>
   }
 
   @Override
-  public void onRecordFieldValues(DexField[] fields, List<EV> values) {
+  public void onRecordFieldValues(DexField[] fields, IntList values) {
     registry.registerRecordFieldValues(fields);
   }
 
   @Override
-  public void onOriginalFieldWitness(OriginalFieldWitness witness, EV value) {
+  public void onOriginalFieldWitness(OriginalFieldWitness witness, int value) {
     registry.registerOriginalFieldWitness(witness);
   }
 }

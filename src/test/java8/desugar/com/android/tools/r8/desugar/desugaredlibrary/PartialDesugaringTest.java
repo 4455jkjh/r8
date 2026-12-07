@@ -173,8 +173,7 @@ public class PartialDesugaringTest extends DesugaredLibraryTestBase {
 
   private boolean missingFromRange(AndroidApiLevel api, MemberAnnotation annotation) {
     if (annotation != null && annotation.isUnsupportedInMinApiRange()) {
-      return api.asUnchecked().isGreaterThanOrEqualTo(annotation.getMinRange())
-          && api.asUnchecked().isLessThanOrEqualTo(annotation.getMaxRange());
+      return api.isBetweenBothIncluded(annotation.getMinRange(), annotation.getMaxRange());
     }
     return false;
   }

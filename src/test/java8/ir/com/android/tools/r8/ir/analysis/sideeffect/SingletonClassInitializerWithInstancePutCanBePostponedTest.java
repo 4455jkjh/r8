@@ -60,7 +60,7 @@ public class SingletonClassInitializerWithInstancePutCanBePostponedTest extends 
 
     // A.inlineable() should be inlined, but we should not synthesize an $r8$clinit field.
     assertThat(classSubject.uniqueMethodWithOriginalName("inlineable"), not(isPresent()));
-    assertEquals(2, classSubject.allStaticFields().size());
+    assertEquals(1, classSubject.allStaticFields().size());
   }
 
   static class Main {

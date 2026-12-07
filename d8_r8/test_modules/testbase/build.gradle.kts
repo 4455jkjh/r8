@@ -70,7 +70,6 @@ dependencies {
   runtimeOnlyData(TestRuntimeData.ART_MAIN)
   runtimeOnlyData(TestRuntimeData.ART_TESTS)
   runtimeOnlyData(TestRuntimeData.ART_TESTS_LEGACY)
-  runtimeOnlyData(TestRuntimeData.CHROME_HEADLESS)
   runtimeOnlyData(TestRuntimeData.DALVIK_4_0_4)
   runtimeOnlyData(TestRuntimeData.DALVIK_4_4_4)
   runtimeOnlyData(TestRuntimeData.DEPENDENCIES)
@@ -116,6 +115,7 @@ dependencies {
 
 dependencies {
   implementationInternal(project(":libanalyzer"))
+  apiInternal(project(":library_desugar_undesugarer"))
   apiInternal(project(":main"))
   apiExternal(project(":third_party", "jasminJar"))
   apiExternal(project(":third_party", "jdwpTestsJar"))
@@ -129,7 +129,6 @@ dependencies {
   apiExternal(libs.junitVintageEngine)
   apiExternal(libs.kotlinMetadata)
   apiExternal(libs.kotlinReflect)
-  apiExternal(libs.playwright)
   apiExternal(libs.protobuf)
   apiExternal(libs.smali)
   apiExternal(libs.smaliUtil)

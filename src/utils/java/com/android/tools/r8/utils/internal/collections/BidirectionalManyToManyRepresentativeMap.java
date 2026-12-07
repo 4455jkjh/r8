@@ -8,8 +8,8 @@ package com.android.tools.r8.utils.internal.collections;
  * Interface that accommodates many-to-many mappings.
  *
  * <p>This interface additionally adds a "representative" for each one-to-many/many-to-one mapping.
- * The representative for a given key is a value from {@link #getValues(K)}. The representative for
- * a given value is a key from {@link #getKeys(V)}.
+ * The representative for a given key is a value from {@link #getValues(Object)}. The representative
+ * for a given value is a key from {@link #getKeys(Object)}.
  */
 public interface BidirectionalManyToManyRepresentativeMap<K, V>
     extends BidirectionalManyToManyMap<K, V> {

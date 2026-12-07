@@ -247,6 +247,104 @@ public final class AnnotationConstants {
     public static final String className = "className";
   }
 
+  public static final class UsesReflectionToReadMethodAnnotation {
+    private static final String DESCRIPTOR =
+        "Landroidx/annotation/keep/UsesReflectionToReadMethodAnnotation;";
+    private static final String DESCRIPTOR_CONTAINER =
+        "Landroidx/annotation/keep/UsesReflectionToReadMethodAnnotation$Container;";
+    private static final String DESCRIPTOR_LEGACY =
+        "Lcom/android/tools/r8/keepanno/annotations/UsesReflectionToReadMethodAnnotation;";
+
+    public static boolean isDescriptor(String descriptor) {
+      return DESCRIPTOR.equals(descriptor) || DESCRIPTOR_LEGACY.equals(descriptor);
+    }
+
+    public static boolean isKotlinRepeatableContainerDescriptor(String descriptor) {
+      return DESCRIPTOR_CONTAINER.equals(descriptor);
+    }
+
+    public static String getDescriptor() {
+      return DESCRIPTOR;
+    }
+
+    public static final String annotationSelectionGroup = "annotation-selection";
+    public static final String annotationConstant = "annotationConstant";
+    public static final String annotationName = "annotationName";
+    public static final String classSelectionGroup = "class-selection";
+    public static final String classConstant = "classConstant";
+    public static final String className = "className";
+    public static final String methodName = "methodName";
+    public static final String constructorParametersGroup = "constructor-parameters";
+    public static final String parameterTypes = "parameterTypes";
+    public static final String parameterTypeNames = "parameterTypeNames";
+    public static final String returnSelectionGroup = "return-selection";
+    public static final String returnType = "returnType";
+    public static final String returnTypeName = "returnTypeName";
+  }
+
+  public static final class UsesReflectionToReadConstructorAnnotation {
+    private static final String DESCRIPTOR =
+        "Landroidx/annotation/keep/UsesReflectionToReadConstructorAnnotation;";
+    private static final String DESCRIPTOR_CONTAINER =
+        "Landroidx/annotation/keep/UsesReflectionToReadConstructorAnnotation$Container;";
+    private static final String DESCRIPTOR_LEGACY =
+        "Lcom/android/tools/r8/keepanno/annotations/UsesReflectionToReadConstructorAnnotation;";
+
+    public static boolean isDescriptor(String descriptor) {
+      return DESCRIPTOR.equals(descriptor) || DESCRIPTOR_LEGACY.equals(descriptor);
+    }
+
+    public static boolean isKotlinRepeatableContainerDescriptor(String descriptor) {
+      return DESCRIPTOR_CONTAINER.equals(descriptor);
+    }
+
+    public static String getDescriptor() {
+      return DESCRIPTOR;
+    }
+
+    public static final String annotationSelectionGroup = "annotation-selection";
+    public static final String annotationConstant = "annotationConstant";
+    public static final String annotationName = "annotationName";
+    public static final String classSelectionGroup = "class-selection";
+    public static final String classConstant = "classConstant";
+    public static final String className = "className";
+    public static final String constructorParametersGroup = "constructor-parameters";
+    public static final String parameterTypes = "parameterTypes";
+    public static final String parameterTypeNames = "parameterTypeNames";
+  }
+
+  public static final class UsesReflectionToReadFieldAnnotation {
+    private static final String DESCRIPTOR =
+        "Landroidx/annotation/keep/UsesReflectionToReadFieldAnnotation;";
+    private static final String DESCRIPTOR_CONTAINER =
+        "Landroidx/annotation/keep/UsesReflectionToReadFieldAnnotation$Container;";
+    private static final String DESCRIPTOR_LEGACY =
+        "Lcom/android/tools/r8/keepanno/annotations/UsesReflectionToReadFieldAnnotation;";
+
+    public static boolean isDescriptor(String descriptor) {
+      return DESCRIPTOR.equals(descriptor) || DESCRIPTOR_LEGACY.equals(descriptor);
+    }
+
+    public static boolean isKotlinRepeatableContainerDescriptor(String descriptor) {
+      return DESCRIPTOR_CONTAINER.equals(descriptor);
+    }
+
+    public static String getDescriptor() {
+      return DESCRIPTOR;
+    }
+
+    public static final String annotationSelectionGroup = "annotation-selection";
+    public static final String annotationConstant = "annotationConstant";
+    public static final String annotationName = "annotationName";
+    public static final String classSelectionGroup = "class-selection";
+    public static final String classConstant = "classConstant";
+    public static final String className = "className";
+    public static final String fieldName = "fieldName";
+    public static final String fieldTypeSelectionGroup = "field-type-selection";
+    public static final String fieldType = "fieldType";
+    public static final String fieldTypeName = "fieldTypeName";
+  }
+
   public static final class UnconditionallyKeep {
     private static final String DESCRIPTOR = "Landroidx/annotation/keep/UnconditionallyKeep;";
     private static final String DESCRIPTOR_LEGACY =

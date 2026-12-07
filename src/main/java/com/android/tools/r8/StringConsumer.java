@@ -26,8 +26,8 @@ public interface StringConsumer extends Finishable {
    * Callback to receive part of a string resource.
    *
    * <p>The consumer is expected not to throw, but instead report any errors via the diagnostics
-   * {@param handler}. If an error is reported via {@param handler} and no exceptions are thrown,
-   * then the compiler guaranties to exit with an error.
+   * {@code handler}. If an error is reported via {@code handler} and no exceptions are thrown, then
+   * the compiler guaranties to exit with an error.
    *
    * <p>Note: prior to the addition of 'finished' consumers could expect all content to be reported
    * in one call to accept. That is no longer guaranteed.
@@ -97,12 +97,12 @@ public interface StringConsumer extends Finishable {
     private WriterConsumer delegate = null;
     private boolean failedToCreateDelegate = false;
 
-    /** Consumer that writes to {@param outputPath}. */
+    /** Consumer that writes to {@code outputPath}. */
     public FileConsumer(Path outputPath) {
       this(outputPath, null);
     }
 
-    /** Consumer that forwards to {@param consumer} and also writes to {@param outputPath}. */
+    /** Consumer that forwards to {@code consumer} and also writes to {@code outputPath}. */
     public FileConsumer(Path outputPath, StringConsumer consumer) {
       this(outputPath, consumer, 0);
     }
@@ -195,12 +195,12 @@ public interface StringConsumer extends Finishable {
     private final Origin origin;
     private Writer writer;
 
-    /** Consumer that writes to {@param writer}. */
+    /** Consumer that writes to {@code writer}. */
     public WriterConsumer(Origin origin, Writer writer) {
       this(origin, writer, null);
     }
 
-    /** Consumer that forwards to {@param consumer} and also writes to {@param writer}. */
+    /** Consumer that forwards to {@code consumer} and also writes to {@code writer}. */
     public WriterConsumer(Origin origin, Writer writer, StringConsumer consumer) {
       super(consumer);
       this.origin = origin;

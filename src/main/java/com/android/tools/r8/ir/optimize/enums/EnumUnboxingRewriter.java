@@ -248,9 +248,17 @@ public class EnumUnboxingRewriter implements CustomLensCodeRewriter {
         } else if (instruction.isNewUnboxedEnumInstance()) {
           NewUnboxedEnumInstance newUnboxedEnumInstance = instruction.asNewUnboxedEnumInstance();
           assert unboxedEnumsData.isUnboxedEnum(newUnboxedEnumInstance.getType());
-          iterator.replaceCurrentInstruction(
+          ConstNumber intConstant =
               code.createIntConstant(
-                  EnumUnboxer.ordinalToUnboxedInt(newUnboxedEnumInstance.getOrdinal())));
+                  EnumUnboxer.ordinalToUnboxedInt(newUnboxedEnumInstance.getOrdinal()));
+          convertedEnums.put(intConstant, newUnboxedEnumInstance.getType());
+          iterator.replaceCurrentInstruction(intConstant);
+        } else if (instruction.isStoreStoreFence()) {
+          Value operand = instruction.asStoreStoreFence().getFirstOperand();
+          if (operand.getType().isInt()
+              || getEnumClassTypeOrNull(operand, convertedEnums) != null) {
+            iterator.removeOrReplaceByDebugLocalRead();
+          }
         }
       }
     }

@@ -112,7 +112,11 @@ public class CanonicalPositions {
     }
     if (caller.callerPosition == null && isCompilerSynthesizedInlinee) {
       // This is the outer-most position of the inlinee (eg, the inlinee itself).
-      // If compiler synthesized, strip it from the position info by directly returning caller.
+      // If compiler synthesized, strip it from the position info by directly returning
+      // callerPosition, unless it is an OutlinePosition that must be preserved or translated.
+      if (caller.isOutline()) {
+        return getCanonical(Code.newInlineePosition(callerPosition, caller, true));
+      }
       return callerPosition;
     }
     Position callerOfCaller = canonicalizeCallerPosition(caller.callerPosition);

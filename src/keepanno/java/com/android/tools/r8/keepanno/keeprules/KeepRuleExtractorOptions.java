@@ -49,6 +49,11 @@ public abstract class KeepRuleExtractorOptions {
         public boolean hasMethodParameterListBackReference() {
           return false;
         }
+
+        @Override
+        public boolean hasConstructorModifierSupport() {
+          return false;
+        }
       };
 
   private static final KeepRuleExtractorOptions R8_OPTIONS =
@@ -96,6 +101,11 @@ public abstract class KeepRuleExtractorOptions {
           //  When resolving this the options need to be split in legacy R8 and current R8.
           return false;
         }
+
+        @Override
+        public boolean hasConstructorModifierSupport() {
+          return true;
+        }
       };
 
   public static KeepRuleExtractorOptions getPgOptions() {
@@ -123,6 +133,8 @@ public abstract class KeepRuleExtractorOptions {
   public abstract boolean hasMethodParameterTypeBackReference();
 
   public abstract boolean hasMethodParameterListBackReference();
+
+  public abstract boolean hasConstructorModifierSupport();
 
   public boolean isKeepOptionSupported(KeepOption keepOption) {
     switch (keepOption) {

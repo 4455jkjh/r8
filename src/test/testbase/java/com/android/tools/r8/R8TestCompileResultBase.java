@@ -22,7 +22,6 @@ import com.android.tools.r8.dexsplitter.SplitterTestBase.SplitRunner;
 import com.android.tools.r8.graph.DexEncodedMethod;
 import com.android.tools.r8.graph.DexProgramClass;
 import com.android.tools.r8.graph.DexType;
-import com.android.tools.r8.keepradius.ui.KeepRadiusInspector;
 import com.android.tools.r8.metadata.R8BuildMetadata;
 import com.android.tools.r8.profile.art.model.ExternalArtProfile;
 import com.android.tools.r8.profile.art.utils.ArtProfileInspector;
@@ -41,7 +40,6 @@ import com.android.tools.r8.utils.internal.Box;
 import com.android.tools.r8.utils.internal.FileUtils;
 import com.android.tools.r8.utils.internal.ThrowingBiConsumer;
 import com.android.tools.r8.utils.internal.ThrowingConsumer;
-import com.microsoft.playwright.Page;
 import java.io.IOException;
 import java.io.UncheckedIOException;
 import java.nio.file.Files;
@@ -51,7 +49,6 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.function.Consumer;
-import java.util.function.Function;
 
 public abstract class R8TestCompileResultBase<CR extends R8TestCompileResultBase<CR>>
     extends TestCompileResult<CR, R8TestMultiRunResult> {
@@ -275,41 +272,16 @@ public abstract class R8TestCompileResultBase<CR extends R8TestCompileResultBase
     return configurationAnalysisData.get();
   }
 
-  public KeepRadiusInspector keepRadiusInspector(Page page) throws IOException {
+  public String getConfigurationAnalysisHtmlReport() {
     assertNotNull(configurationAnalysisHtmlReport);
     assertTrue(configurationAnalysisHtmlReport.isSet());
-    return keepRadiusInspector(page, configurationAnalysisHtmlReport.get());
-  }
-
-  public KeepRadiusInspector keepRadiusInspector(Page page, String htmlReport) throws IOException {
-    Path tempFile = state.getNewTempFolder().resolve("report.html");
-    FileUtils.writeTextFile(tempFile, htmlReport);
-    page.navigate(tempFile.toUri().toString());
-    return new KeepRadiusInspector(page);
+    return configurationAnalysisHtmlReport.get();
   }
 
   public <E extends Throwable> CR inspectKeepRadiusData(ThrowingConsumer<byte[], E> consumer)
       throws E {
     assertTrue(configurationAnalysisData.isSet());
     consumer.accept(configurationAnalysisData.get());
-    return self();
-  }
-
-  public <E extends Throwable> CR inspectKeepRadiusHtmlReport(
-      Function<Boolean, Page> pageFactory, ThrowingConsumer<KeepRadiusInspector, E> consumer)
-      throws E, IOException {
-    Page page = pageFactory.apply(state.isHeadful());
-    consumer.accept(keepRadiusInspector(page));
-    return self();
-  }
-
-  public <E extends Throwable> CR inspectKeepRadiusHtmlReport(
-      Function<Boolean, Page> pageFactory,
-      String htmlReport,
-      ThrowingConsumer<KeepRadiusInspector, E> consumer)
-      throws E, IOException {
-    Page page = pageFactory.apply(state.isHeadful());
-    consumer.accept(keepRadiusInspector(page, htmlReport));
     return self();
   }
 

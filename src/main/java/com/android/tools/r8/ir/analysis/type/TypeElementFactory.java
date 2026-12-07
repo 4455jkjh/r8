@@ -8,30 +8,74 @@ import static com.android.tools.r8.ir.analysis.type.ClassTypeElement.computeLeas
 import com.android.tools.r8.graph.AppInfoWithClassHierarchy;
 import com.android.tools.r8.graph.AppView;
 import com.android.tools.r8.graph.DexType;
-import com.android.tools.r8.utils.internal.collections.LRUCacheTable;
+import com.android.tools.r8.utils.internal.ObjectUtils;
 import java.util.concurrent.ConcurrentHashMap;
 
 public class TypeElementFactory {
+
+  private static final class InterfaceCollectionPair {
+
+    private final InterfaceCollection first;
+    private final InterfaceCollection second;
+    private final int hashCode;
+
+    private InterfaceCollectionPair(InterfaceCollection first, InterfaceCollection second) {
+      this.first = first;
+      this.second = second;
+      int h1 = first.hashCode();
+      int h2 = second.hashCode();
+      this.hashCode = h1 <= h2 ? ObjectUtils.hashII(h1, h2) : ObjectUtils.hashII(h2, h1);
+    }
+
+    @Override
+    public boolean equals(Object o) {
+      if (this == o) {
+        return true;
+      }
+      if (!(o instanceof InterfaceCollectionPair)) {
+        return false;
+      }
+      InterfaceCollectionPair that = (InterfaceCollectionPair) o;
+      return hashCode == that.hashCode
+          && ((first.equals(that.first) && second.equals(that.second))
+              || (first.equals(that.second) && second.equals(that.first)));
+    }
+
+    @Override
+    public int hashCode() {
+      return hashCode;
+    }
+  }
 
   // ReferenceTypeElement canonicalization.
   private final ConcurrentHashMap<DexType, ReferenceTypeElement> referenceTypes =
       new ConcurrentHashMap<>();
   private final ConcurrentHashMap<DexType, InterfaceCollection> classTypeInterfaces =
       new ConcurrentHashMap<>();
-  public final LRUCacheTable<InterfaceCollection, InterfaceCollection, InterfaceCollection>
-      leastUpperBoundOfInterfacesTable = LRUCacheTable.create(8, 8);
+  private final ConcurrentHashMap<InterfaceCollectionPair, InterfaceCollection>
+      leastUpperBoundOfInterfacesCache = new ConcurrentHashMap<>();
 
   public void clearTypeElementsCache() {
     referenceTypes.clear();
     classTypeInterfaces.clear();
-    leastUpperBoundOfInterfacesTable.clear();
+    leastUpperBoundOfInterfacesCache.clear();
   }
 
   public boolean verifyNoCachedTypeElements() {
     assert referenceTypes.isEmpty();
     assert classTypeInterfaces.isEmpty();
-    assert leastUpperBoundOfInterfacesTable.isEmpty();
+    assert leastUpperBoundOfInterfacesCache.isEmpty();
     return true;
+  }
+
+  public InterfaceCollection getLeastUpperBoundOfInterfaces(
+      InterfaceCollection s1, InterfaceCollection s2) {
+    return leastUpperBoundOfInterfacesCache.get(new InterfaceCollectionPair(s1, s2));
+  }
+
+  public void putLeastUpperBoundOfInterfaces(
+      InterfaceCollection s1, InterfaceCollection s2, InterfaceCollection lub) {
+    leastUpperBoundOfInterfacesCache.putIfAbsent(new InterfaceCollectionPair(s1, s2), lub);
   }
 
   public ReferenceTypeElement createReferenceTypeElement(

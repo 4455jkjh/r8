@@ -97,9 +97,12 @@ public class LebUtils {
       result |= (b & (byte) PAYLOAD_MASK) << shift;
       shift += BITS_PER_ENCODED_BYTE;
     } while ((b & ~(byte) PAYLOAD_MASK) == ~(byte) PAYLOAD_MASK);
-    int mask = 1 << (shift - 1);
     assert shift <= MAX_BYTES_PER_VALUE * BITS_PER_ENCODED_BYTE; // At most five bytes are used.
-    return (result ^ mask) - mask;
+    if (shift < Integer.SIZE) {
+      int mask = 1 << (shift - 1);
+      result = (result ^ mask) - mask;
+    }
+    return result;
   }
 
   // Inspired by com.android.dex.Leb128.java

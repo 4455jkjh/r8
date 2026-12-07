@@ -138,7 +138,7 @@ public class InvokeSuper extends InvokeMethodWithReceiver {
   }
 
   @Override
-  public void buildLir(LirBuilder<Value, ?> builder) {
+  public void buildLir(LirBuilder builder) {
     builder.addInvokeSuper(getInvokedMethod(), arguments(), isInterface);
   }
 

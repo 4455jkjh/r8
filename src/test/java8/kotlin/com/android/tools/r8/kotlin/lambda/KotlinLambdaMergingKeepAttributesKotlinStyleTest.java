@@ -4,6 +4,7 @@
 
 package com.android.tools.r8.kotlin.lambda;
 
+import static com.android.tools.r8.KotlinCompilerTool.KotlinCompilerVersion.KOTLINC_1_5_0;
 import static com.android.tools.r8.shaking.ProguardKeepAttributes.ENCLOSING_METHOD;
 import static com.android.tools.r8.shaking.ProguardKeepAttributes.INNER_CLASSES;
 import static com.android.tools.r8.shaking.ProguardKeepAttributes.SIGNATURE;
@@ -122,7 +123,6 @@ public class KotlinLambdaMergingKeepAttributesKotlinStyleTest extends KotlinTest
       if (kotlinParameters.getLambdaGeneration().isClass()) {
         inspector
             .assertIsCompleteMergeGroup(
-                lambdasInInput.getKStyleLambdaReferenceFromTypeName(getTestName(), "MainKt$main$3"),
                 lambdasInInput.getKStyleLambdaReferenceFromTypeName(
                     getTestName(), "MainKt$testFirst$1"),
                 lambdasInInput.getKStyleLambdaReferenceFromTypeName(
@@ -163,6 +163,17 @@ public class KotlinLambdaMergingKeepAttributesKotlinStyleTest extends KotlinTest
                     getTestName(), "MainKt$testThird$1"),
                 lambdasInInput.getKStyleLambdaReferenceFromTypeName(
                     getTestName(), "MainKt$testThird$2"))
+            .assertIsCompleteMergeGroup(
+                syntheticItems.syntheticBottomUpOutlineClass(
+                    lambdasInInput.getKStyleLambdaReferenceFromTypeName(
+                        getTestName(), "MainKt$testFirst$1"),
+                    0),
+                syntheticItems.syntheticBottomUpOutlineClass(
+                    kotlinParameters.isOlderThan(KOTLINC_1_5_0)
+                        ? beta
+                        : lambdasInInput.getKStyleLambdaReferenceFromTypeName(
+                            getTestName(), "MainKt$testFirst$4"),
+                    0))
             .assertNoOtherClassesMerged();
       } else {
         ClassReference mainKt = Reference.classFromTypeName(getMainClassName());

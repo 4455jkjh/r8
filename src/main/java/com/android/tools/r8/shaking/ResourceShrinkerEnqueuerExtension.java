@@ -438,7 +438,7 @@ public class ResourceShrinkerEnqueuerExtension
             }
 
             @Override
-            protected void analyzeMethod(ProgramMethod method, LirCode<?> code) {
+            protected void analyzeMethod(ProgramMethod method, LirCode code) {
               if (traceGetIdentifier
                   && code.hasConstantItemThatMatches(
                       constant ->

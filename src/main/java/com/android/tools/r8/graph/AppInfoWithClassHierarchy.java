@@ -1126,7 +1126,7 @@ public class AppInfoWithClassHierarchy extends AppInfo {
     return resolveFieldOn(field.holder, field);
   }
 
-  /** Intentionally drops {@param context} since this is only needed in D8. */
+  /** Intentionally drops {@code context} since this is only needed in D8. */
   @Override
   public FieldResolutionResult resolveFieldOn(DexType type, DexField field, ProgramMethod context) {
     assert checkIfObsolete();

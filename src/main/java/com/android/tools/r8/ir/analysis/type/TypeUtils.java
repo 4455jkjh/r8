@@ -27,6 +27,7 @@ import com.android.tools.r8.ir.code.InstancePut;
 import com.android.tools.r8.ir.code.Instruction;
 import com.android.tools.r8.ir.code.InstructionOrPhi;
 import com.android.tools.r8.ir.code.InvokeMethod;
+import com.android.tools.r8.ir.code.InvokeSuper;
 import com.android.tools.r8.ir.code.Phi;
 import com.android.tools.r8.ir.code.StaticPut;
 import com.android.tools.r8.ir.code.Value;
@@ -145,9 +146,10 @@ public class TypeUtils {
       case INVOKE_DIRECT:
       case INVOKE_INTERFACE:
       case INVOKE_STATIC:
-      case INVOKE_SUPER:
       case INVOKE_VIRTUAL:
         return computeUseTypeForInvoke(appView, instruction.asInvokeMethod(), value, meet);
+      case INVOKE_SUPER:
+        return computeUseTypeForInvokeSuper(appView, instruction.asInvokeSuper(), value, meet);
       case RETURN:
         return computeUseTypeForReturn(appView, returnType);
       case STATIC_PUT:
@@ -184,6 +186,21 @@ public class TypeUtils {
       useType = meet.apply(useType, toTypeElementOrTop(field.getType(), appView));
     }
     return useType;
+  }
+
+  @SuppressWarnings("ReferenceEquality")
+  private static TypeElement computeUseTypeForInvokeSuper(
+      AppView<?> appView,
+      InvokeSuper invoke,
+      Value value,
+      BiFunction<TypeElement, TypeElement, TypeElement> meet) {
+    // Verification dictates that the receiver of an invoke-super call must be a subtype of the
+    // declaring class, i.e., it is not sufficient that the receiver is a subtype of the
+    // symbolic holder type.
+    if (invoke.getReceiver() == value) {
+      return TypeElement.getTop();
+    }
+    return computeUseTypeForInvoke(appView, invoke, value, meet);
   }
 
   @SuppressWarnings("ReferenceEquality")
@@ -248,21 +265,32 @@ public class TypeUtils {
     }
     assert type.isClassType();
     assert other.isClassType();
-    DexType classType = type.asClassType().getClassType();
-    DexType otherClassType = other.asClassType().getClassType();
-    if (appInfo.isSubtype(classType, otherClassType)) {
+    if (isClassTypeSubtype(type.asClassType(), other.asClassType(), appView, appInfo)) {
       if (type.nullability().equals(other.nullability())) {
         return type;
       }
       return type.asClassType().getOrCreateVariant(type.nullability().meet(other.nullability()));
     }
-    if (appInfo.isSubtype(otherClassType, classType)) {
+    if (isClassTypeSubtype(other.asClassType(), type.asClassType(), appView, appInfo)) {
       if (type.nullability().equals(other.nullability())) {
         return other;
       }
       return other.asClassType().getOrCreateVariant(type.nullability().meet(other.nullability()));
     }
     return TypeElement.getTop();
+  }
+
+  private static boolean isClassTypeSubtype(
+      ClassTypeElement type,
+      ClassTypeElement other,
+      AppView<?> appView,
+      AppInfoWithClassHierarchy appInfo) {
+    if (appView.enableWholeProgramOptimizations()) {
+      return type.lessThanOrEqualUpToNullability(other, appView);
+    }
+    assert type.getInterfaces().isEmpty();
+    assert other.getInterfaces().isEmpty();
+    return appInfo.isSubtype(type.getClassType(), other.getClassType());
   }
 
   private static TypeElement toReferenceTypeElement(DexType type, AppView<?> appView) {

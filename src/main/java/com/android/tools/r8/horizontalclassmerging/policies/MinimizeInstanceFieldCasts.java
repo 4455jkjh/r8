@@ -89,7 +89,7 @@ public class MinimizeInstanceFieldCasts extends MultiClassPolicy {
 
   /**
    * Splits the classes with the same relaxed fields by exact field types. The resulting groups that
-   * contain a class with subclasses are added to {@param newGroups}, since adding fields to them
+   * contain a class with subclasses are added to {@code newGroups}, since adding fields to them
    * could increase the instance size of the subclasses. The other groups are returned as candidates
    * for packing.
    */

@@ -48,7 +48,7 @@ public class StartupProfileProviderUtils {
     };
   }
 
-  /** Serialize the given {@param startupProfileProvider} to a string for writing it to a dump. */
+  /** Serialize the given {@code startupProfileProvider} to a string for writing it to a dump. */
   public static String serializeToString(
       InternalOptions options, StartupProfileProvider startupProfileProvider) throws IOException {
     // Do not report missing items.

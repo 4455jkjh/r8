@@ -20,8 +20,14 @@ public class SynchronizedTaskCollection<T> extends TaskCollection<T> {
   }
 
   @Override
-  public synchronized void submit(Callable<T> task) throws ExecutionException {
-    super.submit(task);
+  public void submit(Callable<T> task) throws ExecutionException {
+    Future<T> future = internalGetThreadingModule().submit(task, internalGetExecutorService());
+    // Prefer a short synchronized ArrayList append over ConcurrentLinkedDeque/Queue: avoids
+    // per-future node allocations, CAS tail-chasing under concurrent submits, and O(N) linked-node
+    // draining in await().
+    synchronized (this) {
+      internalAddFuture(future);
+    }
   }
 
   private synchronized List<Future<T>> synchronizedGetAndClearFutures() {

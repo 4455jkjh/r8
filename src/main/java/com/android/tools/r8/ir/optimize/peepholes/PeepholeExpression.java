@@ -14,10 +14,6 @@ public interface PeepholeExpression {
 
   int getMax();
 
-  /**
-   * This is set by PeepholeLayout when it observes the index of the expression in the pattern.
-   *
-   * @param index
-   */
+  /** This is set by PeepholeLayout when it observes the index of the expression in the pattern. */
   void setIndex(int index);
 }

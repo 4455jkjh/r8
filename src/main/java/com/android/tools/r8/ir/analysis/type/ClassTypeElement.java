@@ -579,17 +579,10 @@ public class ClassTypeElement extends ReferenceTypeElement {
     if (s1.isEmpty() || s2.isEmpty()) {
       return InterfaceCollection.empty();
     }
-    // Synchronization is required, see b/242286733.
-    synchronized (appView.getTypeElementFactory().leastUpperBoundOfInterfacesTable) {
-      InterfaceCollection cached =
-          appView.getTypeElementFactory().leastUpperBoundOfInterfacesTable.get(s1, s2);
-      if (cached != null) {
-        return cached;
-      }
-      cached = appView.getTypeElementFactory().leastUpperBoundOfInterfacesTable.get(s2, s1);
-      if (cached != null) {
-        return cached;
-      }
+    InterfaceCollection cached =
+        appView.getTypeElementFactory().getLeastUpperBoundOfInterfaces(s1, s2);
+    if (cached != null) {
+      return cached;
     }
     Map<DexType, InterfaceMarker> seen = new IdentityHashMap<>();
     Queue<InterfaceWithMarker> worklist = new ArrayDeque<>();
@@ -643,9 +636,7 @@ public class ClassTypeElement extends ReferenceTypeElement {
     InterfaceCollection lub = lubBuilder.build();
     // Cache the computation result only if the given two sets of interfaces are different.
     if (!s1.equals(s2)) {
-      synchronized (appView.getTypeElementFactory().leastUpperBoundOfInterfacesTable) {
-        appView.getTypeElementFactory().leastUpperBoundOfInterfacesTable.put(s1, s2, lub);
-      }
+      appView.getTypeElementFactory().putLeastUpperBoundOfInterfaces(s1, s2, lub);
     }
     return lub;
   }

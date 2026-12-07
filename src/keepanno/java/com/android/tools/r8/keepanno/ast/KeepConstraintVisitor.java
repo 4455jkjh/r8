@@ -5,6 +5,7 @@
 package com.android.tools.r8.keepanno.ast;
 
 import com.android.tools.r8.keepanno.ast.KeepConstraint.Annotation;
+import com.android.tools.r8.keepanno.ast.KeepConstraint.AnnotationDefault;
 import com.android.tools.r8.keepanno.ast.KeepConstraint.ClassInstantiate;
 import com.android.tools.r8.keepanno.ast.KeepConstraint.ClassOpenHierarchy;
 import com.android.tools.r8.keepanno.ast.KeepConstraint.FieldGet;
@@ -46,6 +47,8 @@ public abstract class KeepConstraintVisitor {
   public abstract void onFieldReplace(FieldReplace constraint);
 
   public abstract void onGenericSignature(GenericSignature constraint);
+
+  public abstract void onAnnotationDefault(AnnotationDefault constraint);
 
   public abstract void onAnnotation(Annotation constraint);
 }

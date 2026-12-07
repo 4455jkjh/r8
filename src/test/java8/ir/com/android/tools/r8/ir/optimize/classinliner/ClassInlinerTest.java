@@ -141,7 +141,7 @@ public class ClassInlinerTest extends ClassInlinerTestBase {
 
     HashSet<String> expected =
         Sets.newHashSet("com.android.tools.r8.ir.optimize.classinliner.trivial.CycleReferenceAB");
-    if (parameters.isCfRuntime()) {
+    if (parameters.isCfRuntime() || parameters.canInitNewInstanceUsingSuperclassConstructor()) {
       expected.add("java.lang.StringBuilder");
     }
     assertEquals(expected, collectTypes(clazz.uniqueMethodWithOriginalName("testCycles")));

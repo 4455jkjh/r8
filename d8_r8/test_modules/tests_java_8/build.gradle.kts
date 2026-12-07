@@ -37,9 +37,9 @@ val distDepsFiles =
 val distProtoJarScope = configurations.dependencyScope("distProtoJarScope")
 val distProtoJar =
   configurations.resolvable("distProtoJar") { extendsFrom(distProtoJarScope.get()) }
-val r8AssistantLibScope = configurations.dependencyScope("r8AssistantLibScope")
-val r8AssistantLib =
-  configurations.resolvable("r8AssistantLib") { extendsFrom(r8AssistantLibScope.get()) }
+val assistantRuntimeDexScope = configurations.dependencyScope("assistantRuntimeDexScope")
+val assistantRuntimeDex =
+  configurations.resolvable("assistantRuntimeDex") { extendsFrom(assistantRuntimeDexScope.get()) }
 val mainResourcesScope = configurations.dependencyScope("mainResourcesScope")
 val mainResources =
   configurations.resolvable("mainResources") { extendsFrom(mainResourcesScope.get()) }
@@ -48,10 +48,11 @@ val internalClassesConfig = configurations.named("internalClassesConfig")
 dependencies {
   distDepsFilesScope(project(":dist", "depsFiles"))
   distProtoJarScope(project(":dist", "protoJar"))
-  r8AssistantLibScope(project(":dist", "r8AssistantLib"))
+  assistantRuntimeDexScope(project(":dist", "assistantRuntimeDex"))
   mainResourcesScope(project(":main", "mainResources"))
   implementationInternal(project(":libanalyzer"))
   implementationInternal(project(":main"))
+  implementationExternal(libs.playwright)
   testCompileOnly(libs.androidxTracingDriverWire)
   testCompileOnly(libs.asmCommons)
   testCompileOnly(libs.toolsCommon)
@@ -64,6 +65,7 @@ dependencies {
   runtimeOnlyData(TestRuntimeData.BUNDLETOOL)
   runtimeOnlyData(TestRuntimeData.CHROME)
   runtimeOnlyData(TestRuntimeData.CHROME_BENCHMARK)
+  runtimeOnlyData(TestRuntimeData.CHROME_HEADLESS)
   runtimeOnlyData(TestRuntimeData.CHROME_INTERNAL)
   runtimeOnlyData(TestRuntimeData.CLANK)
   runtimeOnlyData(TestRuntimeData.COMPILER_API)
@@ -138,6 +140,7 @@ dependencies {
     partialTestClassesScope(project(childProject.path, "partialTestClasses"))
     runtimeOnlyDataFrom(childProject.path)
     add("jacocoExecScope", project(childProject.path, "jacocoExecElements"))
+    add("testSourceDirsScope", project(childProject.path, "testSourceDirsElements"))
     childExternalDepsScope(project(childProject.path))
   }
 }
@@ -230,7 +233,7 @@ fun Test.setupTestTask() {
 
 tasks.withType<Test> {
   setupTestTask()
-  dependsOn(r8AssistantLib)
+  dependsOn(assistantRuntimeDex)
 }
 
 tasks.register("testAll") {
@@ -240,6 +243,11 @@ tasks.register("testAll") {
   // Depend specifically on the "test" task by name so we don't also trigger "testCoverage".
   dependsOn(tasks.named("test"))
   childProjects.values.forEach { childProject -> dependsOn("${childProject.path}:test") }
+}
+
+tasks.register("testClassesAll") {
+  dependsOn(tasks.named("testClasses"))
+  childProjects.values.forEach { childProject -> dependsOn("${childProject.path}:testClasses") }
 }
 
 // Setup child-project boilerplate, only requiring them to set their java source set.

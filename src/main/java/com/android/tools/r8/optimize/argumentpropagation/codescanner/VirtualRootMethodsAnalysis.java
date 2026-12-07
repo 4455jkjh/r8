@@ -10,14 +10,15 @@ import com.android.tools.r8.graph.DexMethod;
 import com.android.tools.r8.graph.DexProgramClass;
 import com.android.tools.r8.graph.ImmediateProgramSubtypingInfo;
 import com.android.tools.r8.graph.ProgramMethod;
-import com.android.tools.r8.optimize.argumentpropagation.ArgumentPropagatorCodeScanner;
 import com.android.tools.r8.optimize.argumentpropagation.utils.ProgramClassesBidirectedGraph;
 import com.android.tools.r8.utils.ThreadUtils;
 import com.android.tools.r8.utils.timing.Timing;
 import com.google.common.collect.Iterables;
 import java.util.ArrayList;
 import java.util.Collection;
+import java.util.Collections;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.ExecutorService;
@@ -59,22 +60,50 @@ public class VirtualRootMethodsAnalysis extends VirtualRootMethodsAnalysisBase {
     }
   }
 
-  public void initializeVirtualRootMethods(
-      Collection<DexProgramClass> stronglyConnectedComponent,
-      ArgumentPropagatorCodeScanner codeScanner) {
+  public static class VirtualRootMethodsResult {
+
+    private final List<DexMethod> monomorphicVirtualMethods;
+    private final Map<DexMethod, DexMethod> virtualRootMethods;
+
+    private VirtualRootMethodsResult(
+        List<DexMethod> monomorphicVirtualMethods, Map<DexMethod, DexMethod> virtualRootMethods) {
+      this.monomorphicVirtualMethods = monomorphicVirtualMethods;
+      this.virtualRootMethods = virtualRootMethods;
+    }
+
+    public List<DexMethod> getMonomorphicVirtualMethods() {
+      return monomorphicVirtualMethods;
+    }
+
+    public Map<DexMethod, DexMethod> getVirtualRootMethods() {
+      return virtualRootMethods;
+    }
+  }
+
+  public VirtualRootMethodsResult computeVirtualRootMethods(
+      Collection<DexProgramClass> stronglyConnectedComponent) {
     // Find all the virtual root methods in the strongly connected component.
     run(stronglyConnectedComponent);
 
-    // Commit the result to the code scanner.
-    List<DexMethod> monomorphicVirtualMethodReferences =
-        new ArrayList<>(
-            monomorphicVirtualRootMethods.size() + monomorphicVirtualNonRootMethods.size());
-    for (ProgramMethod method :
-        Iterables.concat(monomorphicVirtualRootMethods, monomorphicVirtualNonRootMethods)) {
-      monomorphicVirtualMethodReferences.add(method.getReference());
+    if (monomorphicVirtualRootMethods.isEmpty()
+        && monomorphicVirtualNonRootMethods.isEmpty()
+        && virtualRootMethods.isEmpty()) {
+      return null;
     }
-    codeScanner.addMonomorphicVirtualMethods(monomorphicVirtualMethodReferences);
-    codeScanner.addVirtualRootMethods(virtualRootMethods);
+
+    List<DexMethod> monomorphicVirtualMethodReferences;
+    int monomorphicCount =
+        monomorphicVirtualRootMethods.size() + monomorphicVirtualNonRootMethods.size();
+    if (monomorphicCount == 0) {
+      monomorphicVirtualMethodReferences = Collections.emptyList();
+    } else {
+      monomorphicVirtualMethodReferences = new ArrayList<>(monomorphicCount);
+      for (ProgramMethod method :
+          Iterables.concat(monomorphicVirtualRootMethods, monomorphicVirtualNonRootMethods)) {
+        monomorphicVirtualMethodReferences.add(method.getReference());
+      }
+    }
+    return new VirtualRootMethodsResult(monomorphicVirtualMethodReferences, virtualRootMethods);
   }
 
   @Override

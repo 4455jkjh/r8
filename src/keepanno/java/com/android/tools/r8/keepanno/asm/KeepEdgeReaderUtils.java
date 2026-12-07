@@ -3,6 +3,8 @@
 // BSD-style license that can be found in the LICENSE file.
 package com.android.tools.r8.keepanno.asm;
 
+import static com.android.tools.r8.keepanno.utils.DescriptorUtils.toArrayDescriptor;
+
 import com.android.tools.r8.keepanno.ast.KeepTypePattern;
 import com.android.tools.r8.keepanno.ast.ParsingContext.PropertyParsingContext;
 import java.util.function.Function;
@@ -72,47 +74,60 @@ public class KeepEdgeReaderUtils {
 
   private static String internalDescriptorFromJavaType(
       String type, Function<String, RuntimeException> onError) {
-    switch (type) {
+    if (type.isEmpty()) {
+      throw onError.apply("Invalid empty type");
+    }
+    int dimensions = 0;
+    int end = type.length();
+    while (end > 0 && type.charAt(end - 1) == ']') {
+      if (end < 2 || type.charAt(end - 2) != '[') {
+        throw onError.apply("Invalid type: '" + type + "'");
+      }
+      dimensions++;
+      end -= 2;
+    }
+    if (end == 0) {
+      throw onError.apply("Invalid type: '" + type + "'");
+    }
+    String baseType = dimensions == 0 ? type : type.substring(0, end);
+    String baseDescriptor;
+    switch (baseType) {
       case "boolean":
-        return "Z";
+        baseDescriptor = "Z";
+        break;
       case "byte":
-        return "B";
+        baseDescriptor = "B";
+        break;
       case "char":
-        return "C";
+        baseDescriptor = "C";
+        break;
       case "short":
-        return "S";
+        baseDescriptor = "S";
+        break;
       case "int":
-        return "I";
+        baseDescriptor = "I";
+        break;
       case "long":
-        return "J";
+        baseDescriptor = "J";
+        break;
       case "float":
-        return "F";
+        baseDescriptor = "F";
+        break;
       case "double":
-        return "D";
+        baseDescriptor = "D";
+        break;
       case "void":
+        if (dimensions > 0) {
+          throw onError.apply("Invalid type: '" + type + "'");
+        }
         return "V";
       default:
-        {
-          StringBuilder builder = new StringBuilder(type.length());
-          int i = type.length() - 1;
-          if (i < 0) {
-            throw onError.apply("Invalid empty type");
-          }
-          while (type.charAt(i) == ']') {
-            if (type.charAt(--i) != '[') {
-              throw onError.apply("Invalid type: '" + type + "'");
-            }
-            builder.append('[');
-            --i;
-          }
-          builder.append('L');
-          for (int j = 0; j <= i; j++) {
-            char c = type.charAt(j);
-            builder.append(c == '.' ? '/' : c);
-          }
-          builder.append(';');
-          return builder.toString();
-        }
+        baseDescriptor = getDescriptorFromClassTypeName(baseType);
+        break;
     }
+    if (dimensions == 0) {
+      return baseDescriptor;
+    }
+    return toArrayDescriptor(dimensions, baseDescriptor);
   }
 }

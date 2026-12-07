@@ -27,6 +27,7 @@ import hashlib
 import jdk
 import luci_utils
 import os
+import shlex
 import shutil
 import subprocess
 import sys
@@ -262,11 +263,6 @@ def write_sha1_for(file):
 
 
 def undesugar(variant, maven_zip, version, undesugared_maven_zip):
-    gradle.run_gradle([
-        utils.GRADLE_TASK_R8, utils.GRADLE_TASK_TEST_BASE_JAR,
-        utils.GRADLE_TASK_TEST_JAR, utils.GRADLE_TASK_TEST_DEPS_JAR,
-        '-Pno_internal'
-    ])
     with utils.TempDir() as tmp:
         with zipfile.ZipFile(maven_zip, 'r') as zip_ref:
             zip_ref.extractall(tmp)
@@ -275,22 +271,11 @@ def undesugar(variant, maven_zip, version, undesugared_maven_zip):
             '%s-%s.jar' % (LIBRARY_NAME_MAP[variant], version))
         print(desugar_jdk_libs_jar)
         undesugared_jar = os.path.join(tmp, 'undesugared.jar')
-        cmd = [
-            jdk.get_java_executable(jdk.get_default_jdk_home()), '-cp',
-            '%s:%s:%s:%s' % (utils.R8_JAR, utils.R8_TESTBASE_JAR,
-                             utils.R8_TESTS_JAR, utils.R8_TESTS_DEPS_JAR),
-            'com.android.tools.r8.desugar.desugaredlibrary.jdk11.DesugaredLibraryJDK11Undesugarer',
-            desugar_jdk_libs_jar, undesugared_jar
-        ]
-        print(cmd)
-        try:
-            output = subprocess.check_output(
-                cmd, stderr=subprocess.STDOUT).decode('utf-8')
-        except subprocess.CalledProcessError as e:
-            print(e)
-            print(e.output)
-            raise e
-        print(output)
+        gradle.run_gradle([
+            ':library_desugar_undesugarer:undesugarJdk11Library',
+            '--args=%s' % shlex.join([desugar_jdk_libs_jar, undesugared_jar]),
+            '-Pno_internal',
+        ])
         # Copy the undesugared jar into place and update the checksums.
         shutil.copyfile(undesugared_jar, desugar_jdk_libs_jar)
         write_md5_for(desugar_jdk_libs_jar)

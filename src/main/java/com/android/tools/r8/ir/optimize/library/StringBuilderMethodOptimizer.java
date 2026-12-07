@@ -195,8 +195,8 @@ public class StringBuilderMethodOptimizer implements LibraryMethodModelCollectio
     }
 
     /**
-     * Adds all the aliases of the given StringBuilder value to {@param aliases}, or returns false
-     * if all aliases were not found (e.g., due to a phi user).
+     * Adds all the aliases of the given StringBuilder value to {@code aliases}, or returns false if
+     * all aliases were not found (e.g., due to a phi user).
      */
     @SuppressWarnings("ReferenceEquality")
     private boolean computeAllAliasesIfUnusedStringBuilder(Value value, Set<Value> aliases) {

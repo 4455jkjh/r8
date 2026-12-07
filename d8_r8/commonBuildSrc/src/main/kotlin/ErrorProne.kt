@@ -26,15 +26,6 @@ public fun Project.configureErrorProneForJavaCompile() {
       // Warnings that cause unwanted edits (e.g., inability to write informative asserts).
       options.errorprone.disable("AlreadyChecked")
 
-      // JavaDoc related warnings. Would be nice to resolve but of no real consequence.
-      options.errorprone.disable("InvalidLink")
-      options.errorprone.disable("InvalidBlockTag")
-      options.errorprone.disable("InvalidInlineTag")
-      options.errorprone.disable("EmptyBlockTag")
-      options.errorprone.disable("MissingSummary")
-      options.errorprone.disable("UnrecognisedJavadocTag")
-      options.errorprone.disable("AlmostJavadoc")
-
       // Moving away from identity and canonical items is not planned.
       options.errorprone.disable("IdentityHashMapUsage")
     }

@@ -279,10 +279,16 @@ BUILD_BENCHMARKS = {
     'assemble_tests': {
         'targets': ['build']
     },
+    'assemble_tests_abi_change_InternalOptions': {
+        'targets': ['build']
+    },
     'assemble_tests_abi_change_LambdaFactoryTest': {
         'targets': ['build']
     },
     'assemble_tests_cleaned': {
+        'targets': ['build']
+    },
+    'assemble_tests_non_abi_change_InternalOptions': {
         'targets': ['build']
     },
     'compile_java_main': {

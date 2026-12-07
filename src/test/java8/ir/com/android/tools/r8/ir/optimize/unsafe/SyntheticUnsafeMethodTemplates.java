@@ -23,7 +23,7 @@ public class SyntheticUnsafeMethodTemplates {
           break;
         }
       }
-      if (theUnsafeField != null) {
+      if (theUnsafeField == null) {
         throw new UnsupportedOperationException("Couldn't find the Unsafe", e);
       }
     }
@@ -44,7 +44,21 @@ public class SyntheticUnsafeMethodTemplates {
   }
 
   public static void storeStoreFence() {
+    if (AndroidOsBuildVersionStub.SDK_INT >= 33) {
+      VarHandleStub.storeStoreFence();
+    } else {
+      unsafe.storeFence();
+    }
+  }
+
+  public static void storeStoreFenceWithUnsafe() {
     unsafe.storeFence();
+  }
+
+  // This class exists so references can be rewritten into android.os.Build$VERSION.
+  public static class AndroidOsBuildVersionStub {
+
+    public static int SDK_INT;
   }
 
   // This class exists so references can be rewritten into sun.misc.Unsafe.
@@ -60,5 +74,11 @@ public class SyntheticUnsafeMethodTemplates {
     }
 
     public void storeFence() {}
+  }
+
+  // This class exists so references can be rewritten into java.lang.invoke.VarHandle.
+  public static class VarHandleStub {
+
+    public static void storeStoreFence() {}
   }
 }

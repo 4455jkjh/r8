@@ -21,7 +21,6 @@ import com.android.tools.r8.graph.DexDebugInfo;
 import com.android.tools.r8.graph.DexDebugInfo.NativePcBasedDebugInfo;
 import com.android.tools.r8.graph.DexDebugInfo.PcBasedDebugInfo;
 import com.android.tools.r8.graph.DexEncodedMethod;
-import com.android.tools.r8.graph.DexItemFactory;
 import com.android.tools.r8.graph.DexProgramClass;
 import com.android.tools.r8.graph.LazyLoadedDexApplication;
 import com.android.tools.r8.graph.ProgramMethod;
@@ -441,16 +440,20 @@ public final class D8 {
   private static void initializeAssumeInfoCollection(AppView<AppInfo> appView) {
     AssumeInfoCollection.Builder assumeInfoCollectionBuilder = AssumeInfoCollection.builder();
     AbstractValueFactory abstractValueFactory = appView.abstractValueFactory();
-    DexItemFactory dexItemFactory = appView.dexItemFactory();
-    InternalOptions options = appView.options();
-    if (options.isGeneratingDex()) {
-      assumeInfoCollectionBuilder
-          .getOrCreateFieldInfo(dexItemFactory.androidOsBuildVersionMembers.SDK_INT)
-          .meetAssumeValue(
-              abstractValueFactory.createNumberFromIntervalValue(
-                  options.getMinApiLevel().getMajor(), Integer.MAX_VALUE))
-          .setIsSideEffectFree();
-    }
+    appView
+        .options()
+        .forEachSynthesizedMinApiField(
+            (field, minValue) -> {
+              assert field
+                  .getHolderType()
+                  .isIdenticalTo(appView.dexItemFactory().androidOsBuildVersionType);
+              assumeInfoCollectionBuilder
+                  .getOrCreateFieldInfo(field)
+                  .meetAssumeValue(
+                      abstractValueFactory.createNumberFromIntervalValue(
+                          minValue, Integer.MAX_VALUE))
+                  .setIsSideEffectFree();
+            });
     appView.setAssumeInfoCollection(assumeInfoCollectionBuilder.build(appView));
   }
 

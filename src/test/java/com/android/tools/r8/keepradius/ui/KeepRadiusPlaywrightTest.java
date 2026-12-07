@@ -38,39 +38,39 @@ public class KeepRadiusPlaywrightTest extends PlaywrightTestBase {
         .addKeepAllClassesRule()
         .enableConfigurationAnalysisReport()
         .compile()
-        .inspectKeepRadiusHtmlReport(
-            this::getPage,
-            inspector -> {
-              inspector
-                  .assertTitle("R8 Configuration Analyzer")
-                  .assertTotalObfuscationNotEmpty()
-                  // 2. Assert table contains the keep rule
-                  .assertTableContains("-keep class ** { *; }")
-                  // 3. Search for "keep"
-                  .search("keep")
-                  .assertTableContains("-keep class ** { *; }")
-                  // Search for "nonexistent"
-                  .search("nonexistent")
-                  .assertTableContains("No results found.")
-                  // Clear search
-                  .search("")
-                  // 4. Click the "Unused" tab (should be empty for our keep rule)
-                  .clickLensTab("Unused")
-                  .assertTableContains("No results found.")
-                  // Go back to "All"
-                  .clickLensTab("All")
-                  // 5. Click the rule row to drill down to details
-                  .clickRowWithText("-keep class ** { *; }")
-                  // Assert details view is visible
-                  .assertVisible("#details-view")
-                  .assertHidden("#report-view")
-                  // Assert Main class is kept in details
-                  .assertDetailsClassesContains(Main.class.getTypeName())
-                  // Go back
-                  .clickDetailsBackToSummary()
-                  .assertVisible("#report-view")
-                  .assertHidden("#details-view");
-            });
+        .apply(
+            inspectKeepRadiusHtmlReport(
+                inspector -> {
+                  inspector
+                      .assertTitle("R8 Configuration Analyzer")
+                      .assertTotalObfuscationNotEmpty()
+                      // 2. Assert table contains the keep rule
+                      .assertTableContains("-keep class ** { *; }")
+                      // 3. Search for "keep"
+                      .search("keep")
+                      .assertTableContains("-keep class ** { *; }")
+                      // Search for "nonexistent"
+                      .search("nonexistent")
+                      .assertTableContains("No results found.")
+                      // Clear search
+                      .search("")
+                      // 4. Click the "Unused" tab (should be empty for our keep rule)
+                      .clickLensTab("Unused")
+                      .assertTableContains("No results found.")
+                      // Go back to "All"
+                      .clickLensTab("All")
+                      // 5. Click the rule row to drill down to details
+                      .clickRowWithText("-keep class ** { *; }")
+                      // Assert details view is visible
+                      .assertVisible("#details-view")
+                      .assertHidden("#report-view")
+                      // Assert Main class is kept in details
+                      .assertDetailsClassesContains(Main.class.getTypeName())
+                      // Go back
+                      .clickDetailsBackToSummary()
+                      .assertVisible("#report-view")
+                      .assertHidden("#details-view");
+                }));
   }
 
   @Test
@@ -80,19 +80,20 @@ public class KeepRadiusPlaywrightTest extends PlaywrightTestBase {
         .addKeepAllClassesRule()
         .enableConfigurationAnalysisReport()
         .compile()
-        .inspectKeepRadiusHtmlReport(
-            this::getPage,
-            inspector -> {
-              // Assert computed styles for key elements
-              // Body styles
-              assertThat(page.locator("body")).hasCSS("background-color", "rgb(248, 250, 252)");
-              assertThat(page.locator("body")).hasCSS("display", "flex");
+        .apply(
+            inspectKeepRadiusHtmlReport(
+                inspector -> {
+                  // Assert computed styles for key elements
+                  // Body styles
+                  assertThat(page.locator("body")).hasCSS("background-color", "rgb(248, 250, 252)");
+                  assertThat(page.locator("body")).hasCSS("display", "flex");
 
-              // Header styles
-              assertThat(page.locator("header")).hasCSS("background-color", "rgb(255, 255, 255)");
-              assertThat(page.locator("header"))
-                  .hasCSS("border-bottom-color", "rgb(226, 232, 240)");
-            });
+                  // Header styles
+                  assertThat(page.locator("header"))
+                      .hasCSS("background-color", "rgb(255, 255, 255)");
+                  assertThat(page.locator("header"))
+                      .hasCSS("border-bottom-color", "rgb(226, 232, 240)");
+                }));
   }
 
   @Test
@@ -102,19 +103,21 @@ public class KeepRadiusPlaywrightTest extends PlaywrightTestBase {
         .addKeepMainRule(Main.class)
         .enableConfigurationAnalysisReport()
         .compile()
-        .inspectKeepRadiusHtmlReport(
-            this::getPage,
-            inspector -> {
-              // Header styles.
-              assertElementHasTextAndColor(page, "#total-shrinking", "80.0%", GREEN_TEXT);
-              assertElementHasTextAndColor(page, "#total-optimization", "80.0%", GREEN_TEXT);
-              assertElementHasTextAndColor(page, "#total-obfuscation", "80.0%", GREEN_TEXT);
+        .apply(
+            inspectKeepRadiusHtmlReport(
+                inspector -> {
+                  // Header styles.
+                  assertElementHasTextAndColor(page, "#total-shrinking", "80.0%", GREEN_TEXT);
+                  assertElementHasTextAndColor(page, "#total-optimization", "80.0%", GREEN_TEXT);
+                  assertElementHasTextAndColor(page, "#total-obfuscation", "80.0%", GREEN_TEXT);
 
-              // Cards styles.
-              assertElementHasTextAndColor(page, "#card-total-shrinking", "80.0%", GREEN_TEXT);
-              assertElementHasTextAndColor(page, "#card-total-optimization", "80.0%", GREEN_TEXT);
-              assertElementHasTextAndColor(page, "#card-total-obfuscation", "80.0%", GREEN_TEXT);
-            });
+                  // Cards styles.
+                  assertElementHasTextAndColor(page, "#card-total-shrinking", "80.0%", GREEN_TEXT);
+                  assertElementHasTextAndColor(
+                      page, "#card-total-optimization", "80.0%", GREEN_TEXT);
+                  assertElementHasTextAndColor(
+                      page, "#card-total-obfuscation", "80.0%", GREEN_TEXT);
+                }));
   }
 
   @Test
@@ -125,19 +128,21 @@ public class KeepRadiusPlaywrightTest extends PlaywrightTestBase {
         .addKeepRules("-keepclassmembers class * { void a(); }")
         .enableConfigurationAnalysisReport()
         .compile()
-        .inspectKeepRadiusHtmlReport(
-            this::getPage,
-            inspector -> {
-              // Header styles.
-              assertElementHasTextAndColor(page, "#total-shrinking", "70.0%", YELLOW_TEXT);
-              assertElementHasTextAndColor(page, "#total-optimization", "70.0%", YELLOW_TEXT);
-              assertElementHasTextAndColor(page, "#total-obfuscation", "70.0%", YELLOW_TEXT);
+        .apply(
+            inspectKeepRadiusHtmlReport(
+                inspector -> {
+                  // Header styles.
+                  assertElementHasTextAndColor(page, "#total-shrinking", "70.0%", YELLOW_TEXT);
+                  assertElementHasTextAndColor(page, "#total-optimization", "70.0%", YELLOW_TEXT);
+                  assertElementHasTextAndColor(page, "#total-obfuscation", "70.0%", YELLOW_TEXT);
 
-              // Cards styles.
-              assertElementHasTextAndColor(page, "#card-total-shrinking", "70.0%", YELLOW_TEXT);
-              assertElementHasTextAndColor(page, "#card-total-optimization", "70.0%", YELLOW_TEXT);
-              assertElementHasTextAndColor(page, "#card-total-obfuscation", "70.0%", YELLOW_TEXT);
-            });
+                  // Cards styles.
+                  assertElementHasTextAndColor(page, "#card-total-shrinking", "70.0%", YELLOW_TEXT);
+                  assertElementHasTextAndColor(
+                      page, "#card-total-optimization", "70.0%", YELLOW_TEXT);
+                  assertElementHasTextAndColor(
+                      page, "#card-total-obfuscation", "70.0%", YELLOW_TEXT);
+                }));
   }
 
   @Test
@@ -148,19 +153,21 @@ public class KeepRadiusPlaywrightTest extends PlaywrightTestBase {
         .addKeepRules("-keepclassmembers class * { void a(); void b(); }")
         .enableConfigurationAnalysisReport()
         .compile()
-        .inspectKeepRadiusHtmlReport(
-            this::getPage,
-            inspector -> {
-              // Header styles.
-              assertElementHasTextAndColor(page, "#total-shrinking", "60.0%", YELLOW_TEXT);
-              assertElementHasTextAndColor(page, "#total-optimization", "60.0%", YELLOW_TEXT);
-              assertElementHasTextAndColor(page, "#total-obfuscation", "60.0%", YELLOW_TEXT);
+        .apply(
+            inspectKeepRadiusHtmlReport(
+                inspector -> {
+                  // Header styles.
+                  assertElementHasTextAndColor(page, "#total-shrinking", "60.0%", YELLOW_TEXT);
+                  assertElementHasTextAndColor(page, "#total-optimization", "60.0%", YELLOW_TEXT);
+                  assertElementHasTextAndColor(page, "#total-obfuscation", "60.0%", YELLOW_TEXT);
 
-              // Cards styles.
-              assertElementHasTextAndColor(page, "#card-total-shrinking", "60.0%", YELLOW_TEXT);
-              assertElementHasTextAndColor(page, "#card-total-optimization", "60.0%", YELLOW_TEXT);
-              assertElementHasTextAndColor(page, "#card-total-obfuscation", "60.0%", YELLOW_TEXT);
-            });
+                  // Cards styles.
+                  assertElementHasTextAndColor(page, "#card-total-shrinking", "60.0%", YELLOW_TEXT);
+                  assertElementHasTextAndColor(
+                      page, "#card-total-optimization", "60.0%", YELLOW_TEXT);
+                  assertElementHasTextAndColor(
+                      page, "#card-total-obfuscation", "60.0%", YELLOW_TEXT);
+                }));
   }
 
   @Test
@@ -171,19 +178,19 @@ public class KeepRadiusPlaywrightTest extends PlaywrightTestBase {
         .addKeepRules("-keepclassmembers class * { void a(); void b(); c(); }")
         .enableConfigurationAnalysisReport()
         .compile()
-        .inspectKeepRadiusHtmlReport(
-            this::getPage,
-            inspector -> {
-              // Header styles.
-              assertElementHasTextAndColor(page, "#total-shrinking", "50.0%", RED_TEXT);
-              assertElementHasTextAndColor(page, "#total-optimization", "50.0%", RED_TEXT);
-              assertElementHasTextAndColor(page, "#total-obfuscation", "50.0%", RED_TEXT);
+        .apply(
+            inspectKeepRadiusHtmlReport(
+                inspector -> {
+                  // Header styles.
+                  assertElementHasTextAndColor(page, "#total-shrinking", "50.0%", RED_TEXT);
+                  assertElementHasTextAndColor(page, "#total-optimization", "50.0%", RED_TEXT);
+                  assertElementHasTextAndColor(page, "#total-obfuscation", "50.0%", RED_TEXT);
 
-              // Cards styles.
-              assertElementHasTextAndColor(page, "#card-total-shrinking", "50.0%", RED_TEXT);
-              assertElementHasTextAndColor(page, "#card-total-optimization", "50.0%", RED_TEXT);
-              assertElementHasTextAndColor(page, "#card-total-obfuscation", "50.0%", RED_TEXT);
-            });
+                  // Cards styles.
+                  assertElementHasTextAndColor(page, "#card-total-shrinking", "50.0%", RED_TEXT);
+                  assertElementHasTextAndColor(page, "#card-total-optimization", "50.0%", RED_TEXT);
+                  assertElementHasTextAndColor(page, "#card-total-obfuscation", "50.0%", RED_TEXT);
+                }));
   }
 
   @Test
@@ -193,19 +200,19 @@ public class KeepRadiusPlaywrightTest extends PlaywrightTestBase {
         .addKeepClassAndMembersRules(Main.class)
         .enableConfigurationAnalysisReport()
         .compile()
-        .inspectKeepRadiusHtmlReport(
-            this::getPage,
-            inspector -> {
-              // Header styles.
-              assertElementHasTextAndColor(page, "#total-shrinking", "0.0%", RED_TEXT);
-              assertElementHasTextAndColor(page, "#total-optimization", "0.0%", RED_TEXT);
-              assertElementHasTextAndColor(page, "#total-obfuscation", "0.0%", RED_TEXT);
+        .apply(
+            inspectKeepRadiusHtmlReport(
+                inspector -> {
+                  // Header styles.
+                  assertElementHasTextAndColor(page, "#total-shrinking", "0.0%", RED_TEXT);
+                  assertElementHasTextAndColor(page, "#total-optimization", "0.0%", RED_TEXT);
+                  assertElementHasTextAndColor(page, "#total-obfuscation", "0.0%", RED_TEXT);
 
-              // Cards styles.
-              assertElementHasTextAndColor(page, "#card-total-shrinking", "0.0%", RED_TEXT);
-              assertElementHasTextAndColor(page, "#card-total-optimization", "0.0%", RED_TEXT);
-              assertElementHasTextAndColor(page, "#card-total-obfuscation", "0.0%", RED_TEXT);
-            });
+                  // Cards styles.
+                  assertElementHasTextAndColor(page, "#card-total-shrinking", "0.0%", RED_TEXT);
+                  assertElementHasTextAndColor(page, "#card-total-optimization", "0.0%", RED_TEXT);
+                  assertElementHasTextAndColor(page, "#card-total-obfuscation", "0.0%", RED_TEXT);
+                }));
   }
 
   private static void assertElementHasTextAndColor(

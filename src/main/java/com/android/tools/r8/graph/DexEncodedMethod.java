@@ -877,7 +877,7 @@ public class DexEncodedMethod extends DexEncodedMember<DexEncodedMethod, DexMeth
     return hasDexCode() ? code.asDexCode() : null;
   }
 
-  public LirCode<?> getLirCode() {
+  public LirCode getLirCode() {
     checkIfObsolete();
     return hasLirCode() ? code.asLirCode() : null;
   }

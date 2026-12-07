@@ -79,7 +79,9 @@ public class KeepUsesReflectionToReadClassAnnotationTest extends KeepAnnoTestExt
           }
         };
     ExpectedRules.Builder builder =
-        ExpectedRules.builder().add(ExpectedKeepAttributesRule.buildAllRuntimeVisibleAnnotations());
+        ExpectedRules.builder()
+            .add(
+                ExpectedKeepAttributesRule.buildAllRuntimeVisibleAnnotationsAndAnnotationDefault());
     for (ExpectedReadAnnotationSpec spec : specs) {
       if (spec.targetClass == null) {
         builder.add(

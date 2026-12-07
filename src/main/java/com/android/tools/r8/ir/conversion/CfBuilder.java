@@ -433,7 +433,7 @@ public class CfBuilder {
   private void materializePreamblePosition() {
     if (!currentPosition.isNone()
         || preamblePosition == null
-        || !preamblePosition.hasCallerPosition()) {
+        || (!preamblePosition.hasCallerPosition() && !preamblePosition.isOutline())) {
       return;
     }
     CfLabel existingLabel = ListUtils.first(instructions).asLabel();
@@ -585,6 +585,10 @@ public class CfBuilder {
     Position position = instruction.getPosition();
     if (preamblePosition == null) {
       preamblePosition = position;
+    } else if (currentPosition.isNone()
+        && !preamblePosition.getOutermostCaller().isOutline()
+        && position.getOutermostCaller().isOutline()) {
+      preamblePosition = position.getOutermostCaller();
     }
     boolean didLocalsChange = localsChanged();
     boolean didPositionChange =

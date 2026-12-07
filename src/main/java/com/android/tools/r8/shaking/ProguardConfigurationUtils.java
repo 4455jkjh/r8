@@ -6,6 +6,7 @@ package com.android.tools.r8.shaking;
 
 import com.android.tools.r8.graph.AppView;
 import com.android.tools.r8.graph.DexClass;
+import com.android.tools.r8.graph.DexField;
 import com.android.tools.r8.graph.DexItemFactory;
 import com.android.tools.r8.origin.Origin;
 import com.android.tools.r8.shaking.ProguardConfigurationParser.IdentifierPatternWithWildcardsAndNegation;
@@ -13,9 +14,12 @@ import com.android.tools.r8.utils.AndroidApiLevel;
 import com.android.tools.r8.utils.InternalOptions;
 import com.android.tools.r8.utils.internal.LongInterval;
 import com.google.common.collect.ImmutableList;
+import it.unimi.dsi.fastutil.objects.Reference2IntLinkedOpenHashMap;
+import it.unimi.dsi.fastutil.objects.Reference2IntMap;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
+import java.util.Set;
 
 public class ProguardConfigurationUtils {
 
@@ -24,11 +28,24 @@ public class ProguardConfigurationUtils {
     DexItemFactory factory = appView.dexItemFactory();
     InternalOptions options = appView.options();
     // Add synthesized -assumenosideeffects from min api if relevant.
-    if (options.isGeneratingDex()) {
-      if (!hasExplicitAssumeValuesOrAssumeNoSideEffectsRuleForMinSdk(
-          factory, options.getProguardConfiguration().getRules())) {
+    Reference2IntMap<DexField> minApiFields = new Reference2IntLinkedOpenHashMap<>();
+    options.forEachSynthesizedMinApiField(
+        (field, minValue) -> {
+          assert field.getHolderType().isIdenticalTo(factory.androidOsBuildVersionType);
+          minApiFields.put(field, minValue);
+        });
+    if (!minApiFields.isEmpty()) {
+      removeFieldsWithExplicitAssumeRules(
+          factory, options.getProguardConfiguration().getRules(), minApiFields.keySet());
+      if (!minApiFields.isEmpty()) {
+        ImmutableList.Builder<ProguardMemberRule> memberRulesBuilder = ImmutableList.builder();
+        for (Reference2IntMap.Entry<DexField> entry : minApiFields.reference2IntEntrySet()) {
+          memberRulesBuilder.add(
+              buildAssumeNoSideEffectsMemberRuleForField(entry.getKey(), entry.getIntValue()));
+        }
         synthesizedRules.add(
-            buildAssumeNoSideEffectsRuleForApiLevel(factory, options.getMinApiLevel()));
+            buildAssumeNoSideEffectsRuleForApiLevel(
+                factory, options.getMinApiLevel(), memberRulesBuilder.build()));
       }
     }
     // Add synthesized -keepclassmembers rules for the default initializer of classes that inherit
@@ -51,19 +68,14 @@ public class ProguardConfigurationUtils {
   }
 
   private static ProguardAssumeNoSideEffectRule buildAssumeNoSideEffectsRuleForApiLevel(
-      DexItemFactory factory, AndroidApiLevel apiLevel) {
+      DexItemFactory factory, AndroidApiLevel apiLevel, List<ProguardMemberRule> memberRules) {
     Origin synthesizedFromApiLevel =
         new Origin(Origin.root()) {
           @Override
           public String part() {
-            return "<SYNTHESIZED_FROM_API_LEVEL_" + apiLevel.getMajor() + ">";
+            return "<SYNTHESIZED_FROM_API_LEVEL_" + apiLevel.getNumericString() + ">";
           }
         };
-
-    ProguardAccessFlags publicStaticFinalFlags = new ProguardAccessFlags();
-    publicStaticFinalFlags.setPublic();
-    publicStaticFinalFlags.setStatic();
-    publicStaticFinalFlags.setFinal();
 
     return ProguardAssumeNoSideEffectRule.builder()
         .setOrigin(synthesizedFromApiLevel)
@@ -71,26 +83,33 @@ public class ProguardConfigurationUtils {
         .setClassNames(
             ProguardClassNameList.singletonList(
                 ProguardTypeMatcher.create(factory.androidOsBuildVersionType)))
-        .setMemberRules(
-            ImmutableList.of(
-                ProguardMemberRule.builder()
-                    .setAccessFlags(publicStaticFinalFlags)
-                    .setRuleType(ProguardMemberType.FIELD)
-                    .setTypeMatcher(ProguardTypeMatcher.create(factory.intType))
-                    .setName(new IdentifierPatternWithWildcardsAndNegation("SDK_INT"))
-                    .setReturnValue(
-                        new ProguardMemberRuleValue(
-                            new LongInterval(apiLevel.getMajor(), Integer.MAX_VALUE)))
-                    .build()))
+        .setMemberRules(memberRules)
+        .build();
+  }
+
+  private static ProguardMemberRule buildAssumeNoSideEffectsMemberRuleForField(
+      DexField field, int minValue) {
+    ProguardAccessFlags publicStaticFinalFlags = new ProguardAccessFlags();
+    publicStaticFinalFlags.setPublic();
+    publicStaticFinalFlags.setStatic();
+    publicStaticFinalFlags.setFinal();
+
+    return ProguardMemberRule.builder()
+        .setAccessFlags(publicStaticFinalFlags)
+        .setRuleType(ProguardMemberType.FIELD)
+        .setTypeMatcher(ProguardTypeMatcher.create(field.getType()))
+        .setName(new IdentifierPatternWithWildcardsAndNegation(field.getName().toString()))
+        .setReturnValue(new ProguardMemberRuleValue(new LongInterval(minValue, Integer.MAX_VALUE)))
         .build();
   }
 
   /**
-   * Check if an explicit rule matching the field public static final int
-   * android.os.Build$VERSION.SDK_INT is present.
+   * Remove from {@code fields} any public static final field on android.os.Build$VERSION matched by
+   * an explicit -assumevalues or -assumenosideeffects rule.
    */
-  private static boolean hasExplicitAssumeValuesOrAssumeNoSideEffectsRuleForMinSdk(
-      DexItemFactory factory, List<ProguardConfigurationRule> rules) {
+  private static void removeFieldsWithExplicitAssumeRules(
+      DexItemFactory factory, List<ProguardConfigurationRule> rules, Set<DexField> fields) {
+    assert !fields.isEmpty();
     for (ProguardConfigurationRule rule : rules) {
       if (!(rule instanceof ProguardAssumeValuesRule
           || rule instanceof ProguardAssumeNoSideEffectRule)) {
@@ -113,7 +132,8 @@ public class ProguardConfigurationUtils {
       for (ProguardMemberRule memberRule : rule.getMemberRules()) {
         if (memberRule.getRuleType() == ProguardMemberType.ALL
             || memberRule.getRuleType() == ProguardMemberType.ALL_FIELDS) {
-          return true;
+          fields.clear();
+          return;
         }
         if (memberRule.getRuleType() != ProguardMemberType.FIELD) {
           continue;
@@ -133,16 +153,15 @@ public class ProguardConfigurationUtils {
             || memberRule.getNegatedAccessFlags().isFinal()) {
           continue;
         }
-        if (!memberRule.getType().matches(factory.intType)) {
-          continue;
+        fields.removeIf(
+            field ->
+                memberRule.getType().matches(field.getType())
+                    && memberRule.getName().matches(field.getName().toString()));
+        if (fields.isEmpty()) {
+          return;
         }
-        if (!memberRule.getName().matches("SDK_INT")) {
-          continue;
-        }
-        return true;
       }
     }
-    return false;
   }
 
   // -keepclassmembers,allow* !abstract class * extends T { void <init>(); }

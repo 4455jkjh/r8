@@ -20,8 +20,8 @@ public interface ByteArrayConsumer<OS extends OutputStream> {
    * Callback when no further content will be provided for the resource.
    *
    * <p>The consumer is expected not to throw, but instead report any errors via the diagnostics
-   * {@param handler}. If an error is reported via {@param handler} and no exceptions are thrown,
-   * then the compiler guaranties to exit with an error.
+   * {@code handler}. If an error is reported via {@code handler} and no exceptions are thrown, then
+   * the compiler guaranties to exit with an error.
    *
    * @param handler Diagnostics handler for reporting.
    */

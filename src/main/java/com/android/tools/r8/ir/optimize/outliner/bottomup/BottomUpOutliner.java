@@ -106,7 +106,7 @@ public class BottomUpOutliner {
     if (!method.hasLirCode()) {
       return false;
     }
-    LirCode<?> lirCode = method.getCode().asLirCode();
+    LirCode lirCode = method.getCode().asLirCode();
     if (Iterables.any(lirCode, instruction -> instruction.getOpcode() == LirOpcodes.ATHROW)) {
       // Maybe subject to throw outlining.
       return true;
@@ -293,7 +293,7 @@ public class BottomUpOutliner {
         (method, outline) -> {
           assert method.getDefinition().hasCode();
           assert method.getDefinition().getCode().isLirCode();
-          LirCode<Integer> lirCode = method.getDefinition().getCode().asLirCode();
+          LirCode lirCode = method.getDefinition().getCode().asLirCode();
           if (outline != null) {
             rewriter.processOutlineMethod(method, lirCode, outline);
           } else {

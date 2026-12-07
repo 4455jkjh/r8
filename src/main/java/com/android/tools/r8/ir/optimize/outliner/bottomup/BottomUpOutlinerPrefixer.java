@@ -242,10 +242,10 @@ public class BottomUpOutlinerPrefixer {
   }
 
   /**
-   * Detaches the {@param nonOutlinedInstruction} from the IR and inserts it right before the
-   * {@param firstOutlinedInstruction}.
+   * Detaches the {@code nonOutlinedInstruction} from the IR and inserts it right before the {@code
+   * firstOutlinedInstruction}.
    *
-   * @return The {@param nonOutlinedInstruction}, which is now the new first outlined instruction.
+   * @return The {@code nonOutlinedInstruction}, which is now the new first outlined instruction.
    */
   @SuppressWarnings("ReferenceEquality")
   private Instruction moveNonOutlinedInstructionToOutline(

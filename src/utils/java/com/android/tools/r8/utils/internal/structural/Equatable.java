@@ -39,7 +39,7 @@ public interface Equatable<T> {
    * must manually override equals as:
    *
    * <pre>
-   *   @Override boolean equals(Object other) { return Equatable.equalsImpl(this, other); }
+   *   {@literal @}Override boolean equals(Object other) { return Equatable.equalsImpl(this, other); }
    * </pre>
    */
   @SuppressWarnings({"unchecked", "ReferenceEquality"})

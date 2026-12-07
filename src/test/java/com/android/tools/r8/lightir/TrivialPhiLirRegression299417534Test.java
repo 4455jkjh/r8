@@ -77,8 +77,7 @@ public class TrivialPhiLirRegression299417534Test extends TestBase {
                       Timing timing = Timing.empty();
                       BytecodeMetadataProvider metadataProvider = BytecodeMetadataProvider.empty();
                       IRToLirFinalizer finalizer = new IRToLirFinalizer(appView);
-                      LirCode<Integer> lirCode =
-                          finalizer.finalizeCode(code, metadataProvider, timing);
+                      LirCode lirCode = finalizer.finalizeCode(code, metadataProvider, timing);
                       code.context().setCode(lirCode, appView);
                       IRCode irCode = code.context().buildIR(appView);
                       Phi trivialPhiAfterLir =

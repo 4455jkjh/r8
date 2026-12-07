@@ -8,9 +8,8 @@ import com.android.tools.r8.ir.analysis.value.AbstractValue;
 import com.android.tools.r8.utils.internal.collections.ImmutableInt2ReferenceSortedMap;
 import java.util.function.BiConsumer;
 
-/*
- * My instances represent the values of an enum field for each of the enum instance.
- * For example:
+/**
+ * My instances represent the values of an enum field for each of the enum instance. For example:
  * <code> enum E {
  *  A(10),B(20);
  *  int f;
@@ -18,8 +17,9 @@ import java.util.function.BiConsumer;
  *     this.f = f;
  *   }
  * }</code>
- * <p> The EnumFieldData for the field E#f is A -> 10, B -> 20.
- * The EnumFieldData may be unknown, for example, if the enum fields are not set with constants.
+ *
+ * <p>The EnumFieldData for the field E#f is A -> 10, B -> 20. The EnumFieldData may be unknown, for
+ * example, if the enum fields are not set with constants.
  */
 public abstract class EnumInstanceFieldData {
 

@@ -31,7 +31,6 @@ import com.android.tools.r8.ir.optimize.ConstantCanonicalizer;
 import com.android.tools.r8.ir.optimize.DeadCodeRemover;
 import com.android.tools.r8.lightir.Lir2IRConverter;
 import com.android.tools.r8.lightir.LirCode;
-import com.android.tools.r8.lightir.LirStrategy;
 import com.android.tools.r8.utils.InternalOptions;
 import com.android.tools.r8.utils.timing.Timing;
 import java.util.ArrayList;
@@ -52,21 +51,19 @@ public class OutlineMarkerRewriter {
     this.factory = appView.dexItemFactory();
   }
 
-  public void processOutlineMethod(
-      ProgramMethod method, LirCode<Integer> lirCode, Outline outline) {
+  public void processOutlineMethod(ProgramMethod method, LirCode lirCode, Outline outline) {
     IRCode code = buildIRForOutlineMethod(lirCode, method, outline);
     removeConstantArgumentsFromOutline(method, code, outline);
     finalizeCode(method, code);
   }
 
-  public void processMethodWithOutlineMarkers(ProgramMethod method, LirCode<Integer> lirCode) {
+  public void processMethodWithOutlineMarkers(ProgramMethod method, LirCode lirCode) {
     IRCode code = lirCode.buildIR(method, appView);
     processOutlineMarkers(code);
     finalizeCode(method, code);
   }
 
-  private IRCode buildIRForOutlineMethod(
-      LirCode<Integer> lirCode, ProgramMethod method, Outline outline) {
+  private IRCode buildIRForOutlineMethod(LirCode lirCode, ProgramMethod method, Outline outline) {
     if (!outline.hasConstantArgument()) {
       return lirCode.buildIR(method, appView);
     }
@@ -76,7 +73,7 @@ public class OutlineMarkerRewriter {
     return Lir2IRConverter.translate(
         method,
         lirCode,
-        LirStrategy.getDefaultStrategy().getDecodingStrategy(lirCode, new NumberGenerator()),
+        new NumberGenerator(),
         appView,
         callerPosition,
         outline.getProtoChanges(),

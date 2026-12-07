@@ -745,9 +745,9 @@ public class StringMethodOptimizer extends StatelessLibraryMethodModelCollection
   }
 
   /**
-   * Returns true if {@param classNameValue} is defined by calling {@link Class#getName()} and
-   * {@param constStringValue} is a constant string that is identical to the name of a class that
-   * has been pruned by the {@link com.android.tools.r8.shaking.Enqueuer}.
+   * Returns true if {@code classNameValue} is defined by calling {@link Class#getName()} and {@code
+   * constStringValue} is a constant string that is identical to the name of a class that has been
+   * pruned by the {@link com.android.tools.r8.shaking.Enqueuer}.
    */
   @SuppressWarnings("ReferenceEquality")
   private boolean isPrunedClassNameComparison(

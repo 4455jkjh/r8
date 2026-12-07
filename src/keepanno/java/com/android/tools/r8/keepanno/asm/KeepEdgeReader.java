@@ -3,6 +3,8 @@
 // BSD-style license that can be found in the LICENSE file.
 package com.android.tools.r8.keepanno.asm;
 
+import static com.android.tools.r8.keepanno.utils.DescriptorUtils.getDescriptorFromClassInternalName;
+
 import com.android.tools.r8.keepanno.asm.ClassNameParser.ClassNameProperty;
 import com.android.tools.r8.keepanno.asm.ConstraintPropertiesParser.ConstraintsProperty;
 import com.android.tools.r8.keepanno.asm.InstanceOfParser.InstanceOfProperties;
@@ -25,6 +27,9 @@ import com.android.tools.r8.keepanno.ast.AnnotationConstants.UsesReflectionToAcc
 import com.android.tools.r8.keepanno.ast.AnnotationConstants.UsesReflectionToAccessMethod;
 import com.android.tools.r8.keepanno.ast.AnnotationConstants.UsesReflectionToConstruct;
 import com.android.tools.r8.keepanno.ast.AnnotationConstants.UsesReflectionToReadClassAnnotation;
+import com.android.tools.r8.keepanno.ast.AnnotationConstants.UsesReflectionToReadConstructorAnnotation;
+import com.android.tools.r8.keepanno.ast.AnnotationConstants.UsesReflectionToReadFieldAnnotation;
+import com.android.tools.r8.keepanno.ast.AnnotationConstants.UsesReflectionToReadMethodAnnotation;
 import com.android.tools.r8.keepanno.ast.KeepAnnotationPattern;
 import com.android.tools.r8.keepanno.ast.KeepBindingReference;
 import com.android.tools.r8.keepanno.ast.KeepBindings;
@@ -69,7 +74,6 @@ import com.android.tools.r8.keepanno.ast.ParsingContext.ClassParsingContext;
 import com.android.tools.r8.keepanno.ast.ParsingContext.FieldParsingContext;
 import com.android.tools.r8.keepanno.ast.ParsingContext.MethodParsingContext;
 import com.android.tools.r8.keepanno.ast.ParsingContext.PropertyParsingContext;
-import com.android.tools.r8.keepanno.utils.DescriptorUtils;
 import com.google.common.collect.ImmutableList;
 import java.lang.annotation.RetentionPolicy;
 import java.util.ArrayList;
@@ -78,6 +82,7 @@ import java.util.Collections;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.function.BiFunction;
 import java.util.function.BiPredicate;
 import java.util.function.Consumer;
 import java.util.function.Function;
@@ -113,6 +118,9 @@ public class KeepEdgeReader implements Opcodes {
         || AnnotationConstants.UsesReflectionToAccessMethod.isDescriptor(descriptor)
         || AnnotationConstants.UsesReflectionToAccessField.isDescriptor(descriptor)
         || AnnotationConstants.UsesReflectionToReadClassAnnotation.isDescriptor(descriptor)
+        || AnnotationConstants.UsesReflectionToReadMethodAnnotation.isDescriptor(descriptor)
+        || AnnotationConstants.UsesReflectionToReadConstructorAnnotation.isDescriptor(descriptor)
+        || AnnotationConstants.UsesReflectionToReadFieldAnnotation.isDescriptor(descriptor)
         || AnnotationConstants.UnconditionallyKeep.isDescriptor(descriptor)
         || AnnotationConstants.ForApi.isDescriptor(descriptor)
         || AnnotationConstants.UsedByReflection.isDescriptor(descriptor)
@@ -126,6 +134,12 @@ public class KeepEdgeReader implements Opcodes {
         || AnnotationConstants.UsesReflectionToAccessField.isKotlinRepeatableContainerDescriptor(
             descriptor)
         || AnnotationConstants.UsesReflectionToReadClassAnnotation
+            .isKotlinRepeatableContainerDescriptor(descriptor)
+        || AnnotationConstants.UsesReflectionToReadMethodAnnotation
+            .isKotlinRepeatableContainerDescriptor(descriptor)
+        || AnnotationConstants.UsesReflectionToReadConstructorAnnotation
+            .isKotlinRepeatableContainerDescriptor(descriptor)
+        || AnnotationConstants.UsesReflectionToReadFieldAnnotation
             .isKotlinRepeatableContainerDescriptor(descriptor)) {
       return true;
     }
@@ -508,6 +522,75 @@ public class KeepEdgeReader implements Opcodes {
                     .build(),
             annotationVisitor);
       }
+      if (AnnotationConstants.UsesReflectionToReadMethodAnnotation.isDescriptor(descriptor)) {
+        return new UsesReflectionToReadMethodAnnotationVisitor(
+            parsingContext,
+            parent::accept,
+            setContext,
+            bindingsHelper ->
+                KeepClassItemPattern.builder()
+                    .setClassNamePattern(KeepQualifiedClassNamePattern.exact(className))
+                    .build(),
+            annotationVisitor);
+      }
+      if (AnnotationConstants.UsesReflectionToReadMethodAnnotation
+          .isKotlinRepeatableContainerDescriptor(descriptor)) {
+        return new UsesReflectionToReadMethodAnnotationContainerVisitor(
+            parsingContext,
+            parent::accept,
+            setContext,
+            bindingsHelper ->
+                KeepClassItemPattern.builder()
+                    .setClassNamePattern(KeepQualifiedClassNamePattern.exact(className))
+                    .build(),
+            annotationVisitor);
+      }
+      if (AnnotationConstants.UsesReflectionToReadConstructorAnnotation.isDescriptor(descriptor)) {
+        return new UsesReflectionToReadConstructorAnnotationVisitor(
+            parsingContext,
+            parent::accept,
+            setContext,
+            bindingsHelper ->
+                KeepClassItemPattern.builder()
+                    .setClassNamePattern(KeepQualifiedClassNamePattern.exact(className))
+                    .build(),
+            annotationVisitor);
+      }
+      if (AnnotationConstants.UsesReflectionToReadConstructorAnnotation
+          .isKotlinRepeatableContainerDescriptor(descriptor)) {
+        return new UsesReflectionToReadConstructorAnnotationContainerVisitor(
+            parsingContext,
+            parent::accept,
+            setContext,
+            bindingsHelper ->
+                KeepClassItemPattern.builder()
+                    .setClassNamePattern(KeepQualifiedClassNamePattern.exact(className))
+                    .build(),
+            annotationVisitor);
+      }
+      if (AnnotationConstants.UsesReflectionToReadFieldAnnotation.isDescriptor(descriptor)) {
+        return new UsesReflectionToReadFieldAnnotationVisitor(
+            parsingContext,
+            parent::accept,
+            setContext,
+            bindingsHelper ->
+                KeepClassItemPattern.builder()
+                    .setClassNamePattern(KeepQualifiedClassNamePattern.exact(className))
+                    .build(),
+            annotationVisitor);
+      }
+      if (AnnotationConstants.UsesReflectionToReadFieldAnnotation
+          .isKotlinRepeatableContainerDescriptor(descriptor)) {
+        return new UsesReflectionToReadFieldAnnotationContainerVisitor(
+            parsingContext,
+            parent::accept,
+            setContext,
+            bindingsHelper ->
+                KeepClassItemPattern.builder()
+                    .setClassNamePattern(KeepQualifiedClassNamePattern.exact(className))
+                    .build(),
+            annotationVisitor);
+      }
       if (AnnotationConstants.UnconditionallyKeep.isDescriptor(descriptor)) {
         return new UnconditionallyKeepClassVisitor(
             parsingContext, parent::accept, setContext, className, annotationVisitor);
@@ -742,6 +825,63 @@ public class KeepEdgeReader implements Opcodes {
       if (AnnotationConstants.UsesReflectionToReadClassAnnotation
           .isKotlinRepeatableContainerDescriptor(descriptor)) {
         return new UsesReflectionToReadClassAnnotationContainerVisitor(
+            parsingContext,
+            parent::accept,
+            setContext,
+            bindingsHelper ->
+                createMethodItemContext(className, methodName, methodDescriptor, bindingsHelper),
+            annotationVisitor);
+      }
+      if (AnnotationConstants.UsesReflectionToReadMethodAnnotation.isDescriptor(descriptor)) {
+        return new UsesReflectionToReadMethodAnnotationVisitor(
+            parsingContext,
+            parent::accept,
+            setContext,
+            bindingsHelper ->
+                createMethodItemContext(className, methodName, methodDescriptor, bindingsHelper),
+            annotationVisitor);
+      }
+      if (AnnotationConstants.UsesReflectionToReadMethodAnnotation
+          .isKotlinRepeatableContainerDescriptor(descriptor)) {
+        return new UsesReflectionToReadMethodAnnotationContainerVisitor(
+            parsingContext,
+            parent::accept,
+            setContext,
+            bindingsHelper ->
+                createMethodItemContext(className, methodName, methodDescriptor, bindingsHelper),
+            annotationVisitor);
+      }
+      if (AnnotationConstants.UsesReflectionToReadConstructorAnnotation.isDescriptor(descriptor)) {
+        return new UsesReflectionToReadConstructorAnnotationVisitor(
+            parsingContext,
+            parent::accept,
+            setContext,
+            bindingsHelper ->
+                createMethodItemContext(className, methodName, methodDescriptor, bindingsHelper),
+            annotationVisitor);
+      }
+      if (AnnotationConstants.UsesReflectionToReadConstructorAnnotation
+          .isKotlinRepeatableContainerDescriptor(descriptor)) {
+        return new UsesReflectionToReadConstructorAnnotationContainerVisitor(
+            parsingContext,
+            parent::accept,
+            setContext,
+            bindingsHelper ->
+                createMethodItemContext(className, methodName, methodDescriptor, bindingsHelper),
+            annotationVisitor);
+      }
+      if (AnnotationConstants.UsesReflectionToReadFieldAnnotation.isDescriptor(descriptor)) {
+        return new UsesReflectionToReadFieldAnnotationVisitor(
+            parsingContext,
+            parent::accept,
+            setContext,
+            bindingsHelper ->
+                createMethodItemContext(className, methodName, methodDescriptor, bindingsHelper),
+            annotationVisitor);
+      }
+      if (AnnotationConstants.UsesReflectionToReadFieldAnnotation
+          .isKotlinRepeatableContainerDescriptor(descriptor)) {
+        return new UsesReflectionToReadFieldAnnotationContainerVisitor(
             parsingContext,
             parent::accept,
             setContext,
@@ -992,6 +1132,24 @@ public class KeepEdgeReader implements Opcodes {
               .isKotlinRepeatableContainerDescriptor(descriptor)) {
         throw parsingContext.error(
             "Annotation @UsesReflectionToReadClassAnnotation cannot be used on fields");
+      }
+      if (AnnotationConstants.UsesReflectionToReadMethodAnnotation.isDescriptor(descriptor)
+          || AnnotationConstants.UsesReflectionToReadMethodAnnotation
+              .isKotlinRepeatableContainerDescriptor(descriptor)) {
+        throw parsingContext.error(
+            "Annotation @UsesReflectionToReadMethodAnnotation cannot be used on fields");
+      }
+      if (AnnotationConstants.UsesReflectionToReadConstructorAnnotation.isDescriptor(descriptor)
+          || AnnotationConstants.UsesReflectionToReadConstructorAnnotation
+              .isKotlinRepeatableContainerDescriptor(descriptor)) {
+        throw parsingContext.error(
+            "Annotation @UsesReflectionToReadConstructorAnnotation cannot be used on fields");
+      }
+      if (AnnotationConstants.UsesReflectionToReadFieldAnnotation.isDescriptor(descriptor)
+          || AnnotationConstants.UsesReflectionToReadFieldAnnotation
+              .isKotlinRepeatableContainerDescriptor(descriptor)) {
+        throw parsingContext.error(
+            "Annotation @UsesReflectionToReadFieldAnnotation cannot be used on fields");
       }
       if (AnnotationConstants.CheckRemoved.isDescriptor(descriptor)) {
         return new CheckRemovedMemberVisitor(
@@ -1731,73 +1889,6 @@ public class KeepEdgeReader implements Opcodes {
     }
   }
 
-  private static class ParametersClassVisitor extends AnnotationVisitorBase {
-    private final ParsingContext parsingContext;
-    private final Consumer<KeepMethodParametersPattern> consumer;
-    private final KeepMethodParametersPattern.Builder builder =
-        KeepMethodParametersPattern.builder();
-
-    public ParametersClassVisitor(
-        PropertyParsingContext parsingContext,
-        Consumer<KeepMethodParametersPattern> consumer,
-        AnnotationVisitor annotationVisitor) {
-      super(parsingContext, annotationVisitor);
-      this.parsingContext = parsingContext;
-      this.consumer = consumer;
-    }
-
-    @Override
-    public void visit(String name, Object value) {
-      assert name == null;
-      if (value instanceof String) {
-        builder.addParameterTypePattern(KeepTypePattern.fromDescriptor("L" + value + ";"));
-      } else if (value instanceof Type) {
-        builder.addParameterTypePattern(
-            KeepTypePattern.fromDescriptor(((Type) value).getDescriptor()));
-      }
-      super.visit(name, value);
-    }
-
-    @Override
-    public void visitEnd() {
-      consumer.accept(builder.build());
-      super.visitEnd();
-    }
-  }
-
-  private static class ParametersClassNamesVisitor extends AnnotationVisitorBase {
-    private final ParsingContext parsingContext;
-    private final Consumer<KeepMethodParametersPattern> consumer;
-    private final KeepMethodParametersPattern.Builder builder =
-        KeepMethodParametersPattern.builder();
-
-    public ParametersClassNamesVisitor(
-        PropertyParsingContext parsingContext,
-        Consumer<KeepMethodParametersPattern> consumer,
-        AnnotationVisitor annotationVisitor) {
-      super(parsingContext, annotationVisitor);
-      this.parsingContext = parsingContext;
-      this.consumer = consumer;
-    }
-
-    @Override
-    public void visit(String name, Object value) {
-      assert name == null;
-      if (value instanceof String) {
-        builder.addParameterTypePattern(
-            KeepTypePattern.fromDescriptor(
-                DescriptorUtils.javaTypeToDescriptor(kotlinTypeToJavaType((String) value))));
-      }
-      super.visit(name, value);
-    }
-
-    @Override
-    public void visitEnd() {
-      consumer.accept(builder.build());
-      super.visitEnd();
-    }
-  }
-
   private static class UsesReflectionToConstructContainerVisitor extends AnnotationVisitorBase {
 
     private final AnnotationParsingContext parsingContext;
@@ -1875,28 +1966,127 @@ public class KeepEdgeReader implements Opcodes {
         "annotation-selection";
     private static final String UsesReflectionToXXXAnnotationConstant = "annotationConstant";
     private static final String UsesReflectionToXXXAnnotationName = "annotationName";
+    private static final String UsesReflectionToXXXReturnSelectionGroup = "return-selection";
+    private static final String UsesReflectionToXXXReturnType = "returnType";
+    private static final String UsesReflectionToXXXReturnTypeName = "returnTypeName";
+    private static final String UsesReflectionToXXXParametersSelectionGroup =
+        "constructor-parameters";
+    private static final String UsesReflectionToXXXParameterTypes = "parameterTypes";
+    private static final String UsesReflectionToXXXParameterTypeNames = "parameterTypeNames";
+    private static final String UsesReflectionToXXXFieldName = "fieldName";
+    private static final String UsesReflectionToXXXFieldTypeSelectionGroup = "field-type-selection";
+    private static final String UsesReflectionToXXXFieldType = "fieldType";
+    private static final String UsesReflectionToXXXFieldTypeName = "fieldTypeName";
     // NOTE: includeSubclasses is currently not part of the annotation specification, however it
     // is still procesed if seen for testing until deciding on the final semantics for this.
     private static final String UsesReflectionToXXXIncludeSubclasses = "includeSubclasses";
 
-    private static class QualifiedNameSelection {
+    private static void checkNotAlreadySpecified(
+        AnnotationParsingContext parsingContext,
+        String selectionGroup,
+        String selectedProperty,
+        String name) {
+      if (selectedProperty != null) {
+        throw parsingContext
+            .group(selectionGroup)
+            .error(
+                "Mutually exclusive properties: '"
+                    + selectedProperty
+                    + "' and '"
+                    + name
+                    + "' specified");
+      }
+    }
+
+    private static class ConstantOrNameSelection<T> {
 
       private final AnnotationParsingContext parsingContext;
       private final String selectionGroup;
       private final String constantProperty;
       private final String nameProperty;
+      private final Function<String, T> fromDescriptor;
+      private final BiFunction<String, PropertyParsingContext, T> fromName;
       private String selectedProperty;
-      private KeepQualifiedClassNamePattern pattern;
+      private T pattern;
 
-      QualifiedNameSelection(
+      ConstantOrNameSelection(
           AnnotationParsingContext parsingContext,
           String selectionGroup,
           String constantProperty,
-          String nameProperty) {
+          String nameProperty,
+          Function<String, T> fromDescriptor,
+          BiFunction<String, PropertyParsingContext, T> fromName) {
         this.parsingContext = parsingContext;
         this.selectionGroup = selectionGroup;
         this.constantProperty = constantProperty;
         this.nameProperty = nameProperty;
+        this.fromDescriptor = fromDescriptor;
+        this.fromName = fromName;
+      }
+
+      static ConstantOrNameSelection<KeepQualifiedClassNamePattern> forQualifiedName(
+          AnnotationParsingContext parsingContext,
+          String selectionGroup,
+          String constantProperty,
+          String nameProperty) {
+        return new ConstantOrNameSelection<>(
+            parsingContext,
+            selectionGroup,
+            constantProperty,
+            nameProperty,
+            KeepQualifiedClassNamePattern::exactFromDescriptor,
+            (typeName, propertyContext) -> KeepQualifiedClassNamePattern.exact(typeName));
+      }
+
+      static ConstantOrNameSelection<KeepMethodReturnTypePattern> forReturnType(
+          AnnotationParsingContext parsingContext,
+          String selectionGroup,
+          String constantProperty,
+          String nameProperty) {
+        return new ConstantOrNameSelection<>(
+            parsingContext,
+            selectionGroup,
+            constantProperty,
+            nameProperty,
+            descriptor ->
+                ("V".equals(descriptor) || "Lkotlin/Unit;".equals(descriptor))
+                    ? KeepMethodReturnTypePattern.voidType()
+                    : KeepMethodReturnTypePattern.fromType(
+                        KeepTypePattern.fromDescriptor(descriptor)),
+            (typeName, propertyContext) ->
+                ("void".equals(typeName) || "kotlin.Unit".equals(typeName))
+                    ? KeepMethodReturnTypePattern.voidType()
+                    : KeepMethodReturnTypePattern.fromType(
+                        KeepEdgeReaderUtils.typePatternFromString(
+                            kotlinTypeToJavaType(typeName), propertyContext)));
+      }
+
+      static ConstantOrNameSelection<KeepFieldTypePattern> forFieldType(
+          AnnotationParsingContext parsingContext,
+          String selectionGroup,
+          String constantProperty,
+          String nameProperty) {
+        return new ConstantOrNameSelection<>(
+            parsingContext,
+            selectionGroup,
+            constantProperty,
+            nameProperty,
+            descriptor -> {
+              if ("V".equals(descriptor)) {
+                throw parsingContext
+                    .property(constantProperty)
+                    .error("Invalid field type descriptor: " + descriptor);
+              }
+              return KeepFieldTypePattern.fromType(KeepTypePattern.fromDescriptor(descriptor));
+            },
+            (typeName, propertyContext) -> {
+              if ("void".equals(typeName)) {
+                throw propertyContext.error("Invalid field type name: '" + typeName + "'");
+              }
+              return KeepFieldTypePattern.fromType(
+                  KeepEdgeReaderUtils.typePatternFromString(
+                      kotlinTypeToJavaType(typeName), propertyContext));
+            });
       }
 
       boolean maybeVisit(String name, Object value) {
@@ -1905,7 +2095,7 @@ public class KeepEdgeReader implements Opcodes {
           if (!UNSPECIFIED_DESCRIPTOR.equals(descriptor)) {
             checkNotAlreadySpecified(name);
             selectedProperty = name;
-            pattern = KeepQualifiedClassNamePattern.exactFromDescriptor(descriptor);
+            pattern = fromDescriptor.apply(descriptor);
           }
           return true;
         }
@@ -1914,7 +2104,7 @@ public class KeepEdgeReader implements Opcodes {
           if (!typeName.isEmpty()) {
             checkNotAlreadySpecified(name);
             selectedProperty = name;
-            pattern = KeepQualifiedClassNamePattern.exact(typeName);
+            pattern = fromName.apply(typeName, parsingContext.property(name));
           }
           return true;
         }
@@ -1922,16 +2112,8 @@ public class KeepEdgeReader implements Opcodes {
       }
 
       private void checkNotAlreadySpecified(String name) {
-        if (selectedProperty != null) {
-          throw parsingContext
-              .group(selectionGroup)
-              .error(
-                  "Mutually exclusive properties: '"
-                      + selectedProperty
-                      + "' and '"
-                      + name
-                      + "' specified");
-        }
+        UsesReflectionToXXXVisitor.checkNotAlreadySpecified(
+            parsingContext, selectionGroup, selectedProperty, name);
       }
 
       boolean isPresent() {
@@ -1942,7 +2124,11 @@ public class KeepEdgeReader implements Opcodes {
         return nameProperty.equals(selectedProperty);
       }
 
-      KeepQualifiedClassNamePattern getRequiredPattern() {
+      T getOrDefault(T defaultValue) {
+        return pattern != null ? pattern : defaultValue;
+      }
+
+      T getRequiredPattern() {
         if (pattern == null) {
           throw parsingContext
               .group(selectionGroup)
@@ -1957,10 +2143,115 @@ public class KeepEdgeReader implements Opcodes {
       }
     }
 
+    private static class ParameterTypesSelection {
+
+      private final AnnotationParsingContext parsingContext;
+      private final String selectionGroup;
+      private final String typesProperty;
+      private final String typeNamesProperty;
+      private String selectedProperty;
+      private KeepMethodParametersPattern pattern;
+
+      ParameterTypesSelection(
+          AnnotationParsingContext parsingContext,
+          String selectionGroup,
+          String typesProperty,
+          String typeNamesProperty) {
+        this.parsingContext = parsingContext;
+        this.selectionGroup = selectionGroup;
+        this.typesProperty = typesProperty;
+        this.typeNamesProperty = typeNamesProperty;
+      }
+
+      AnnotationVisitor maybeVisitArray(String name, AnnotationVisitor annotationVisitor) {
+        if (name.equals(typesProperty)) {
+          PropertyParsingContext propertyParsingContext = parsingContext.property(name);
+          List<String> descriptors = new ArrayList<>();
+          return new AnnotationVisitorBase(propertyParsingContext, annotationVisitor) {
+            @Override
+            public void visit(String elementName, Object value) {
+              assert elementName == null;
+              if (value instanceof String) {
+                descriptors.add(getDescriptorFromClassInternalName((String) value));
+              } else if (value instanceof Type) {
+                descriptors.add(((Type) value).getDescriptor());
+              } else {
+                unhandledValue(elementName, value);
+              }
+              super.visit(elementName, value);
+            }
+
+            @Override
+            public void visitEnd() {
+              if (descriptors.size() != 1 || !UNSPECIFIED_DESCRIPTOR.equals(descriptors.get(0))) {
+                checkNotAlreadySpecified(parsingContext, selectionGroup, selectedProperty, name);
+                selectedProperty = name;
+                KeepMethodParametersPattern.Builder builder = KeepMethodParametersPattern.builder();
+                for (String descriptor : descriptors) {
+                  if (UNSPECIFIED_DESCRIPTOR.equals(descriptor) || "V".equals(descriptor)) {
+                    throw propertyParsingContext.error(
+                        "Invalid parameter type descriptor: " + descriptor);
+                  }
+                  builder.addParameterTypePattern(KeepTypePattern.fromDescriptor(descriptor));
+                }
+                pattern = builder.build();
+              }
+              super.visitEnd();
+            }
+          };
+        }
+        if (name.equals(typeNamesProperty)) {
+          PropertyParsingContext propertyParsingContext = parsingContext.property(name);
+          List<String> typeNames = new ArrayList<>();
+          return new AnnotationVisitorBase(propertyParsingContext, annotationVisitor) {
+            @Override
+            public void visit(String elementName, Object value) {
+              assert elementName == null;
+              if (value instanceof String) {
+                typeNames.add((String) value);
+              } else {
+                unhandledValue(elementName, value);
+              }
+              super.visit(elementName, value);
+            }
+
+            @Override
+            public void visitEnd() {
+              if (typeNames.size() != 1 || !typeNames.get(0).isEmpty()) {
+                checkNotAlreadySpecified(parsingContext, selectionGroup, selectedProperty, name);
+                selectedProperty = name;
+                KeepMethodParametersPattern.Builder builder = KeepMethodParametersPattern.builder();
+                for (String rawName : typeNames) {
+                  if (rawName.isEmpty() || "void".equals(rawName)) {
+                    throw propertyParsingContext.error(
+                        "Invalid parameter type name: '" + rawName + "'");
+                  }
+                  builder.addParameterTypePattern(
+                      KeepEdgeReaderUtils.typePatternFromString(
+                          kotlinTypeToJavaType(rawName), propertyParsingContext));
+                }
+                pattern = builder.build();
+              }
+              super.visitEnd();
+            }
+          };
+        }
+        return null;
+      }
+
+      KeepMethodParametersPattern getOrDefault(KeepMethodParametersPattern defaultValue) {
+        return pattern != null ? pattern : defaultValue;
+      }
+    }
+
     protected final AnnotationParsingContext parsingContext;
 
-    private final QualifiedNameSelection classSelection;
-    private final QualifiedNameSelection annotationSelection;
+    private final ConstantOrNameSelection<KeepQualifiedClassNamePattern> classSelection;
+    private final ConstantOrNameSelection<KeepQualifiedClassNamePattern> annotationSelection;
+    private final ConstantOrNameSelection<KeepMethodReturnTypePattern> returnTypeSelection;
+    private final ParameterTypesSelection parametersSelection;
+    private final ConstantOrNameSelection<KeepFieldTypePattern> fieldTypeSelection;
+    private KeepFieldNamePattern fieldName;
     protected boolean includeSubclasses = true;
 
     UsesReflectionToXXXVisitor(
@@ -1968,17 +2259,35 @@ public class KeepEdgeReader implements Opcodes {
       super(parsingContext, annotationVisitor);
       this.parsingContext = parsingContext;
       this.classSelection =
-          new QualifiedNameSelection(
+          ConstantOrNameSelection.forQualifiedName(
               parsingContext,
               UsesReflectionToXXXClassSelectionGroup,
               UsesReflectionToXXXClassConstant,
               UsesReflectionToXXXClassName);
       this.annotationSelection =
-          new QualifiedNameSelection(
+          ConstantOrNameSelection.forQualifiedName(
               parsingContext,
               UsesReflectionToXXXAnnotationSelectionGroup,
               UsesReflectionToXXXAnnotationConstant,
               UsesReflectionToXXXAnnotationName);
+      this.returnTypeSelection =
+          ConstantOrNameSelection.forReturnType(
+              parsingContext,
+              UsesReflectionToXXXReturnSelectionGroup,
+              UsesReflectionToXXXReturnType,
+              UsesReflectionToXXXReturnTypeName);
+      this.parametersSelection =
+          new ParameterTypesSelection(
+              parsingContext,
+              UsesReflectionToXXXParametersSelectionGroup,
+              UsesReflectionToXXXParameterTypes,
+              UsesReflectionToXXXParameterTypeNames);
+      this.fieldTypeSelection =
+          ConstantOrNameSelection.forFieldType(
+              parsingContext,
+              UsesReflectionToXXXFieldTypeSelectionGroup,
+              UsesReflectionToXXXFieldType,
+              UsesReflectionToXXXFieldTypeName);
       assert UsesReflectionToXXXClassSelectionGroup.equals(
           UsesReflectionToConstruct.classSelectionGroup);
       assert UsesReflectionToXXXClassSelectionGroup.equals(
@@ -1987,21 +2296,97 @@ public class KeepEdgeReader implements Opcodes {
           UsesReflectionToAccessField.classSelectionGroup);
       assert UsesReflectionToXXXClassSelectionGroup.equals(
           UsesReflectionToReadClassAnnotation.classSelectionGroup);
+      assert UsesReflectionToXXXClassSelectionGroup.equals(
+          UsesReflectionToReadMethodAnnotation.classSelectionGroup);
+      assert UsesReflectionToXXXClassSelectionGroup.equals(
+          UsesReflectionToReadConstructorAnnotation.classSelectionGroup);
+      assert UsesReflectionToXXXClassSelectionGroup.equals(
+          UsesReflectionToReadFieldAnnotation.classSelectionGroup);
       assert UsesReflectionToXXXClassConstant.equals(UsesReflectionToConstruct.classConstant);
       assert UsesReflectionToXXXClassConstant.equals(UsesReflectionToAccessMethod.classConstant);
       assert UsesReflectionToXXXClassConstant.equals(UsesReflectionToAccessField.classConstant);
       assert UsesReflectionToXXXClassConstant.equals(
           UsesReflectionToReadClassAnnotation.classConstant);
+      assert UsesReflectionToXXXClassConstant.equals(
+          UsesReflectionToReadMethodAnnotation.classConstant);
+      assert UsesReflectionToXXXClassConstant.equals(
+          UsesReflectionToReadConstructorAnnotation.classConstant);
+      assert UsesReflectionToXXXClassConstant.equals(
+          UsesReflectionToReadFieldAnnotation.classConstant);
       assert UsesReflectionToXXXClassName.equals(UsesReflectionToConstruct.className);
       assert UsesReflectionToXXXClassName.equals(UsesReflectionToAccessMethod.className);
       assert UsesReflectionToXXXClassName.equals(UsesReflectionToAccessField.className);
       assert UsesReflectionToXXXClassName.equals(UsesReflectionToReadClassAnnotation.className);
+      assert UsesReflectionToXXXClassName.equals(UsesReflectionToReadMethodAnnotation.className);
+      assert UsesReflectionToXXXClassName.equals(
+          UsesReflectionToReadConstructorAnnotation.className);
+      assert UsesReflectionToXXXClassName.equals(UsesReflectionToReadFieldAnnotation.className);
       assert UsesReflectionToXXXAnnotationSelectionGroup.equals(
           UsesReflectionToReadClassAnnotation.annotationSelectionGroup);
+      assert UsesReflectionToXXXAnnotationSelectionGroup.equals(
+          UsesReflectionToReadMethodAnnotation.annotationSelectionGroup);
+      assert UsesReflectionToXXXAnnotationSelectionGroup.equals(
+          UsesReflectionToReadConstructorAnnotation.annotationSelectionGroup);
+      assert UsesReflectionToXXXAnnotationSelectionGroup.equals(
+          UsesReflectionToReadFieldAnnotation.annotationSelectionGroup);
       assert UsesReflectionToXXXAnnotationConstant.equals(
           UsesReflectionToReadClassAnnotation.annotationConstant);
+      assert UsesReflectionToXXXAnnotationConstant.equals(
+          UsesReflectionToReadMethodAnnotation.annotationConstant);
+      assert UsesReflectionToXXXAnnotationConstant.equals(
+          UsesReflectionToReadConstructorAnnotation.annotationConstant);
+      assert UsesReflectionToXXXAnnotationConstant.equals(
+          UsesReflectionToReadFieldAnnotation.annotationConstant);
       assert UsesReflectionToXXXAnnotationName.equals(
           UsesReflectionToReadClassAnnotation.annotationName);
+      assert UsesReflectionToXXXAnnotationName.equals(
+          UsesReflectionToReadMethodAnnotation.annotationName);
+      assert UsesReflectionToXXXAnnotationName.equals(
+          UsesReflectionToReadConstructorAnnotation.annotationName);
+      assert UsesReflectionToXXXAnnotationName.equals(
+          UsesReflectionToReadFieldAnnotation.annotationName);
+      assert UsesReflectionToXXXReturnSelectionGroup.equals(
+          UsesReflectionToAccessMethod.returnSelectionGroup);
+      assert UsesReflectionToXXXReturnSelectionGroup.equals(
+          UsesReflectionToReadMethodAnnotation.returnSelectionGroup);
+      assert UsesReflectionToXXXReturnType.equals(UsesReflectionToAccessMethod.returnType);
+      assert UsesReflectionToXXXReturnType.equals(UsesReflectionToReadMethodAnnotation.returnType);
+      assert UsesReflectionToXXXReturnTypeName.equals(UsesReflectionToAccessMethod.returnTypeName);
+      assert UsesReflectionToXXXReturnTypeName.equals(
+          UsesReflectionToReadMethodAnnotation.returnTypeName);
+      assert UsesReflectionToXXXParametersSelectionGroup.equals(
+          UsesReflectionToConstruct.constructorParametersGroup);
+      assert UsesReflectionToXXXParametersSelectionGroup.equals(
+          UsesReflectionToAccessMethod.constructorParametersGroup);
+      assert UsesReflectionToXXXParametersSelectionGroup.equals(
+          UsesReflectionToReadMethodAnnotation.constructorParametersGroup);
+      assert UsesReflectionToXXXParametersSelectionGroup.equals(
+          UsesReflectionToReadConstructorAnnotation.constructorParametersGroup);
+      assert UsesReflectionToXXXParameterTypes.equals(UsesReflectionToConstruct.parameterTypes);
+      assert UsesReflectionToXXXParameterTypes.equals(UsesReflectionToAccessMethod.parameterTypes);
+      assert UsesReflectionToXXXParameterTypes.equals(
+          UsesReflectionToReadMethodAnnotation.parameterTypes);
+      assert UsesReflectionToXXXParameterTypes.equals(
+          UsesReflectionToReadConstructorAnnotation.parameterTypes);
+      assert UsesReflectionToXXXParameterTypeNames.equals(
+          UsesReflectionToConstruct.parameterTypeNames);
+      assert UsesReflectionToXXXParameterTypeNames.equals(
+          UsesReflectionToAccessMethod.parameterTypeNames);
+      assert UsesReflectionToXXXParameterTypeNames.equals(
+          UsesReflectionToReadMethodAnnotation.parameterTypeNames);
+      assert UsesReflectionToXXXParameterTypeNames.equals(
+          UsesReflectionToReadConstructorAnnotation.parameterTypeNames);
+      assert UsesReflectionToXXXFieldName.equals(UsesReflectionToAccessField.fieldName);
+      assert UsesReflectionToXXXFieldName.equals(UsesReflectionToReadFieldAnnotation.fieldName);
+      assert UsesReflectionToXXXFieldTypeSelectionGroup.equals(
+          UsesReflectionToAccessField.fieldTypeSelectionGroup);
+      assert UsesReflectionToXXXFieldTypeSelectionGroup.equals(
+          UsesReflectionToReadFieldAnnotation.fieldTypeSelectionGroup);
+      assert UsesReflectionToXXXFieldType.equals(UsesReflectionToAccessField.fieldType);
+      assert UsesReflectionToXXXFieldType.equals(UsesReflectionToReadFieldAnnotation.fieldType);
+      assert UsesReflectionToXXXFieldTypeName.equals(UsesReflectionToAccessField.fieldTypeName);
+      assert UsesReflectionToXXXFieldTypeName.equals(
+          UsesReflectionToReadFieldAnnotation.fieldTypeName);
     }
 
     protected boolean maybeVisitQualifiedName(String name, Object value) {
@@ -2022,6 +2407,55 @@ public class KeepEdgeReader implements Opcodes {
 
     protected KeepQualifiedClassNamePattern getAnnotationNamePattern() {
       return annotationSelection.getRequiredPattern();
+    }
+
+    protected boolean maybeVisitReturnType(String name, Object value) {
+      return returnTypeSelection.maybeVisit(name, value);
+    }
+
+    protected KeepMethodReturnTypePattern getReturnTypePattern() {
+      return returnTypeSelection.getOrDefault(KeepMethodReturnTypePattern.any());
+    }
+
+    protected AnnotationVisitor maybeVisitParameters(
+        String name, AnnotationVisitor annotationVisitor) {
+      return parametersSelection.maybeVisitArray(name, annotationVisitor);
+    }
+
+    protected KeepMethodParametersPattern getParametersPattern() {
+      return parametersSelection.getOrDefault(KeepMethodParametersPattern.any());
+    }
+
+    protected boolean maybeVisitFieldName(String name, Object value) {
+      if (name.equals(UsesReflectionToXXXFieldName) && value instanceof String) {
+        String fieldNameValue = (String) value;
+        if (!fieldNameValue.isEmpty()) {
+          fieldName = KeepFieldNamePattern.exact(fieldNameValue);
+        }
+        return true;
+      }
+      return false;
+    }
+
+    protected KeepFieldNamePattern getFieldNamePattern() {
+      return fieldName != null ? fieldName : KeepFieldNamePattern.any();
+    }
+
+    protected KeepFieldNamePattern getRequiredFieldNamePattern() {
+      if (fieldName == null) {
+        throw parsingContext
+            .property(UsesReflectionToXXXFieldName)
+            .error("Expected '" + UsesReflectionToXXXFieldName + "' to be specified");
+      }
+      return fieldName;
+    }
+
+    protected boolean maybeVisitFieldType(String name, Object value) {
+      return fieldTypeSelection.maybeVisit(name, value);
+    }
+
+    protected KeepFieldTypePattern getFieldTypePattern() {
+      return fieldTypeSelection.getOrDefault(KeepFieldTypePattern.any());
     }
 
     protected boolean maybeVisitIncludeSubclasses(String name, Object value) {
@@ -2056,7 +2490,6 @@ public class KeepEdgeReader implements Opcodes {
     private final KeepEdge.Builder builder = KeepEdge.builder();
     private final KeepPreconditions.Builder preconditions = KeepPreconditions.builder();
     private final KeepEdgeMetaInfo.Builder metaInfoBuilder = KeepEdgeMetaInfo.builder();
-    private KeepMethodParametersPattern parameters = KeepMethodParametersPattern.any();
     private final UserBindingsHelper bindingsHelper = new UserBindingsHelper();
 
     UsesReflectionToConstructVisitor(
@@ -2088,14 +2521,9 @@ public class KeepEdgeReader implements Opcodes {
     @Override
     public AnnotationVisitor visitArray(String name) {
       AnnotationVisitor annotationVisitor = super.visitArray(name);
-      PropertyParsingContext propertyParsingContext = parsingContext.property(name);
-      if (name.equals(UsesReflectionToConstruct.parameterTypes)) {
-        return new ParametersClassVisitor(
-            propertyParsingContext, parameters -> this.parameters = parameters, annotationVisitor);
-      }
-      if (name.equals(UsesReflectionToConstruct.parameterTypeNames)) {
-        return new ParametersClassNamesVisitor(
-            propertyParsingContext, parameters -> this.parameters = parameters, annotationVisitor);
+      AnnotationVisitor visitor = maybeVisitParameters(name, annotationVisitor);
+      if (visitor != null) {
+        return visitor;
       }
       return annotationVisitor;
     }
@@ -2111,7 +2539,7 @@ public class KeepEdgeReader implements Opcodes {
                   .setMemberPattern(
                       KeepMethodPattern.builder()
                           .setNamePattern(KeepMethodNamePattern.instanceInitializer())
-                          .setParametersPattern(parameters)
+                          .setParametersPattern(getParametersPattern())
                           .setReturnTypeVoid()
                           .build())
                   .build());
@@ -2217,12 +2645,10 @@ public class KeepEdgeReader implements Opcodes {
     private final KeepEdge.Builder builder = KeepEdge.builder();
     private final KeepPreconditions.Builder preconditions = KeepPreconditions.builder();
     private final KeepEdgeMetaInfo.Builder metaInfoBuilder = KeepEdgeMetaInfo.builder();
-    private KeepMethodParametersPattern parameters = KeepMethodParametersPattern.any();
     private final UserBindingsHelper bindingsHelper = new UserBindingsHelper();
 
     private KeepMethodNamePattern methodName;
     private KeepMethodNamePattern methodNameKotlinDefault;
-    private KeepMethodReturnTypePattern returnType = KeepMethodReturnTypePattern.any();
 
     UsesReflectionToAccessMethodVisitor(
         AnnotationParsingContext parsingContext,
@@ -2248,29 +2674,12 @@ public class KeepEdgeReader implements Opcodes {
       if (maybeVisitIncludeSubclasses(name, value)) {
         return;
       }
+      if (maybeVisitReturnType(name, value)) {
+        return;
+      }
       if (name.equals(UsesReflectionToAccessMethod.methodName) && value instanceof String) {
         methodName = KeepMethodNamePattern.exact((String) value);
         methodNameKotlinDefault = KeepMethodNamePattern.exact(value + "$default");
-        return;
-      }
-      if (name.equals(UsesReflectionToAccessMethod.returnType) && value instanceof Type) {
-        returnType =
-            KeepMethodReturnTypePattern.fromType(
-                KeepTypePattern.fromDescriptor(((Type) value).getDescriptor()));
-        return;
-      }
-      if (name.equals(UsesReflectionToAccessMethod.returnTypeName) && value instanceof String) {
-        if (value.equals("void") || value.equals("Unit")) {
-          returnType = KeepMethodReturnTypePattern.voidType();
-        } else {
-          returnType =
-              KeepMethodReturnTypePattern.fromType(
-                  KeepTypePattern.fromClass(
-                      KeepClassPattern.fromName(
-                          KeepQualifiedClassNamePattern.exactFromDescriptor(
-                              DescriptorUtils.javaTypeToDescriptor(
-                                  kotlinTypeToJavaType((String) value))))));
-        }
         return;
       }
     }
@@ -2278,20 +2687,16 @@ public class KeepEdgeReader implements Opcodes {
     @Override
     public AnnotationVisitor visitArray(String name) {
       AnnotationVisitor annotationVisitor = super.visitArray(name);
-      PropertyParsingContext propertyParsingContext = parsingContext.property(name);
-      if (name.equals(UsesReflectionToAccessMethod.parameterTypes)) {
-        return new ParametersClassVisitor(
-            propertyParsingContext, parameters -> this.parameters = parameters, annotationVisitor);
-      }
-      if (name.equals(UsesReflectionToAccessMethod.parameterTypeNames)) {
-        return new ParametersClassNamesVisitor(
-            propertyParsingContext, parameters -> this.parameters = parameters, annotationVisitor);
+      AnnotationVisitor visitor = maybeVisitParameters(name, annotationVisitor);
+      if (visitor != null) {
+        return visitor;
       }
       return annotationVisitor;
     }
 
     @Override
     public void visitEnd() {
+      KeepMethodReturnTypePattern returnType = getReturnTypePattern();
       KeepClassBindingReference classBinding =
           bindingsHelper.defineFreshClassBinding(getKeepClassItemPattern());
       KeepMemberBindingReference memberBinding =
@@ -2301,7 +2706,7 @@ public class KeepEdgeReader implements Opcodes {
                   .setMemberPattern(
                       KeepMethodPattern.builder()
                           .setNamePattern(methodName)
-                          .setParametersPattern(parameters)
+                          .setParametersPattern(getParametersPattern())
                           .setReturnTypePattern(returnType)
                           .build())
                   .build());
@@ -2427,11 +2832,7 @@ public class KeepEdgeReader implements Opcodes {
     private final KeepEdge.Builder builder = KeepEdge.builder();
     private final KeepPreconditions.Builder preconditions = KeepPreconditions.builder();
     private final KeepEdgeMetaInfo.Builder metaInfoBuilder = KeepEdgeMetaInfo.builder();
-    private KeepMethodParametersPattern parameters = KeepMethodParametersPattern.any();
     private final UserBindingsHelper bindingsHelper = new UserBindingsHelper();
-
-    private KeepFieldNamePattern fieldName;
-    private KeepFieldTypePattern fieldType = KeepFieldTypePattern.any();
 
     UsesReflectionToAccessFieldVisitor(
         AnnotationParsingContext parsingContext,
@@ -2457,22 +2858,10 @@ public class KeepEdgeReader implements Opcodes {
       if (maybeVisitIncludeSubclasses(name, value)) {
         return;
       }
-      if (name.equals(UsesReflectionToAccessField.fieldName) && value instanceof String) {
-        fieldName = KeepFieldNamePattern.exact((String) value);
+      if (maybeVisitFieldName(name, value)) {
         return;
       }
-      if (name.equals(UsesReflectionToAccessField.fieldType) && value instanceof Type) {
-        fieldType =
-            KeepFieldTypePattern.fromType(
-                KeepTypePattern.fromDescriptor(((Type) value).getDescriptor()));
-        return;
-      }
-      if (name.equals(UsesReflectionToAccessField.fieldTypeName) && value instanceof String) {
-        fieldType =
-            KeepFieldTypePattern.fromType(
-                KeepTypePattern.fromClass(
-                    KeepClassPattern.fromName(
-                        KeepQualifiedClassNamePattern.exact((String) value))));
+      if (maybeVisitFieldType(name, value)) {
         return;
       }
     }
@@ -2487,8 +2876,8 @@ public class KeepEdgeReader implements Opcodes {
                   .setClassReference(classBinding)
                   .setMemberPattern(
                       KeepFieldPattern.builder()
-                          .setNamePattern(fieldName)
-                          .setTypePattern(fieldType)
+                          .setNamePattern(getRequiredFieldNamePattern())
+                          .setTypePattern(getFieldTypePattern())
                           .build())
                   .build());
 
@@ -2574,14 +2963,14 @@ public class KeepEdgeReader implements Opcodes {
     }
   }
 
-  private static class UsesReflectionToReadClassAnnotationVisitor
+  private abstract static class UsesReflectionToReadAnnotationVisitorBase
       extends UsesReflectionToXXXVisitor {
 
-    private final Parent<KeepEdge> parent;
-    private final KeepEdgeMetaInfo.Builder metaInfoBuilder = KeepEdgeMetaInfo.builder();
-    private final Function<UserBindingsHelper, KeepItemPattern> contextBuilder;
+    protected final Parent<KeepEdge> parent;
+    protected final KeepEdgeMetaInfo.Builder metaInfoBuilder = KeepEdgeMetaInfo.builder();
+    protected final Function<UserBindingsHelper, KeepItemPattern> contextBuilder;
 
-    UsesReflectionToReadClassAnnotationVisitor(
+    UsesReflectionToReadAnnotationVisitorBase(
         AnnotationParsingContext parsingContext,
         Parent<KeepEdge> parent,
         Consumer<KeepEdgeMetaInfo.Builder> addContext,
@@ -2593,33 +2982,15 @@ public class KeepEdgeReader implements Opcodes {
       addContext.accept(metaInfoBuilder);
     }
 
-    @Override
-    public void visit(String name, Object value) {
-      super.visit(name, value);
-      if (maybeVisitAnnotation(name, value)) {
-        return;
-      }
-      if (maybeVisitQualifiedName(name, value)) {
-        return;
-      }
-      if (maybeVisitIncludeSubclasses(name, value)) {
-        return;
-      }
-      unhandledValue(name, value);
-    }
+    protected abstract void emitRetainAnnotationEdge(
+        KeepQualifiedClassNamePattern annotationPattern,
+        KeepEdgeMetaInfo metaInfo,
+        KeepConstraints retainAnnotationConstraints);
 
     @Override
     public void visitEnd() {
       KeepQualifiedClassNamePattern annotationPattern = getAnnotationNamePattern();
       KeepEdgeMetaInfo metaInfo = metaInfoBuilder.build();
-
-      // Retain the runtime annotation on matching surviving classes without preventing
-      // shrinking, optimization, obfuscation, or access modification of those classes.
-      KeepClassItemPattern annotatedClassPattern =
-          KeepClassItemPattern.builder()
-              .applyIf(hasQualifiedName(), b -> b.copyFrom(getKeepClassItemPattern()))
-              .setAnnotatedByPattern(OptionalPattern.of(annotationPattern))
-              .build();
       KeepConstraints retainAnnotationConstraints =
           KeepConstraints.builder()
               .add(
@@ -2628,31 +2999,9 @@ public class KeepEdgeReader implements Opcodes {
                           .setNamePattern(annotationPattern)
                           .addRetentionPolicy(RetentionPolicy.RUNTIME)
                           .build()))
+              .add(KeepConstraint.annotationDefault())
               .build();
-      UserBindingsHelper annotatedClassBindings = new UserBindingsHelper();
-      KeepBindingReference annotatedClassContext =
-          annotatedClassBindings.defineFreshItemBinding(
-              "CONTEXT", contextBuilder.apply(annotatedClassBindings));
-      KeepClassBindingReference annotatedClassClassBinding =
-          annotatedClassBindings.defineFreshClassBinding(annotatedClassPattern);
-      parent.accept(
-          KeepEdge.builder()
-              .setMetaInfo(metaInfo)
-              .setBindings(annotatedClassBindings.build())
-              .setPreconditions(
-                  KeepPreconditions.builder()
-                      .addCondition(
-                          KeepCondition.builder().setItemReference(annotatedClassContext).build())
-                      .build())
-              .setConsequences(
-                  KeepConsequences.builder()
-                      .addTarget(
-                          KeepTarget.builder()
-                              .setItemReference(annotatedClassClassBinding)
-                              .setConstraints(retainAnnotationConstraints)
-                              .build())
-                      .build())
-              .build());
+      emitRetainAnnotationEdge(annotationPattern, metaInfo, retainAnnotationConstraints);
 
       // Keep the annotation class (@interface) itself alive so AnnotationRemover does not
       // prune it as an unreferenced annotation type (preserving its name when annotationName is
@@ -2691,6 +3040,538 @@ public class KeepEdgeReader implements Opcodes {
               .build());
 
       super.visitEnd();
+    }
+  }
+
+  private static class UsesReflectionToReadClassAnnotationVisitor
+      extends UsesReflectionToReadAnnotationVisitorBase {
+
+    UsesReflectionToReadClassAnnotationVisitor(
+        AnnotationParsingContext parsingContext,
+        Parent<KeepEdge> parent,
+        Consumer<KeepEdgeMetaInfo.Builder> addContext,
+        Function<UserBindingsHelper, KeepItemPattern> contextBuilder,
+        AnnotationVisitor annotationVisitor) {
+      super(parsingContext, parent, addContext, contextBuilder, annotationVisitor);
+    }
+
+    @Override
+    public void visit(String name, Object value) {
+      super.visit(name, value);
+      if (maybeVisitAnnotation(name, value)) {
+        return;
+      }
+      if (maybeVisitQualifiedName(name, value)) {
+        return;
+      }
+      if (maybeVisitIncludeSubclasses(name, value)) {
+        return;
+      }
+      unhandledValue(name, value);
+    }
+
+    @Override
+    protected void emitRetainAnnotationEdge(
+        KeepQualifiedClassNamePattern annotationPattern,
+        KeepEdgeMetaInfo metaInfo,
+        KeepConstraints retainAnnotationConstraints) {
+      // Retain the runtime annotation on matching surviving classes without preventing
+      // shrinking, optimization, obfuscation, or access modification of those classes.
+      KeepClassItemPattern annotatedClassPattern =
+          KeepClassItemPattern.builder()
+              .applyIf(hasQualifiedName(), b -> b.copyFrom(getKeepClassItemPattern()))
+              .setAnnotatedByPattern(OptionalPattern.of(annotationPattern))
+              .build();
+      UserBindingsHelper annotatedClassBindings = new UserBindingsHelper();
+      KeepBindingReference annotatedClassContext =
+          annotatedClassBindings.defineFreshItemBinding(
+              "CONTEXT", contextBuilder.apply(annotatedClassBindings));
+      KeepClassBindingReference annotatedClassClassBinding =
+          annotatedClassBindings.defineFreshClassBinding(annotatedClassPattern);
+      parent.accept(
+          KeepEdge.builder()
+              .setMetaInfo(metaInfo)
+              .setBindings(annotatedClassBindings.build())
+              .setPreconditions(
+                  KeepPreconditions.builder()
+                      .addCondition(
+                          KeepCondition.builder().setItemReference(annotatedClassContext).build())
+                      .build())
+              .setConsequences(
+                  KeepConsequences.builder()
+                      .addTarget(
+                          KeepTarget.builder()
+                              .setItemReference(annotatedClassClassBinding)
+                              .setConstraints(retainAnnotationConstraints)
+                              .build())
+                      .build())
+              .build());
+    }
+  }
+
+  private static class UsesReflectionToReadMethodAnnotationContainerVisitor
+      extends AnnotationVisitorBase {
+
+    private final AnnotationParsingContext parsingContext;
+    private final Parent<KeepEdge> parent;
+    private final Consumer<KeepEdgeMetaInfo.Builder> addContext;
+    private final Function<UserBindingsHelper, KeepItemPattern> contextBuilder;
+
+    UsesReflectionToReadMethodAnnotationContainerVisitor(
+        AnnotationParsingContext parsingContext,
+        Parent<KeepEdge> parent,
+        Consumer<KeepEdgeMetaInfo.Builder> addContext,
+        Function<UserBindingsHelper, KeepItemPattern> contextBuilder,
+        AnnotationVisitor annotationVisitor) {
+      super(parsingContext, annotationVisitor);
+      this.parsingContext = parsingContext;
+      this.parent = parent;
+      this.addContext = addContext;
+      this.contextBuilder = contextBuilder;
+    }
+
+    @Override
+    public AnnotationVisitor visitArray(String name) {
+      AnnotationVisitor annotationVisitor = super.visitArray(name);
+      if (name.equals("value")) {
+        return new UsesReflectionToReadMethodAnnotationContainerElementVisitor(
+            parsingContext, parent, addContext, contextBuilder, annotationVisitor);
+      }
+      return annotationVisitor;
+    }
+  }
+
+  private static class UsesReflectionToReadMethodAnnotationContainerElementVisitor
+      extends AnnotationVisitorBase {
+
+    private final AnnotationParsingContext parsingContext;
+    private final Parent<KeepEdge> parent;
+    private final Consumer<KeepEdgeMetaInfo.Builder> addContext;
+    private final Function<UserBindingsHelper, KeepItemPattern> contextBuilder;
+
+    UsesReflectionToReadMethodAnnotationContainerElementVisitor(
+        AnnotationParsingContext parsingContext,
+        Parent<KeepEdge> parent,
+        Consumer<KeepEdgeMetaInfo.Builder> addContext,
+        Function<UserBindingsHelper, KeepItemPattern> contextBuilder,
+        AnnotationVisitor annotationVisitor) {
+      super(parsingContext, annotationVisitor);
+      this.parsingContext = parsingContext;
+      this.parent = parent;
+      this.addContext = addContext;
+      this.contextBuilder = contextBuilder;
+    }
+
+    @Override
+    public AnnotationVisitor visitAnnotation(String name, String descriptor) {
+      AnnotationVisitor annotationVisitor = super.visitAnnotation(name, descriptor);
+      assert name == null;
+      if (AnnotationConstants.UsesReflectionToReadMethodAnnotation.isDescriptor(descriptor)) {
+        return new UsesReflectionToReadMethodAnnotationVisitor(
+            parsingContext, parent, addContext, contextBuilder, annotationVisitor);
+      }
+      return annotationVisitor;
+    }
+  }
+
+  private static class UsesReflectionToReadMethodAnnotationVisitor
+      extends UsesReflectionToReadAnnotationVisitorBase {
+
+    private KeepMethodNamePattern methodName = KeepMethodNamePattern.anyNonInitializer();
+
+    UsesReflectionToReadMethodAnnotationVisitor(
+        AnnotationParsingContext parsingContext,
+        Parent<KeepEdge> parent,
+        Consumer<KeepEdgeMetaInfo.Builder> addContext,
+        Function<UserBindingsHelper, KeepItemPattern> contextBuilder,
+        AnnotationVisitor annotationVisitor) {
+      super(parsingContext, parent, addContext, contextBuilder, annotationVisitor);
+    }
+
+    @Override
+    public void visit(String name, Object value) {
+      super.visit(name, value);
+      if (maybeVisitAnnotation(name, value)) {
+        return;
+      }
+      if (maybeVisitQualifiedName(name, value)) {
+        return;
+      }
+      if (maybeVisitIncludeSubclasses(name, value)) {
+        return;
+      }
+      if (maybeVisitReturnType(name, value)) {
+        return;
+      }
+      if (name.equals(UsesReflectionToReadMethodAnnotation.methodName) && value instanceof String) {
+        String methodNameValue = (String) value;
+        if (!methodNameValue.isEmpty()) {
+          if (methodNameValue.indexOf('<') >= 0 || methodNameValue.indexOf('>') >= 0) {
+            throw parsingContext
+                .property(UsesReflectionToReadMethodAnnotation.methodName)
+                .error("Method name cannot be '" + methodNameValue + "'");
+          }
+          methodName = KeepMethodNamePattern.exact(methodNameValue);
+        }
+        return;
+      }
+      unhandledValue(name, value);
+    }
+
+    @Override
+    public AnnotationVisitor visitArray(String name) {
+      AnnotationVisitor annotationVisitor = super.visitArray(name);
+      AnnotationVisitor visitor = maybeVisitParameters(name, annotationVisitor);
+      if (visitor != null) {
+        return visitor;
+      }
+      return annotationVisitor;
+    }
+
+    @Override
+    protected void emitRetainAnnotationEdge(
+        KeepQualifiedClassNamePattern annotationPattern,
+        KeepEdgeMetaInfo metaInfo,
+        KeepConstraints retainAnnotationConstraints) {
+      // Retain the runtime annotation on matching surviving non-constructor methods without
+      // preventing shrinking, optimization, obfuscation, or access modification of those classes
+      // or methods.
+      KeepClassItemPattern targetClassPattern =
+          !hasQualifiedName() ? KeepClassItemPattern.any() : getKeepClassItemPattern();
+      UserBindingsHelper annotatedMethodBindings = new UserBindingsHelper();
+      KeepBindingReference annotatedMethodContext =
+          annotatedMethodBindings.defineFreshItemBinding(
+              "CONTEXT", contextBuilder.apply(annotatedMethodBindings));
+      KeepClassBindingReference annotatedMethodClassBinding =
+          annotatedMethodBindings.defineFreshClassBinding(targetClassPattern);
+      KeepMemberBindingReference annotatedMethodMemberBinding =
+          annotatedMethodBindings.defineFreshMemberBinding(
+              KeepMemberItemPattern.builder()
+                  .setClassReference(annotatedMethodClassBinding)
+                  .setMemberPattern(
+                      KeepMethodPattern.builder()
+                          .setAnnotatedByPattern(OptionalPattern.of(annotationPattern))
+                          .setNamePattern(methodName)
+                          .setParametersPattern(getParametersPattern())
+                          .setReturnTypePattern(getReturnTypePattern())
+                          .build())
+                  .build());
+      parent.accept(
+          KeepEdge.builder()
+              .setMetaInfo(metaInfo)
+              .setBindings(annotatedMethodBindings.build())
+              .setPreconditions(
+                  KeepPreconditions.builder()
+                      .addCondition(
+                          KeepCondition.builder().setItemReference(annotatedMethodContext).build())
+                      .build())
+              .setConsequences(
+                  KeepConsequences.builder()
+                      .addTarget(
+                          KeepTarget.builder()
+                              .setItemReference(annotatedMethodMemberBinding)
+                              .setConstraints(retainAnnotationConstraints)
+                              .build())
+                      .build())
+              .build());
+    }
+  }
+
+  private static class UsesReflectionToReadConstructorAnnotationContainerVisitor
+      extends AnnotationVisitorBase {
+
+    private final AnnotationParsingContext parsingContext;
+    private final Parent<KeepEdge> parent;
+    private final Consumer<KeepEdgeMetaInfo.Builder> addContext;
+    private final Function<UserBindingsHelper, KeepItemPattern> contextBuilder;
+
+    UsesReflectionToReadConstructorAnnotationContainerVisitor(
+        AnnotationParsingContext parsingContext,
+        Parent<KeepEdge> parent,
+        Consumer<KeepEdgeMetaInfo.Builder> addContext,
+        Function<UserBindingsHelper, KeepItemPattern> contextBuilder,
+        AnnotationVisitor annotationVisitor) {
+      super(parsingContext, annotationVisitor);
+      this.parsingContext = parsingContext;
+      this.parent = parent;
+      this.addContext = addContext;
+      this.contextBuilder = contextBuilder;
+    }
+
+    @Override
+    public AnnotationVisitor visitArray(String name) {
+      AnnotationVisitor annotationVisitor = super.visitArray(name);
+      if (name.equals("value")) {
+        return new UsesReflectionToReadConstructorAnnotationContainerElementVisitor(
+            parsingContext, parent, addContext, contextBuilder, annotationVisitor);
+      }
+      return annotationVisitor;
+    }
+  }
+
+  private static class UsesReflectionToReadConstructorAnnotationContainerElementVisitor
+      extends AnnotationVisitorBase {
+
+    private final AnnotationParsingContext parsingContext;
+    private final Parent<KeepEdge> parent;
+    private final Consumer<KeepEdgeMetaInfo.Builder> addContext;
+    private final Function<UserBindingsHelper, KeepItemPattern> contextBuilder;
+
+    UsesReflectionToReadConstructorAnnotationContainerElementVisitor(
+        AnnotationParsingContext parsingContext,
+        Parent<KeepEdge> parent,
+        Consumer<KeepEdgeMetaInfo.Builder> addContext,
+        Function<UserBindingsHelper, KeepItemPattern> contextBuilder,
+        AnnotationVisitor annotationVisitor) {
+      super(parsingContext, annotationVisitor);
+      this.parsingContext = parsingContext;
+      this.parent = parent;
+      this.addContext = addContext;
+      this.contextBuilder = contextBuilder;
+    }
+
+    @Override
+    public AnnotationVisitor visitAnnotation(String name, String descriptor) {
+      AnnotationVisitor annotationVisitor = super.visitAnnotation(name, descriptor);
+      assert name == null;
+      if (AnnotationConstants.UsesReflectionToReadConstructorAnnotation.isDescriptor(descriptor)) {
+        return new UsesReflectionToReadConstructorAnnotationVisitor(
+            parsingContext, parent, addContext, contextBuilder, annotationVisitor);
+      }
+      return annotationVisitor;
+    }
+  }
+
+  private static class UsesReflectionToReadConstructorAnnotationVisitor
+      extends UsesReflectionToReadAnnotationVisitorBase {
+
+    UsesReflectionToReadConstructorAnnotationVisitor(
+        AnnotationParsingContext parsingContext,
+        Parent<KeepEdge> parent,
+        Consumer<KeepEdgeMetaInfo.Builder> addContext,
+        Function<UserBindingsHelper, KeepItemPattern> contextBuilder,
+        AnnotationVisitor annotationVisitor) {
+      super(parsingContext, parent, addContext, contextBuilder, annotationVisitor);
+    }
+
+    @Override
+    public void visit(String name, Object value) {
+      super.visit(name, value);
+      if (maybeVisitAnnotation(name, value)) {
+        return;
+      }
+      if (maybeVisitQualifiedName(name, value)) {
+        return;
+      }
+      if (maybeVisitIncludeSubclasses(name, value)) {
+        return;
+      }
+      unhandledValue(name, value);
+    }
+
+    @Override
+    public AnnotationVisitor visitArray(String name) {
+      AnnotationVisitor annotationVisitor = super.visitArray(name);
+      AnnotationVisitor visitor = maybeVisitParameters(name, annotationVisitor);
+      if (visitor != null) {
+        return visitor;
+      }
+      return annotationVisitor;
+    }
+
+    @Override
+    protected void emitRetainAnnotationEdge(
+        KeepQualifiedClassNamePattern annotationPattern,
+        KeepEdgeMetaInfo metaInfo,
+        KeepConstraints retainAnnotationConstraints) {
+      // Retain the runtime annotation on matching surviving constructors without preventing
+      // shrinking, optimization, obfuscation, or access modification of those classes or
+      // constructors.
+      KeepClassItemPattern targetClassPattern =
+          !hasQualifiedName() ? KeepClassItemPattern.any() : getKeepClassItemPattern();
+      UserBindingsHelper annotatedConstructorBindings = new UserBindingsHelper();
+      KeepBindingReference annotatedConstructorContext =
+          annotatedConstructorBindings.defineFreshItemBinding(
+              "CONTEXT", contextBuilder.apply(annotatedConstructorBindings));
+      KeepClassBindingReference annotatedConstructorClassBinding =
+          annotatedConstructorBindings.defineFreshClassBinding(targetClassPattern);
+      KeepMemberBindingReference annotatedConstructorMemberBinding =
+          annotatedConstructorBindings.defineFreshMemberBinding(
+              KeepMemberItemPattern.builder()
+                  .setClassReference(annotatedConstructorClassBinding)
+                  .setMemberPattern(
+                      KeepMethodPattern.builder()
+                          .setAnnotatedByPattern(OptionalPattern.of(annotationPattern))
+                          .setNamePattern(KeepMethodNamePattern.instanceInitializer())
+                          .setParametersPattern(getParametersPattern())
+                          .setReturnTypeVoid()
+                          .build())
+                  .build());
+      parent.accept(
+          KeepEdge.builder()
+              .setMetaInfo(metaInfo)
+              .setBindings(annotatedConstructorBindings.build())
+              .setPreconditions(
+                  KeepPreconditions.builder()
+                      .addCondition(
+                          KeepCondition.builder()
+                              .setItemReference(annotatedConstructorContext)
+                              .build())
+                      .build())
+              .setConsequences(
+                  KeepConsequences.builder()
+                      .addTarget(
+                          KeepTarget.builder()
+                              .setItemReference(annotatedConstructorMemberBinding)
+                              .setConstraints(retainAnnotationConstraints)
+                              .build())
+                      .build())
+              .build());
+    }
+  }
+
+  private static class UsesReflectionToReadFieldAnnotationContainerVisitor
+      extends AnnotationVisitorBase {
+
+    private final AnnotationParsingContext parsingContext;
+    private final Parent<KeepEdge> parent;
+    private final Consumer<KeepEdgeMetaInfo.Builder> addContext;
+    private final Function<UserBindingsHelper, KeepItemPattern> contextBuilder;
+
+    UsesReflectionToReadFieldAnnotationContainerVisitor(
+        AnnotationParsingContext parsingContext,
+        Parent<KeepEdge> parent,
+        Consumer<KeepEdgeMetaInfo.Builder> addContext,
+        Function<UserBindingsHelper, KeepItemPattern> contextBuilder,
+        AnnotationVisitor annotationVisitor) {
+      super(parsingContext, annotationVisitor);
+      this.parsingContext = parsingContext;
+      this.parent = parent;
+      this.addContext = addContext;
+      this.contextBuilder = contextBuilder;
+    }
+
+    @Override
+    public AnnotationVisitor visitArray(String name) {
+      AnnotationVisitor annotationVisitor = super.visitArray(name);
+      if (name.equals("value")) {
+        return new UsesReflectionToReadFieldAnnotationContainerElementVisitor(
+            parsingContext, parent, addContext, contextBuilder, annotationVisitor);
+      }
+      return annotationVisitor;
+    }
+  }
+
+  private static class UsesReflectionToReadFieldAnnotationContainerElementVisitor
+      extends AnnotationVisitorBase {
+
+    private final AnnotationParsingContext parsingContext;
+    private final Parent<KeepEdge> parent;
+    private final Consumer<KeepEdgeMetaInfo.Builder> addContext;
+    private final Function<UserBindingsHelper, KeepItemPattern> contextBuilder;
+
+    UsesReflectionToReadFieldAnnotationContainerElementVisitor(
+        AnnotationParsingContext parsingContext,
+        Parent<KeepEdge> parent,
+        Consumer<KeepEdgeMetaInfo.Builder> addContext,
+        Function<UserBindingsHelper, KeepItemPattern> contextBuilder,
+        AnnotationVisitor annotationVisitor) {
+      super(parsingContext, annotationVisitor);
+      this.parsingContext = parsingContext;
+      this.parent = parent;
+      this.addContext = addContext;
+      this.contextBuilder = contextBuilder;
+    }
+
+    @Override
+    public AnnotationVisitor visitAnnotation(String name, String descriptor) {
+      AnnotationVisitor annotationVisitor = super.visitAnnotation(name, descriptor);
+      assert name == null;
+      if (AnnotationConstants.UsesReflectionToReadFieldAnnotation.isDescriptor(descriptor)) {
+        return new UsesReflectionToReadFieldAnnotationVisitor(
+            parsingContext, parent, addContext, contextBuilder, annotationVisitor);
+      }
+      return annotationVisitor;
+    }
+  }
+
+  private static class UsesReflectionToReadFieldAnnotationVisitor
+      extends UsesReflectionToReadAnnotationVisitorBase {
+
+    UsesReflectionToReadFieldAnnotationVisitor(
+        AnnotationParsingContext parsingContext,
+        Parent<KeepEdge> parent,
+        Consumer<KeepEdgeMetaInfo.Builder> addContext,
+        Function<UserBindingsHelper, KeepItemPattern> contextBuilder,
+        AnnotationVisitor annotationVisitor) {
+      super(parsingContext, parent, addContext, contextBuilder, annotationVisitor);
+    }
+
+    @Override
+    public void visit(String name, Object value) {
+      super.visit(name, value);
+      if (maybeVisitAnnotation(name, value)) {
+        return;
+      }
+      if (maybeVisitQualifiedName(name, value)) {
+        return;
+      }
+      if (maybeVisitIncludeSubclasses(name, value)) {
+        return;
+      }
+      if (maybeVisitFieldName(name, value)) {
+        return;
+      }
+      if (maybeVisitFieldType(name, value)) {
+        return;
+      }
+      unhandledValue(name, value);
+    }
+
+    @Override
+    protected void emitRetainAnnotationEdge(
+        KeepQualifiedClassNamePattern annotationPattern,
+        KeepEdgeMetaInfo metaInfo,
+        KeepConstraints retainAnnotationConstraints) {
+      // Retain the runtime annotation on matching surviving fields without preventing shrinking,
+      // optimization, obfuscation, or access modification of those classes or fields.
+      KeepClassItemPattern targetClassPattern =
+          !hasQualifiedName() ? KeepClassItemPattern.any() : getKeepClassItemPattern();
+      UserBindingsHelper annotatedFieldBindings = new UserBindingsHelper();
+      KeepBindingReference annotatedFieldContext =
+          annotatedFieldBindings.defineFreshItemBinding(
+              "CONTEXT", contextBuilder.apply(annotatedFieldBindings));
+      KeepClassBindingReference annotatedFieldClassBinding =
+          annotatedFieldBindings.defineFreshClassBinding(targetClassPattern);
+      KeepMemberBindingReference annotatedFieldMemberBinding =
+          annotatedFieldBindings.defineFreshMemberBinding(
+              KeepMemberItemPattern.builder()
+                  .setClassReference(annotatedFieldClassBinding)
+                  .setMemberPattern(
+                      KeepFieldPattern.builder()
+                          .setAnnotatedByPattern(OptionalPattern.of(annotationPattern))
+                          .setNamePattern(getFieldNamePattern())
+                          .setTypePattern(getFieldTypePattern())
+                          .build())
+                  .build());
+      parent.accept(
+          KeepEdge.builder()
+              .setMetaInfo(metaInfo)
+              .setBindings(annotatedFieldBindings.build())
+              .setPreconditions(
+                  KeepPreconditions.builder()
+                      .addCondition(
+                          KeepCondition.builder().setItemReference(annotatedFieldContext).build())
+                      .build())
+              .setConsequences(
+                  KeepConsequences.builder()
+                      .addTarget(
+                          KeepTarget.builder()
+                              .setItemReference(annotatedFieldMemberBinding)
+                              .setConstraints(retainAnnotationConstraints)
+                              .build())
+                      .build())
+              .build());
     }
   }
 

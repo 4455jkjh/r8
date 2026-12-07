@@ -132,7 +132,7 @@ public class GeneratedExtensionRegistryShrinker {
   }
 
   /**
-   * If {@param method} is a class initializer that initializes a dead proto extension field, then
+   * If {@code method} is a class initializer that initializes a dead proto extension field, then
    * forcefully remove the field assignment and all the code that contributes to the initialization
    * of the value of the field assignment.
    */

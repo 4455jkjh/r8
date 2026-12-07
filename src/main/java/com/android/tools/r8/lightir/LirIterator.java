@@ -66,7 +66,7 @@ public class LirIterator implements Iterator<LirInstructionView>, LirInstruction
   }
 
   @Override
-  public int getValueIndex(LirCode<Integer> code) {
+  public int getValueIndex(LirCode code) {
     return code.getArgumentCount() + currentInstructionIndex;
   }
 

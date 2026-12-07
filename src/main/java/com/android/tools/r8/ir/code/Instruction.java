@@ -305,7 +305,7 @@ public abstract class Instruction
 
   public abstract void buildCf(CfBuilder builder);
 
-  public abstract void buildLir(LirBuilder<Value, ?> builder);
+  public abstract void buildLir(LirBuilder builder);
 
   public void replaceValue(Value oldValue, Value newValue) {
     replaceValue(oldValue, newValue, null);
@@ -1707,7 +1707,6 @@ public abstract class Instruction
    *
    * @param value the value representing an object that may be null at runtime execution.
    * @param appView where pre-defined descriptors are retrieved
-   * @param context
    * @return true if the instruction throws NullPointerException if value is null at runtime, false
    *     otherwise.
    */

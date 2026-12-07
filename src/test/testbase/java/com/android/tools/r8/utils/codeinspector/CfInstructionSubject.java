@@ -57,6 +57,11 @@ public class CfInstructionSubject implements InstructionSubject {
   }
 
   @Override
+  public boolean canThrow() {
+    return instruction.canThrow();
+  }
+
+  @Override
   public boolean isDexInstruction() {
     return false;
   }

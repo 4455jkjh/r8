@@ -14,10 +14,10 @@ public interface ByteBufferProvider {
    * Acquire unique ownership of a {@link ByteBuffer}.
    *
    * <p>The buffer must have an array backing and must have capacity of at least the requested
-   * {@param capacity} value. The buffer must be positioned at position zero.
+   * {@code capacity} value. The buffer must be positioned at position zero.
    *
    * <p>The buffer is owned by the caller until it is explicitly given back by a call to {@link
-   * ByteBufferProvider::releaseByteBuffer}.
+   * ByteBufferProvider#releaseByteBuffer}.
    *
    * <p>Requests for byte buffers can happen in parallel with no guarantees of thread or order.
    */

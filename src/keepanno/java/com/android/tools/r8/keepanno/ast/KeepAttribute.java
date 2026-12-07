@@ -12,7 +12,9 @@ public enum KeepAttribute {
   RUNTIME_VISIBLE_TYPE_ANNOTATIONS("RuntimeVisibleTypeAnnotations"),
   RUNTIME_INVISIBLE_ANNOTATIONS("RuntimeInvisibleAnnotations"),
   RUNTIME_INVISIBLE_PARAMETER_ANNOTATIONS("RuntimeInvisibleParameterAnnotations"),
-  RUNTIME_INVISIBLE_TYPE_ANNOTATIONS("RuntimeInvisibleTypeAnnotations");
+  RUNTIME_INVISIBLE_TYPE_ANNOTATIONS("RuntimeInvisibleTypeAnnotations"),
+
+  ANNOTATION_DEFAULT("AnnotationDefault");
 
   private final String printName;
 

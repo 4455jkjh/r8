@@ -56,6 +56,7 @@ import com.android.tools.r8.graph.DexClass;
 import com.android.tools.r8.graph.DexClassAndMethod;
 import com.android.tools.r8.graph.DexClasspathClass;
 import com.android.tools.r8.graph.DexDefinitionSupplier;
+import com.android.tools.r8.graph.DexField;
 import com.android.tools.r8.graph.DexItem;
 import com.android.tools.r8.graph.DexItemFactory;
 import com.android.tools.r8.graph.DexLibraryClass;
@@ -160,6 +161,7 @@ import java.util.function.BiFunction;
 import java.util.function.BiPredicate;
 import java.util.function.Consumer;
 import java.util.function.Function;
+import java.util.function.ObjIntConsumer;
 import java.util.function.Predicate;
 import java.util.function.Supplier;
 import java.util.stream.Collectors;
@@ -2034,7 +2036,7 @@ public class InternalOptions implements GlobalKeepInfoConfiguration {
     public boolean enableSimpleInliningInstructionLimitIncrement = true;
 
     public int[] multiCallerInliningInstructionLimits =
-        new int[] {Integer.MAX_VALUE, 28, 16, 12, 10, 9, 8, 7, 7, 6, 6, 6};
+        new int[] {Integer.MAX_VALUE, 32, 18, 14, 12, 10, 9, 8, 8, 7, 7, 6};
 
     // This defines how many instructions of inlinees we can inlinee overall.
     public int inliningInstructionAllowance = 1500;
@@ -2080,10 +2082,9 @@ public class InternalOptions implements GlobalKeepInfoConfiguration {
       if (simpleInliningInstructionLimit >= 0) {
         return simpleInliningInstructionLimit;
       }
-      // Allow 4 instructions when using LIR regardless of backend.
-      // TODO(b/288226522): We should reevaluate this for size and other inputs as it regresses
-      //  compared to DEX code with limit 5 for tivi. This is set to 5 to avoid discard errors
-      //  in chrome. Using 5 also improves size for chrome compared to a lower value.
+      if (options.isGeneratingDex()) {
+        return 7;
+      }
       return 5;
     }
 
@@ -3199,6 +3200,26 @@ public class InternalOptions implements GlobalKeepInfoConfiguration {
 
   public boolean canUseCanonicalizedCodeObjects() {
     return hasFeaturePresentFrom(AndroidApiLevel.S);
+  }
+
+  public boolean canAssumeSdkIntFull() {
+    // TODO(b/450775431): Support modeling SDK_INT_FULL below BAKLAVA via delayed backporting.
+    return isGeneratingDex()
+        && hasMinApi(AndroidApiLevel.BAKLAVA)
+        && getMinApiLevel().isLessThanOrEqualTo(AndroidApiLevel.LATEST);
+  }
+
+  public void forEachSynthesizedMinApiField(ObjIntConsumer<DexField> consumer) {
+    if (!isGeneratingDex()) {
+      return;
+    }
+    AndroidApiLevel minApi = getMinApiLevel();
+    consumer.accept(dexItemFactory().androidOsBuildVersionMembers.SDK_INT, minApi.getMajor());
+    if (canAssumeSdkIntFull()) {
+      consumer.accept(
+          dexItemFactory().androidOsBuildVersionMembers.SDK_INT_FULL,
+          AndroidSdkIntFullEncoding.encode(minApi));
+    }
   }
 
   public CfVersion classFileVersionAfterDesugaring(CfVersion version) {

@@ -9,7 +9,6 @@ import com.android.tools.r8.errors.InlinableStaticFinalFieldPreconditionDiagnost
 import com.android.tools.r8.errors.UnusedProguardKeepRuleDiagnostic;
 import com.android.tools.r8.graph.AppInfoWithClassHierarchy;
 import com.android.tools.r8.graph.AppView;
-import com.android.tools.r8.graph.Definition;
 import com.android.tools.r8.graph.DexClass;
 import com.android.tools.r8.graph.DexDefinitionSupplier;
 import com.android.tools.r8.graph.DexEncodedField;
@@ -57,7 +56,7 @@ import java.util.stream.Collectors;
 public class RootSet extends RootSetBase {
 
   public final ImmutableList<DexReference> reasonAsked;
-  public final Set<DexMethod> alwaysInline;
+  public final ReferenceOpenHashSet<DexMethod> alwaysInline;
   public final Set<DexMethod> reprocess;
   public final PredicateSet<DexType> alwaysClassInline;
   public final Map<DexReference, ProguardMemberRule> mayHaveSideEffects;
@@ -69,7 +68,7 @@ public class RootSet extends RootSetBase {
   RootSet(
       DependentMinimumKeepInfoCollection dependentMinimumKeepInfo,
       ImmutableList<DexReference> reasonAsked,
-      Set<DexMethod> alwaysInline,
+      ReferenceOpenHashSet<DexMethod> alwaysInline,
       Set<DexMethod> reprocess,
       PredicateSet<DexType> alwaysClassInline,
       Map<DexReference, ProguardMemberRule> mayHaveSideEffects,
@@ -150,26 +149,37 @@ public class RootSet extends RootSetBase {
     getDependentMinimumKeepInfo().pruneDeadItems(definitions, enqueuer);
     timing.end();
     timing.begin("Prune others");
-    pruneDeadReferences(alwaysInline, definitions, enqueuer);
+    pruneDeadMethods(alwaysInline, definitions, enqueuer);
     timing.end();
   }
 
-  private static void pruneDeadReferences(
-      Set<? extends DexReference> references,
+  private static void pruneDeadMethods(
+      ReferenceOpenHashSet<DexMethod> methods,
       DexDefinitionSupplier definitions,
       Enqueuer enqueuer) {
-    references.removeIf(
-        reference -> {
-          Definition definition =
-              reference.apply(
-                  definitions::definitionFor,
-                  field ->
-                      field.lookupMemberOnClass(definitions.definitionFor(field.getHolderType())),
-                  method ->
-                      method.lookupMemberOnClass(
-                          definitions.definitionFor(method.getHolderType())));
-          return definition == null || !enqueuer.isReachable(definition);
-        });
+    if (methods.isEmpty()) {
+      return;
+    }
+    boolean removed =
+        methods.removeIf(
+            method -> {
+              DexClass holder = definitions.definitionFor(method.getHolderType());
+              if (holder == null) {
+                return true;
+              }
+              if (!holder.isProgramClass()) {
+                return !enqueuer.isNonProgramTypeLive(holder);
+              }
+              DexProgramClass programHolder = holder.asProgramClass();
+              if (!enqueuer.isTypeLive(programHolder)) {
+                return true;
+              }
+              ProgramMethod definition = programHolder.lookupProgramMethod(method);
+              return definition == null || !enqueuer.isReachable(definition);
+            });
+    if (removed) {
+      methods.trim();
+    }
   }
 
   public void pruneItems(PrunedItems prunedItems, Timing timing) {

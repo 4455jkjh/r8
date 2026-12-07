@@ -287,7 +287,7 @@ public class ArrayPut extends ArrayAccess {
   }
 
   @Override
-  public void buildLir(LirBuilder<Value, ?> builder) {
+  public void buildLir(LirBuilder builder) {
     builder.addArrayPut(getMemberType(), array(), index(), value());
   }
 }

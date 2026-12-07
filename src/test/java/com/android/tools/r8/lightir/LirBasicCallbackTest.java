@@ -12,11 +12,8 @@ import com.android.tools.r8.TestBase;
 import com.android.tools.r8.TestParameters;
 import com.android.tools.r8.TestParametersCollection;
 import com.android.tools.r8.graph.DexMethod;
-import com.android.tools.r8.ir.code.BasicBlock;
-import com.android.tools.r8.ir.code.Value;
 import com.android.tools.r8.references.Reference;
 import com.android.tools.r8.utils.InternalOptions;
-import com.android.tools.r8.utils.internal.exceptions.Unreachable;
 import org.junit.Test;
 import org.junit.runner.RunWith;
 import org.junit.runners.Parameterized;
@@ -33,44 +30,6 @@ public class LirBasicCallbackTest extends TestBase {
     parameters.assertNoneRuntime();
   }
 
-  private static class ThrowingStrategy extends LirEncodingStrategy<Value, Integer> {
-
-    @Override
-    public boolean isPhiInlineInstruction() {
-      return false;
-    }
-
-    @Override
-    public void defineBlock(BasicBlock block, int index) {
-      throw new Unreachable();
-    }
-
-    @Override
-    public int getBlockIndex(BasicBlock block) {
-      throw new Unreachable();
-    }
-
-    @Override
-    public Integer defineValue(Value value, int index) {
-      throw new Unreachable();
-    }
-
-    @Override
-    public boolean verifyValueIndex(Value value, int expectedIndex) {
-      throw new Unreachable();
-    }
-
-    @Override
-    public Integer getEncodedValue(Value value) {
-      throw new Unreachable();
-    }
-
-    @Override
-    public LirStrategyInfo<Integer> getStrategyInfo() {
-      return null;
-    }
-  }
-
   @Test
   public void test() {
     InternalOptions options = new InternalOptions();
@@ -78,11 +37,7 @@ public class LirBasicCallbackTest extends TestBase {
         options
             .dexItemFactory()
             .createMethod(Reference.methodFromDescriptor("LFoo;", "bar", "()V"));
-    LirCode<?> code =
-        LirCode.builder(method, false, new ThrowingStrategy(), options)
-            .addConstNull()
-            .addConstInt(42)
-            .build();
+    LirCode code = LirCode.builder(method, false, options).addConstNull().addConstInt(42).build();
 
     LirIterator it = code.iterator();
 

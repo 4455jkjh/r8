@@ -182,6 +182,10 @@ public class AssumeMethodInfoCollection {
     }
 
     public AssumeInfo.Builder getOrCreateConditionalInfo(List<ProguardMemberRuleValue> condition) {
+      AssumeInfo.Builder existing = conditionalInfos.get(condition);
+      if (existing != null) {
+        return existing;
+      }
       return conditionalInfos.computeIfAbsent(condition, ignoreKey(AssumeInfo::builder));
     }
 

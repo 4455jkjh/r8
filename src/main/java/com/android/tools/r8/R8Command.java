@@ -414,8 +414,6 @@ public final class R8Command extends BaseCompilerCommand {
      * Set a consumer for receiving the proguard configuration information.
      *
      * <p>Note that any subsequent calls to this method will replace the previous setting.
-     *
-     * @param proguardConfigurationConsumer
      */
     public Builder setProguardConfigurationConsumer(StringConsumer proguardConfigurationConsumer) {
       this.proguardConfigurationConsumer = proguardConfigurationConsumer;
@@ -657,7 +655,6 @@ public final class R8Command extends BaseCompilerCommand {
      *     semantics)
      * @param excludePatterns patterns for classes to exclude from R8 shrinking (see above for
      *     semantics)
-     * @return
      */
     @Deprecated
     public Builder enableExperimentalPartialShrinking(

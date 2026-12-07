@@ -10,6 +10,7 @@ import com.android.tools.r8.graph.ProgramMethod;
 import com.android.tools.r8.ir.analysis.ValueMayDependOnEnvironmentAnalysis;
 import com.android.tools.r8.ir.code.ArrayPut;
 import com.android.tools.r8.ir.code.IRCode;
+import com.android.tools.r8.ir.code.InstancePut;
 import com.android.tools.r8.ir.code.Instruction;
 import com.android.tools.r8.ir.code.Instruction.SideEffectAssumption;
 import com.android.tools.r8.ir.code.StaticPut;
@@ -58,6 +59,22 @@ public class ClassInitializerSideEffectAnalysis {
             || arrayPut.instructionInstanceCanThrow(appView, context)) {
           return ClassInitializerSideEffect.SIDE_EFFECTS_THAT_CANNOT_BE_POSTPONED;
         }
+        continue;
+      }
+
+      // Instance puts are observable if they mutate a non-local object or if they may throw.
+      if (instruction.isInstancePut()) {
+        InstancePut instancePut = instruction.asInstancePut();
+        Value object = instancePut.object().getAliasedValue();
+        if (!object.isDefinedByInstructionSatisfying(Instruction::isNewInstance)
+            || instancePut.instructionInstanceCanThrow(appView, context)) {
+          return ClassInitializerSideEffect.SIDE_EFFECTS_THAT_CANNOT_BE_POSTPONED;
+        }
+        // No need to require control flow or instancePut.value() to be independent of the
+        // environment here (same as for array-put above): this write is only observable if the
+        // allocated object escapes into a static-put, in which case
+        // ValueMayDependOnEnvironmentAnalysis tracks the dependency from the object to
+        // instancePut.value().
         continue;
       }
 

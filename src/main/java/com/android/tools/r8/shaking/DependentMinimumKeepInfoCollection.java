@@ -85,6 +85,10 @@ public abstract class DependentMinimumKeepInfoCollection {
   }
 
   public MinimumKeepInfoCollection getOrCreateMinimumKeepInfoFor(EnqueuerEvent preconditionEvent) {
+    MinimumKeepInfoCollection existing = dependentMinimumKeepInfo.get(preconditionEvent);
+    if (existing != null) {
+      return existing;
+    }
     return dependentMinimumKeepInfo.computeIfAbsent(
         preconditionEvent, ignoreKey(this::createInnerBacking));
   }

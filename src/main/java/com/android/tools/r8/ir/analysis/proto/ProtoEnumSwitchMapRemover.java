@@ -4,6 +4,7 @@
 
 package com.android.tools.r8.ir.analysis.proto;
 
+import com.android.tools.r8.graph.AppView;
 import com.android.tools.r8.graph.DexEncodedField;
 import com.android.tools.r8.graph.DexProgramClass;
 import com.android.tools.r8.graph.DexType;
@@ -11,8 +12,11 @@ import com.android.tools.r8.ir.analysis.fieldvalueanalysis.StaticFieldValues;
 import com.android.tools.r8.ir.analysis.fieldvalueanalysis.StaticFieldValues.EnumStaticFieldValues;
 import com.android.tools.r8.ir.analysis.value.SingleNumberValue;
 import com.android.tools.r8.ir.analysis.value.objectstate.ObjectState;
+import com.android.tools.r8.shaking.AppInfoWithLiveness;
+import it.unimi.dsi.fastutil.objects.ReferenceOpenHashSet;
 import java.util.IdentityHashMap;
 import java.util.Map;
+import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 
 /** Proto enum switch maps can be removed even if the static enum fields are pinned. */
@@ -20,12 +24,24 @@ public class ProtoEnumSwitchMapRemover {
 
   private final ProtoReferences references;
 
+  private final Set<DexType> protoEnums = new ReferenceOpenHashSet<>();
   private final Map<DexType, EnumStaticFieldValues> staticFieldValuesMap = new IdentityHashMap<>();
   private final Map<DexType, EnumStaticFieldValues> staticFieldValuesMapDelayed =
       new ConcurrentHashMap<>();
 
   public ProtoEnumSwitchMapRemover(ProtoReferences references) {
     this.references = references;
+  }
+
+  public void recordLiveProtoEnums(AppView<AppInfoWithLiveness> appView) {
+    AppInfoWithLiveness appInfo = appView.appInfo();
+    for (DexProgramClass clazz : appInfo.classes()) {
+      if (clazz.isEnum()
+          && appInfo.isLiveProgramClass(clazz)
+          && clazz.getInterfaces().contains(references.enumLiteType)) {
+        protoEnums.add(clazz.getType());
+      }
+    }
   }
 
   public void recordStaticValues(DexProgramClass clazz, StaticFieldValues staticFieldValues) {
@@ -44,18 +60,15 @@ public class ProtoEnumSwitchMapRemover {
     staticFieldValuesMapDelayed.clear();
   }
 
-  @SuppressWarnings("ReferenceEquality")
   private boolean isProtoEnum(DexProgramClass clazz) {
     assert clazz.isEnum();
-    if (clazz.type == references.methodToInvokeType) {
-      return true;
-    }
-    return clazz.getInterfaces().contains(references.enumLiteMapType);
+    return clazz.getType().isIdenticalTo(references.methodToInvokeType)
+        || protoEnums.contains(clazz.getType());
   }
 
   public SingleNumberValue getOrdinal(
       DexProgramClass enumClass, DexEncodedField enumInstanceField, DexEncodedField ordinalField) {
-    if (enumClass == null || !isProtoEnum(enumClass)) {
+    if (enumClass == null || ordinalField == null || !isProtoEnum(enumClass)) {
       return null;
     }
     EnumStaticFieldValues enumStaticFieldValues = staticFieldValuesMap.get(enumClass.type);

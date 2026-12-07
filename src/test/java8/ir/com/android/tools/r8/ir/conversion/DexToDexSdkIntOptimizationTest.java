@@ -59,9 +59,64 @@ public class DexToDexSdkIntOptimizationTest extends TestBase {
 
   @Test
   public void test() throws Exception {
+    runTest(Main.class, AndroidApiLevel.B, AndroidApiLevel.M, AndroidApiLevel.N);
+  }
+
+  @Test
+  public void testSdkIntFull() throws Exception {
+    runTest(
+        MainSdkIntFull.class,
+        AndroidApiLevel.BAKLAVA,
+        AndroidApiLevel.BAKLAVA,
+        AndroidApiLevel.BAKLAVA_1);
+  }
+
+  @Test
+  public void testSdkIntFullNotOptimizedBelowBaklava() throws Exception {
     Path originalCompileResult =
         testForD8()
-            .addProgramClassFileData(getMainClassFileData())
+            .addProgramClassFileData(getMainClassFileData(MainSdkIntFull.class))
+            .addOptionsModification(
+                options -> {
+                  options.getTestingOptions().enableShareDebugInfoForDifferentParameterSizes =
+                      enableShareDebugInfoForDifferentParameterSizes;
+                  options.getTestingOptions().forcePcBasedEncoding = true;
+                })
+            .disableDesugaring()
+            .internalEnableMappingOutput()
+            .release()
+            .setMinApi(AndroidApiLevel.V)
+            .compile()
+            .inspect(inspector -> inspect(inspector, MainSdkIntFull.class, true, false))
+            .writeToZip();
+
+    // Below BAKLAVA, canAssumeSdkIntFull() is false so DexToDexCodeOptimizations.shouldOptimize
+    // skips methods reading only SDK_INT_FULL (preserving passthrough PC-based debug info).
+    testForD8()
+        .addProgramFiles(originalCompileResult)
+        .addOptionsModification(
+            options -> {
+              assertFalse(options.enableDexToDexCodeOptimizations);
+              options.enableDexToDexCodeOptimizations = true;
+              options.getTestingOptions().enableShareDebugInfoForDifferentParameterSizes =
+                  enableShareDebugInfoForDifferentParameterSizes;
+            })
+        .applyIf(enableMappingOutput, D8TestBuilder::internalEnableMappingOutput)
+        .release()
+        .setMinApi(AndroidApiLevel.V)
+        .compile()
+        .inspect(inspector -> inspect(inspector, MainSdkIntFull.class, true, false));
+  }
+
+  private void runTest(
+      Class<?> mainClass,
+      AndroidApiLevel initialApiLevel,
+      AndroidApiLevel unoptimizedReoptApiLevel,
+      AndroidApiLevel optimizedReoptApiLevel)
+      throws Exception {
+    Path originalCompileResult =
+        testForD8()
+            .addProgramClassFileData(getMainClassFileData(mainClass))
             .addOptionsModification(
                 options -> {
                   options.getTestingOptions().enableShareDebugInfoForDifferentParameterSizes =
@@ -70,9 +125,9 @@ public class DexToDexSdkIntOptimizationTest extends TestBase {
                 })
             .internalEnableMappingOutput()
             .release()
-            .setMinApi(AndroidApiLevel.B)
+            .setMinApi(initialApiLevel)
             .compile()
-            .inspect(inspector -> inspect(inspector, true, false))
+            .inspect(inspector -> inspect(inspector, mainClass, true, false))
             .writeToZip();
     Collection<Marker> originalMarkers =
         ExtractMarkerUtils.extractMarkersFromFile(originalCompileResult);
@@ -82,7 +137,7 @@ public class DexToDexSdkIntOptimizationTest extends TestBase {
             markerTool(Tool.D8),
             markerCompilationMode(CompilationMode.RELEASE),
             markerBackend(Backend.DEX),
-            markerMinApi(AndroidApiLevel.B)));
+            markerMinApi(initialApiLevel)));
 
     // Compiling with D8 should normally not perform dex-to-dex optimizations.
     testForD8()
@@ -93,9 +148,9 @@ public class DexToDexSdkIntOptimizationTest extends TestBase {
                     enableShareDebugInfoForDifferentParameterSizes)
         .applyIf(enableMappingOutput, D8TestBuilder::internalEnableMappingOutput)
         .release()
-        .setMinApi(AndroidApiLevel.N)
+        .setMinApi(optimizedReoptApiLevel)
         .compile()
-        .inspect(inspector -> inspect(inspector, true, false));
+        .inspect(inspector -> inspect(inspector, mainClass, true, false));
 
     // Dex-to-dex optimizations should not rewrite the code when no branches are simplified.
     testForD8()
@@ -109,9 +164,9 @@ public class DexToDexSdkIntOptimizationTest extends TestBase {
             })
         .applyIf(enableMappingOutput, D8TestBuilder::internalEnableMappingOutput)
         .release()
-        .setMinApi(AndroidApiLevel.M)
+        .setMinApi(unoptimizedReoptApiLevel)
         .compile()
-        .inspect(inspector -> inspect(inspector, !enableMappingOutput, false));
+        .inspect(inspector -> inspect(inspector, mainClass, !enableMappingOutput, false));
 
     // Dex-to-dex optimizations should optimize the code.
     Path reoptimizedCompileResult =
@@ -126,9 +181,9 @@ public class DexToDexSdkIntOptimizationTest extends TestBase {
                 })
             .applyIf(enableMappingOutput, D8TestBuilder::internalEnableMappingOutput)
             .release()
-            .setMinApi(AndroidApiLevel.N)
+            .setMinApi(optimizedReoptApiLevel)
             .compile()
-            .inspect(inspector -> inspect(inspector, enableMappingOutput, true))
+            .inspect(inspector -> inspect(inspector, mainClass, enableMappingOutput, true))
             .writeToZip();
     Collection<Marker> reoptimizedMarkers =
         ExtractMarkerUtils.extractMarkersFromFile(reoptimizedCompileResult);
@@ -138,19 +193,20 @@ public class DexToDexSdkIntOptimizationTest extends TestBase {
             markerTool(Tool.D8),
             markerCompilationMode(CompilationMode.RELEASE),
             markerBackend(Backend.DEX),
-            markerMinApi(AndroidApiLevel.B)),
+            markerMinApi(initialApiLevel)),
         allOf(
             markerTool(Tool.D8ReOpt),
             markerCompilationMode(CompilationMode.RELEASE),
             markerBackend(Backend.DEX),
-            markerMinApi(AndroidApiLevel.N)));
+            markerMinApi(optimizedReoptApiLevel)));
   }
 
-  private void inspect(CodeInspector inspector, boolean expectPc, boolean expectOptimized) {
-    ClassSubject mainClass = inspector.clazz(Main.class);
-    MethodSubject mainMethod = mainClass.mainMethod();
-    MethodSubject aboveMethod = mainClass.uniqueMethodWithFinalName("above");
-    MethodSubject belowMethod = mainClass.uniqueMethodWithFinalName("below");
+  private void inspect(
+      CodeInspector inspector, Class<?> mainClass, boolean expectPc, boolean expectOptimized) {
+    ClassSubject mainClassSubject = inspector.clazz(mainClass);
+    MethodSubject mainMethod = mainClassSubject.mainMethod();
+    MethodSubject aboveMethod = mainClassSubject.uniqueMethodWithFinalName("above");
+    MethodSubject belowMethod = mainClassSubject.uniqueMethodWithFinalName("below");
     assertThat(mainMethod, invokesMethod(aboveMethod));
     assertThat(mainMethod, notIf(invokesMethod(belowMethod), expectOptimized));
     assertEquals(
@@ -159,8 +215,8 @@ public class DexToDexSdkIntOptimizationTest extends TestBase {
     assertTrue(belowMethod.getMethod().getCode().asDexCode().getDebugInfo().isPcBasedInfo());
   }
 
-  private static byte[] getMainClassFileData() {
-    return transformer(Main.class)
+  private static byte[] getMainClassFileData(Class<?> mainClass) {
+    return transformer(mainClass)
         .replaceClassDescriptorInMethodInstructions(
             descriptor(VERSION.class), "Landroid/os/Build$VERSION;")
         .transform();
@@ -185,8 +241,28 @@ public class DexToDexSdkIntOptimizationTest extends TestBase {
     }
   }
 
+  static class MainSdkIntFull {
+
+    public static void main(String[] args) {
+      if (VERSION.SDK_INT_FULL >= 3600_001) {
+        above();
+      } else {
+        below();
+      }
+    }
+
+    private static void above() {
+      System.out.println("Above");
+    }
+
+    private static void below() {
+      System.out.println("Below");
+    }
+  }
+
   public static class /*android.os.Build$*/ VERSION {
 
     public static /*final*/ int SDK_INT = -1;
+    public static /*final*/ int SDK_INT_FULL = -1;
   }
 }

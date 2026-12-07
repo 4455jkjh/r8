@@ -10,6 +10,10 @@ public final class DexStringCache {
   private final ConcurrentHashMap<DexString, String> stringCache = new ConcurrentHashMap<>();
 
   public String lookupString(DexString name) {
+    String existing = stringCache.get(name);
+    if (existing != null) {
+      return existing;
+    }
     return stringCache.computeIfAbsent(name, DexString::toString);
   }
 }

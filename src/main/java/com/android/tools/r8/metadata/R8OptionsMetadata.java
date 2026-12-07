@@ -8,25 +8,20 @@ import com.android.tools.r8.keepanno.annotations.KeepForApi;
 @KeepForApi
 public interface R8OptionsMetadata {
 
-  /**
-   * @return null if API modeling is disabled.
-   */
+  /** Returns API modeling metadata, or null if API modeling is disabled. */
   R8ApiModelingMetadata getApiModelingMetadata();
 
   /**
-   * @return null if the underlying metadata is generated with a version of R8 that does not emit
-   *     {@link R8KeepAnnotationsMetadata}. This was added in R8 9.1.26-dev.
+   * Returns keep annotations metadata, or null if the underlying metadata is generated with a
+   * version of R8 that does not emit {@link R8KeepAnnotationsMetadata}. This was added in R8
+   * 9.1.26-dev.
    */
   R8KeepAnnotationsMetadata getKeepAnnotationsMetadata();
 
-  /**
-   * @return null if no ProGuard configuration is provided.
-   */
+  /** Returns keep attributes metadata, or null if no ProGuard configuration is provided. */
   R8KeepAttributesMetadata getKeepAttributesMetadata();
 
-  /**
-   * @return null if library desugaring is disabled.
-   */
+  /** Returns library desugaring metadata, or null if library desugaring is disabled. */
   R8LibraryDesugaringMetadata getLibraryDesugaringMetadata();
 
   @Deprecated

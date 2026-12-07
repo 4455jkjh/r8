@@ -142,7 +142,7 @@ public class Neg extends Unop {
   }
 
   @Override
-  public void buildLir(LirBuilder<Value, ?> builder) {
+  public void buildLir(LirBuilder builder) {
     builder.addNeg(type, source());
   }
 }

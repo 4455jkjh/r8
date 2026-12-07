@@ -286,10 +286,16 @@ public class TestConfigurationHelper {
       test.useJUnit()
       test.systemProperty("junit.jupiter.execution.parallel.enabled", "true")
       val project = test.project
-      if (project.hasProperty("testfilter")) {
-        val testFilter = project.property("testfilter").toString()
-        test.filter.setFailOnNoMatchingTests(false)
-        test.filter.setIncludePatterns(*(testFilter.split("|").toTypedArray()))
+      // Read testfilter at execution time so changing filters reuses the configuration cache.
+      val testFilterProvider = project.providers.gradleProperty("testfilter")
+      test.inputs.property("testfilter", testFilterProvider).optional(true)
+      test.doFirst {
+        val testFilter = testFilterProvider.orNull
+        if (testFilter != null) {
+          val testTask = this as Test
+          testTask.filter.setFailOnNoMatchingTests(false)
+          testFilter.split("|").forEach { testTask.filter.includeTestsMatching(it) }
+        }
       }
       if (project.hasProperty("shard_count") && project.hasProperty("shard_number")) {
         val shardCount = project.property("shard_count").toString().toInt()

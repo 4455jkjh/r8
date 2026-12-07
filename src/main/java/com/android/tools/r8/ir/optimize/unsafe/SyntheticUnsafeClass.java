@@ -3,8 +3,11 @@
 // BSD-style license that can be found in the LICENSE file.
 package com.android.tools.r8.ir.optimize.unsafe;
 
+import com.android.tools.r8.cf.code.CfInstruction;
+import com.android.tools.r8.cf.code.CfStaticFieldRead;
 import com.android.tools.r8.graph.AppInfoWithClassHierarchy;
 import com.android.tools.r8.graph.AppView;
+import com.android.tools.r8.graph.CfCode;
 import com.android.tools.r8.graph.DexEncodedField;
 import com.android.tools.r8.graph.DexField;
 import com.android.tools.r8.graph.DexItemFactory;
@@ -21,6 +24,7 @@ import com.android.tools.r8.shaking.FieldAccessInfoCollectionModifier;
 import com.android.tools.r8.shaking.KeepInfo.Joiner;
 import com.android.tools.r8.synthesis.SyntheticProgramClassBuilder;
 import com.android.tools.r8.utils.AndroidApiLevel;
+import com.android.tools.r8.utils.internal.ListUtils;
 import com.android.tools.r8.utils.timing.Timing;
 import com.google.common.collect.ImmutableList;
 import java.util.Collections;
@@ -74,6 +78,10 @@ public class SyntheticUnsafeClass {
 
   public DexMethod getStoreStoreFenceMethod() {
     return storeStoreFenceMethod;
+  }
+
+  public DexType getStoreStoreFenceClass() {
+    return storeStoreFenceMethod != null ? storeStoreFenceMethod.getHolderType() : null;
   }
 
   public DexType getUnsafeClass() {
@@ -136,17 +144,34 @@ public class SyntheticUnsafeClass {
                     factory.objectType, factory.objectType, factory.longType, factory.objectType),
                 getAndSetMethodName));
     assert getAndSetMethod != null;
-    var storeStoreFenceMethod =
-        unsafeClass.lookupProgramMethod(
-            factory.createMethod(
-                unsafeClass.getType(),
-                factory.createProto(factory.voidType),
-                storeStoreFenceMethodName));
-    assert storeStoreFenceMethod != null || !isStoreStoreFenceEnabled(appView);
+
+    DexProgramClass storeStoreFenceClass = null;
+    ProgramMethod storeStoreFenceMethod = null;
+    if (isStoreStoreFenceEnabled(appView)) {
+      storeStoreFenceClass =
+          appView
+              .getSyntheticItems()
+              .createFixedClass(
+                  kinds -> kinds.STORE_STORE_FENCE_HELPER,
+                  context,
+                  appView,
+                  builder ->
+                      buildStoreStoreFenceClass(appView, builder, unsafeField.getReference()));
+      storeStoreFenceMethod =
+          storeStoreFenceClass.lookupProgramMethod(
+              factory.createMethod(
+                  storeStoreFenceClass.getType(),
+                  factory.createProto(factory.voidType),
+                  storeStoreFenceMethodName));
+      assert storeStoreFenceMethod != null;
+    }
+
     appView.rebuildAppInfo(Timing.empty());
     appView.setSyntheticUnsafeClass(
         new SyntheticUnsafeClass(
             classInitializer, getAndSetMethod, storeStoreFenceMethod, unsafeField));
+    DexProgramClass finalStoreStoreFenceClass = storeStoreFenceClass;
+    ProgramMethod finalStoreStoreFenceMethod = storeStoreFenceMethod;
     appView
         .getKeepInfo()
         .mutate(
@@ -154,8 +179,9 @@ public class SyntheticUnsafeClass {
               keepInfo.joinClass(unsafeClass, Joiner::disallowOptimization);
               keepInfo.joinMethod(classInitializer, Joiner::disallowOptimization);
               keepInfo.joinMethod(getAndSetMethod, Joiner::disallowOptimization);
-              if (storeStoreFenceMethod != null) {
-                keepInfo.joinMethod(storeStoreFenceMethod, Joiner::disallowOptimization);
+              if (finalStoreStoreFenceClass != null) {
+                keepInfo.joinClass(finalStoreStoreFenceClass, Joiner::disallowOptimization);
+                keepInfo.joinMethod(finalStoreStoreFenceMethod, Joiner::disallowOptimization);
               }
             });
   }
@@ -199,25 +225,6 @@ public class SyntheticUnsafeClass {
                         SyntheticUnsafeMethods.SyntheticUnsafeMethodTemplates_getAndSet(
                             factory, method)));
 
-    // Unsafe#storeFence is only present from API level 24. It is only used if constructor inlining
-    // pre-Android T is enabled.
-    if (isStoreStoreFenceEnabled(appView)) {
-      DexMethod storeStoreFenceMethod =
-          factory.createMethod(
-              builder.getType(), factory.createProto(factory.voidType), storeStoreFenceMethodName);
-      builder.addMethod(
-          methodBuilder ->
-              methodBuilder
-                  .setMethod(storeStoreFenceMethod)
-                  .setAccessFlags(MethodAccessFlags.createPublicStaticSynthetic())
-                  .setApiLevelForDefinition(appView.computedMinApiLevel())
-                  .setApiLevelForCode(appView.computedMinApiLevel())
-                  .setCode(
-                      method ->
-                          SyntheticUnsafeMethods.SyntheticUnsafeMethodTemplates_storeStoreFence(
-                              factory, method)));
-    }
-
     DexMethod clinit = factory.createClassInitializer(builder.getType());
     builder.addMethod(
         methodBuilder ->
@@ -230,6 +237,55 @@ public class SyntheticUnsafeClass {
                     method ->
                         SyntheticUnsafeMethods.SyntheticUnsafeMethodTemplates_classInitializer(
                             factory, method)));
+  }
+
+  // Create a separate storeStoreFence class so that we can call VarHandle.storeStoreFence() on
+  // devices running API >= T without initializing Unsafe.
+  private static void buildStoreStoreFenceClass(
+      AppView<AppInfoWithLiveness> appView,
+      SyntheticProgramClassBuilder builder,
+      DexField unsafeField) {
+    DexItemFactory factory = appView.dexItemFactory();
+    boolean hasAndroidOsBuildVersion =
+        appView.appInfo().definitionForWithoutExistenceAssert(factory.androidOsBuildVersionType)
+            != null;
+    DexMethod storeStoreFenceMethod =
+        factory.createMethod(
+            builder.getType(), factory.createProto(factory.voidType), storeStoreFenceMethodName);
+    builder.addMethod(
+        methodBuilder ->
+            methodBuilder
+                .setMethod(storeStoreFenceMethod)
+                .setAccessFlags(MethodAccessFlags.createPublicStaticSynthetic())
+                .setApiLevelForDefinition(appView.computedMinApiLevel())
+                .setApiLevelForCode(appView.computedMinApiLevel())
+                .setCode(
+                    method -> {
+                      CfCode code =
+                          hasAndroidOsBuildVersion
+                              ? SyntheticUnsafeMethods
+                                  .SyntheticUnsafeMethodTemplates_storeStoreFence(factory, method)
+                              : SyntheticUnsafeMethods
+                                  .SyntheticUnsafeMethodTemplates_storeStoreFenceWithUnsafe(
+                                      factory, method);
+                      DexField templateUnsafeField = unsafeField.withHolder(method, factory);
+                      code.setInstructions(
+                          ListUtils.map(
+                              code.getInstructions(),
+                              instruction ->
+                                  rewriteUnsafeFieldRead(
+                                      instruction, templateUnsafeField, unsafeField)));
+                      return code;
+                    }));
+  }
+
+  private static CfInstruction rewriteUnsafeFieldRead(
+      CfInstruction instruction, DexField templateUnsafeField, DexField unsafeField) {
+    if (instruction.isStaticFieldGet()
+        && instruction.asStaticFieldGet().getField().isIdenticalTo(templateUnsafeField)) {
+      return new CfStaticFieldRead(unsafeField);
+    }
+    return instruction;
   }
 
   private static DexProgramClass getDeterministicContext(AppView<AppInfoWithLiveness> appView) {

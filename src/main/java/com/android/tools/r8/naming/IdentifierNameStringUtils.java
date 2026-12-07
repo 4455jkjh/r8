@@ -42,11 +42,11 @@ import java.util.Set;
 public final class IdentifierNameStringUtils {
 
   /**
-   * Checks if the given {@param method} is a reflection method in Java.
+   * Checks if the given {@code method} is a reflection method in Java.
    *
    * @param dexItemFactory where pre-defined descriptors are retrieved
    * @param method to test
-   * @return {@code true} if the given {@param method} is a reflection method in Java.
+   * @return {@code true} if the given {@code method} is a reflection method in Java.
    */
   @SuppressWarnings("ReferenceEquality")
   public static boolean isReflectionMethod(DexItemFactory dexItemFactory, DexMethod method) {
@@ -528,12 +528,12 @@ public final class IdentifierNameStringUtils {
   }
 
   /**
-   * Visits all {@link ArrayPut}'s with the given {@param classListValue} as array and {@link Class}
+   * Visits all {@link ArrayPut}'s with the given {@code classListValue} as array and {@link Class}
    * as value. Then collects all corresponding {@link DexType}s so as to determine reflective cases.
    *
    * @param invoke the instruction that invokes a reflective method with -identifiernamestring rule
    * @param classListValue the register that holds an array of {@link Class}'s
-   * @return a list of {@link DexType} that corresponds to const class in {@param classListValue}
+   * @return a list of {@link DexType} that corresponds to const class in {@code classListValue}
    */
   @SuppressWarnings("ReferenceEquality")
   private static DexTypeList retrieveDexTypeListFromClassList(

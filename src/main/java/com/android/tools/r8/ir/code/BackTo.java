@@ -32,7 +32,7 @@ public class BackTo extends Goto {
   }
 
   @Override
-  public void buildLir(LirBuilder<Value, ?> builder) {
+  public void buildLir(LirBuilder builder) {
     throw new Unreachable("BackTo is only used when generating DEX");
   }
 }

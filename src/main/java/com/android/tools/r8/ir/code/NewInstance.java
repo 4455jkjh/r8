@@ -272,7 +272,7 @@ public class NewInstance extends Instruction implements TypeInstruction {
   }
 
   @Override
-  public void buildLir(LirBuilder<Value, ?> builder) {
+  public void buildLir(LirBuilder builder) {
     builder.addNewInstance(clazz);
   }
 

@@ -10,9 +10,9 @@ import com.android.tools.r8.graph.DexEncodedMethod;
 import com.android.tools.r8.graph.DexField;
 import com.android.tools.r8.graph.DexMethod;
 import com.android.tools.r8.graph.DexType;
-import com.android.tools.r8.ir.desugar.desugaredlibrary.ApiLevelRange;
-import com.android.tools.r8.utils.UncheckedApiLevel;
+import com.android.tools.r8.utils.AndroidApiLevel;
 import com.android.tools.r8.utils.internal.TriConsumer;
+import com.android.tools.r8.utils.internal.collections.Pair;
 import com.google.common.collect.ImmutableList;
 import com.google.common.collect.ImmutableSortedMap;
 import java.util.Collection;
@@ -365,50 +365,86 @@ public class SupportedClasses {
 
   public abstract static class MemberAnnotation {
     final boolean unsupportedInMinApiRange;
-    final UncheckedApiLevel minRange;
-    final UncheckedApiLevel maxRange;
+    final AndroidApiLevel minRange;
+    final AndroidApiLevel maxRange;
 
     MemberAnnotation(
-        boolean unsupportedInMinApiRange, UncheckedApiLevel minRange, UncheckedApiLevel maxRange) {
+        boolean unsupportedInMinApiRange, AndroidApiLevel minRange, AndroidApiLevel maxRange) {
+      checkValidRange(unsupportedInMinApiRange, minRange, maxRange);
       this.unsupportedInMinApiRange = unsupportedInMinApiRange;
       this.minRange = minRange;
       this.maxRange = maxRange;
+    }
+
+    private static void checkValidRange(
+        boolean unsupportedInMinApiRange, AndroidApiLevel minRange, AndroidApiLevel maxRange) {
+      if (unsupportedInMinApiRange) {
+        assert minRange != null;
+        assert maxRange != null;
+        if (minRange.isGreaterThan(maxRange)) {
+          throw new IllegalArgumentException(
+              "Invalid min API range [" + minRange + ", " + maxRange + "].");
+        }
+        if (maxRange.isGreaterThanOrEqualTo(AndroidApiLevel.EXTENSION)) {
+          throw new IllegalArgumentException(
+              "EXTENSION is not allowed in min API range [" + minRange + ", " + maxRange + "].");
+        }
+      } else {
+        assert minRange == null;
+        assert maxRange == null;
+      }
     }
 
     public boolean isUnsupportedInMinApiRange() {
       return unsupportedInMinApiRange;
     }
 
-    public UncheckedApiLevel getMinRange() {
+    public AndroidApiLevel getMinRange() {
       return minRange;
     }
 
-    public UncheckedApiLevel getMaxRange() {
+    public AndroidApiLevel getMaxRange() {
       return maxRange;
     }
 
-    private static boolean isContiguous(UncheckedApiLevel prev, UncheckedApiLevel next) {
-      return (prev.getMajor() == next.getMajor() && prev.getMinor() + 1 == next.getMinor())
-          || (prev.getMajor() + 1 == next.getMajor() && next.getMinor() == 0);
+    private static boolean isContiguous(AndroidApiLevel prev, AndroidApiLevel next) {
+      assert prev != null;
+      assert next != null;
+      if (prev.isEqualTo(AndroidApiLevel.EXTENSION) || next.isEqualTo(AndroidApiLevel.EXTENSION)) {
+        return false;
+      }
+      List<AndroidApiLevel> apiLevels = AndroidApiLevel.getAndroidApiLevelsSorted();
+      int prevIndex = apiLevels.indexOf(prev);
+      assert prevIndex >= 0;
+      return prevIndex + 1 < apiLevels.size() && apiLevels.get(prevIndex + 1).isEqualTo(next);
     }
 
-    ApiLevelRange combineRange(MemberAnnotation other) {
+    Pair<AndroidApiLevel, AndroidApiLevel> combineRange(MemberAnnotation other) {
       if (!unsupportedInMinApiRange && !other.unsupportedInMinApiRange) {
         return null;
       }
       if (!unsupportedInMinApiRange || !other.unsupportedInMinApiRange) {
         return unsupportedInMinApiRange
-            ? new ApiLevelRange(maxRange, minRange)
-            : new ApiLevelRange(other.maxRange, other.minRange);
+            ? Pair.create(minRange, maxRange)
+            : Pair.create(other.minRange, other.maxRange);
       }
       // Merge ranges if contiguous or throw.
       if (isContiguous(maxRange, other.minRange)) {
-        return new ApiLevelRange(other.maxRange, minRange);
+        return Pair.create(minRange, other.maxRange);
       }
       if (isContiguous(other.maxRange, minRange)) {
-        return new ApiLevelRange(maxRange, other.minRange);
+        return Pair.create(other.minRange, maxRange);
       }
-      throw new RuntimeException("Cannot merge ranges.");
+      throw new RuntimeException(
+          "Cannot merge ranges ["
+              + minRange
+              + ", "
+              + maxRange
+              + "] and ["
+              + other.minRange
+              + ", "
+              + other.maxRange
+              + "].");
     }
   }
 
@@ -417,7 +453,7 @@ public class SupportedClasses {
     private static final FieldAnnotation DEFAULT = new FieldAnnotation(false, null, null);
 
     FieldAnnotation(
-        boolean unsupportedInMinApiRange, UncheckedApiLevel minRange, UncheckedApiLevel maxRange) {
+        boolean unsupportedInMinApiRange, AndroidApiLevel minRange, AndroidApiLevel maxRange) {
       super(unsupportedInMinApiRange, minRange, maxRange);
     }
 
@@ -425,7 +461,7 @@ public class SupportedClasses {
       return DEFAULT;
     }
 
-    public static FieldAnnotation createMissingInMinApi(UncheckedApiLevel api) {
+    public static FieldAnnotation createMissingInMinApi(AndroidApiLevel api) {
       return new FieldAnnotation(true, api, api);
     }
 
@@ -437,11 +473,11 @@ public class SupportedClasses {
       if (other == getDefault()) {
         return this;
       }
-      ApiLevelRange newRange = combineRange(other);
+      Pair<AndroidApiLevel, AndroidApiLevel> newRange = combineRange(other);
       return new FieldAnnotation(
           unsupportedInMinApiRange || other.unsupportedInMinApiRange,
-          newRange == null ? null : newRange.getApiLevelGreaterOrEqual(),
-          newRange == null ? null : newRange.getApiLevelBelowOrEqual());
+          newRange == null ? null : newRange.getFirst(),
+          newRange == null ? null : newRange.getSecond());
     }
   }
 
@@ -468,8 +504,8 @@ public class SupportedClasses {
         boolean missingFromLatestAndroidJar,
         boolean covariantReturnSupported,
         boolean unsupportedInMinApiRange,
-        UncheckedApiLevel minRange,
-        UncheckedApiLevel maxRange) {
+        AndroidApiLevel minRange,
+        AndroidApiLevel maxRange) {
       super(unsupportedInMinApiRange, minRange, maxRange);
       this.parallelStreamMethod = parallelStreamMethod;
       this.missingFromLatestAndroidJar = missingFromLatestAndroidJar;
@@ -492,7 +528,7 @@ public class SupportedClasses {
       return MISSING_FROM_LATEST_ANDROID_JAR;
     }
 
-    public static MethodAnnotation createMissingInMinApi(UncheckedApiLevel api) {
+    public static MethodAnnotation createMissingInMinApi(AndroidApiLevel api) {
       return new MethodAnnotation(false, false, false, true, api, api);
     }
 
@@ -508,14 +544,14 @@ public class SupportedClasses {
       if (other == getDefault()) {
         return this;
       }
-      ApiLevelRange newRange = combineRange(other);
+      Pair<AndroidApiLevel, AndroidApiLevel> newRange = combineRange(other);
       return new MethodAnnotation(
           parallelStreamMethod || other.parallelStreamMethod,
           missingFromLatestAndroidJar || other.missingFromLatestAndroidJar,
           covariantReturnSupported || other.covariantReturnSupported,
           unsupportedInMinApiRange || other.unsupportedInMinApiRange,
-          newRange == null ? null : newRange.getApiLevelGreaterOrEqual(),
-          newRange == null ? null : newRange.getApiLevelBelowOrEqual());
+          newRange == null ? null : newRange.getFirst(),
+          newRange == null ? null : newRange.getSecond());
     }
   }
 }

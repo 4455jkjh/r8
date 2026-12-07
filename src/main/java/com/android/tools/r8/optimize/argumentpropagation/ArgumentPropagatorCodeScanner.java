@@ -150,12 +150,16 @@ public class ArgumentPropagatorCodeScanner {
     this.reprocessingCriteriaCollection = reprocessingCriteriaCollection;
   }
 
-  public synchronized void addMonomorphicVirtualMethods(Collection<DexMethod> extension) {
-    monomorphicVirtualMethods.addAll(extension);
+  public void addMonomorphicVirtualMethods(Collection<DexMethod> extension) {
+    if (!extension.isEmpty()) {
+      monomorphicVirtualMethods.addAll(extension);
+    }
   }
 
-  public synchronized void addVirtualRootMethods(Map<DexMethod, DexMethod> extension) {
-    virtualRootMethods.putAll(extension);
+  public void addVirtualRootMethods(Map<DexMethod, DexMethod> extension) {
+    if (!extension.isEmpty()) {
+      virtualRootMethods.putAll(extension);
+    }
   }
 
   public ComputationTreeNode getEffectivelyUnusedArgumentCondition(

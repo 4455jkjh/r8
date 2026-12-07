@@ -19,6 +19,8 @@ public interface InstructionSubject {
     DISALLOW
   };
 
+  boolean canThrow();
+
   boolean isDexInstruction();
 
   DexInstructionSubject asDexInstruction();

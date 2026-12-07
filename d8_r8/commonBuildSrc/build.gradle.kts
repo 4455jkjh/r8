@@ -8,6 +8,10 @@ plugins {
 }
 
 dependencies {
+  implementation(libs.asm)
+  implementation(libs.commonmark)
+  implementation(libs.commonmarkExtGfmTables)
+  implementation(libs.commonmarkExtYamlFrontMatter)
   implementation(libs.errorproneGradlePlugin)
   implementation(libs.retryGradlePlugin)
   implementation(libs.gson)

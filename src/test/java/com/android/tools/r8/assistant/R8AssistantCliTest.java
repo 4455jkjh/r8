@@ -9,6 +9,7 @@ import static org.hamcrest.MatcherAssert.assertThat;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertTrue;
+import static org.junit.Assume.assumeTrue;
 
 import com.android.tools.r8.TestBase;
 import com.android.tools.r8.TestParameters;
@@ -82,6 +83,7 @@ public class R8AssistantCliTest extends TestBase {
 
   @Test
   public void testAssistantJarOnApk() throws Exception {
+    assumeTrue(ToolHelper.isTestingR8Lib());
     Path inputApk = buildTestApk();
     Path outputApk = temp.newFile("output.apk").toPath();
     FakeAndroidSdk sdk = FakeAndroidSdk.create(temp.newFolder().toPath());
@@ -126,6 +128,7 @@ public class R8AssistantCliTest extends TestBase {
 
   @Test
   public void testHelpVersionAndUsageOnJar() throws Exception {
+    assumeTrue(ToolHelper.isTestingR8Lib());
     ProcessResult helpResult =
         ToolHelper.forkJavaWithJar(
             Paths.get("."), ToolHelper.R8_ASSISTANT_LIB_JAR, Collections.singletonList("--help"));
@@ -160,6 +163,7 @@ public class R8AssistantCliTest extends TestBase {
 
   @Test
   public void testSuggestDiffAndQueryOnJar() throws Exception {
+    assumeTrue(ToolHelper.isTestingR8Lib());
     Path log = temp.newFile("log.jsonl").toPath();
     FileUtils.writeTextFile(
         log,

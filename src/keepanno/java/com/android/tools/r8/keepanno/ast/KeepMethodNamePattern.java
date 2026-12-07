@@ -3,19 +3,27 @@
 // BSD-style license that can be found in the LICENSE file.
 package com.android.tools.r8.keepanno.ast;
 
+import java.util.Objects;
+
 public class KeepMethodNamePattern {
 
   private static final String INIT_STRING = "<init>";
   private static final String CLINIT_STRING = "<clinit>";
   private static final KeepMethodNamePattern ANY =
-      new KeepMethodNamePattern(KeepStringPattern.any());
+      new KeepMethodNamePattern(KeepStringPattern.any(), true);
+  private static final KeepMethodNamePattern ANY_NON_INITIALIZER =
+      new KeepMethodNamePattern(KeepStringPattern.any(), false);
   private static final KeepMethodNamePattern INSTANCE_INIT =
-      new KeepMethodNamePattern(KeepStringPattern.exact(INIT_STRING));
+      new KeepMethodNamePattern(KeepStringPattern.exact(INIT_STRING), true);
   private static final KeepMethodNamePattern CLASS_INIT =
-      new KeepMethodNamePattern(KeepStringPattern.exact(CLINIT_STRING));
+      new KeepMethodNamePattern(KeepStringPattern.exact(CLINIT_STRING), true);
 
   public static KeepMethodNamePattern any() {
     return KeepMethodNamePattern.ANY;
+  }
+
+  public static KeepMethodNamePattern anyNonInitializer() {
+    return KeepMethodNamePattern.ANY_NON_INITIALIZER;
   }
 
   public static KeepMethodNamePattern instanceInitializer() {
@@ -43,14 +51,16 @@ public class KeepMethodNamePattern {
         return KeepMethodNamePattern.CLASS_INIT;
       }
     }
-    return new KeepMethodNamePattern(pattern);
+    return new KeepMethodNamePattern(pattern, true);
   }
 
   private final KeepStringPattern pattern;
+  private final boolean allowInitializers;
 
-  private KeepMethodNamePattern(KeepStringPattern pattern) {
+  private KeepMethodNamePattern(KeepStringPattern pattern, boolean allowInitializers) {
     assert pattern != null;
     this.pattern = pattern;
+    this.allowInitializers = allowInitializers;
   }
 
   public KeepStringPattern asStringPattern() {
@@ -66,21 +76,29 @@ public class KeepMethodNamePattern {
       return false;
     }
     KeepMethodNamePattern that = (KeepMethodNamePattern) o;
-    return pattern.equals(that.pattern);
+    return allowInitializers == that.allowInitializers && pattern.equals(that.pattern);
   }
 
   @Override
   public int hashCode() {
-    return pattern.hashCode();
+    return Objects.hash(pattern, allowInitializers);
   }
 
   @Override
   public String toString() {
-    return pattern.toString();
+    return isAnyNonInitializer() ? "!initializer:*" : pattern.toString();
   }
 
   public boolean isAny() {
     return ANY == this;
+  }
+
+  public boolean isAnyNonInitializer() {
+    return ANY_NON_INITIALIZER == this;
+  }
+
+  public boolean allowsInitializers() {
+    return allowInitializers;
   }
 
   public boolean isClassInitializer() {

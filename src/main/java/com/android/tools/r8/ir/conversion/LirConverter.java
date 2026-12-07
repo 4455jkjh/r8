@@ -37,12 +37,10 @@ import com.android.tools.r8.ir.optimize.ConstantCanonicalizer;
 import com.android.tools.r8.ir.optimize.DeadCodeRemover;
 import com.android.tools.r8.lightir.IR2LirConverter;
 import com.android.tools.r8.lightir.LirCode;
-import com.android.tools.r8.lightir.LirStrategy;
 import com.android.tools.r8.naming.IdentifierNameStringMarker;
 import com.android.tools.r8.naming.RecordInvokeDynamicInvokeCustomRewriter;
 import com.android.tools.r8.optimize.MemberRebindingIdentityLens;
 import com.android.tools.r8.partial.R8PartialSubCompilationConfiguration.R8PartialR8SubCompilationConfiguration;
-import com.android.tools.r8.profile.rewriting.ProfileCollectionAdditions;
 import com.android.tools.r8.shaking.AppInfoWithLiveness;
 import com.android.tools.r8.synthesis.SyntheticItems.GlobalSyntheticsStrategy;
 import com.android.tools.r8.utils.InternalOptions;
@@ -55,7 +53,6 @@ import com.android.tools.r8.utils.timing.Timing;
 import com.android.tools.r8.verticalclassmerging.IncompleteVerticalClassMergerBridgeCode;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.ExecutorService;
-import java.util.function.Consumer;
 import java.util.function.Predicate;
 
 public class LirConverter {
@@ -107,12 +104,9 @@ public class LirConverter {
 
                 codeRewriterPassCollection.run(
                     code, null, null, Timing.empty(), null, appView.options());
-                LirCode<Integer> lirCode =
+                LirCode lirCode =
                     IR2LirConverter.translate(
-                        code,
-                        BytecodeMetadataProvider.empty(),
-                        LirStrategy.getDefaultStrategy().getEncodingStrategy(),
-                        appView.options());
+                        code, BytecodeMetadataProvider.empty(), appView.options());
                 method.setCode(lirCode, appView);
               });
         },
@@ -176,15 +170,13 @@ public class LirConverter {
       throws ExecutionException {
     LensCodeRewriterUtils rewriterUtils = new LensCodeRewriterUtils(appView, true);
     ThreadUtils.processItems(
-        (Consumer<ProgramMethod> consumer) -> {
-          for (DexProgramClass clazz : appView.appInfo().classes()) {
+        appView.appInfo().classes(),
+        clazz ->
             clazz.forEachProgramMethodMatching(
-                m -> m.hasCode() && m.getCode().isLirCode() && needsRewriting.test(m), consumer);
-          }
-        },
-        method ->
-            rewriteLirMethodWithLens(
-                method, appView, appView.graphLens(), rewriterUtils, Timing.empty()),
+                m -> m.hasCode() && m.getCode().isLirCode() && needsRewriting.test(m),
+                method ->
+                    rewriteLirMethodWithLens(
+                        method, appView, appView.graphLens(), rewriterUtils, Timing.empty())),
         appView.options().getThreadingModule(),
         executorService);
 
@@ -198,8 +190,8 @@ public class LirConverter {
       GraphLens graphLens,
       LensCodeRewriterUtils rewriterUtils,
       Timing timing) {
-    LirCode<Integer> lirCode = method.getDefinition().getCode().asLirCode();
-    LirCode<Integer> rewrittenLirCode =
+    LirCode lirCode = method.getDefinition().getCode().asLirCode();
+    LirCode rewrittenLirCode =
         lirCode.rewriteWithLens(method, appView, graphLens, rewriterUtils, timing);
     if (ObjectUtils.notIdentical(lirCode, rewrittenLirCode)) {
       method.setCode(rewrittenLirCode, appView);
@@ -218,15 +210,13 @@ public class LirConverter {
     assert verifyLirOnly(appView);
     appView.testing().exitLirSupportedPhase();
     DeadCodeRemover deadCodeRemover = new DeadCodeRemover(appView);
-    ProfileCollectionAdditions profileCollectionAdditions =
-        ProfileCollectionAdditions.create(appView);
     timing.begin(appView.options().isGeneratingClassFiles() ? "LIR->IR->CF" : "LIR->IR->DEX");
     CodeRewriterPassCollection codeRewriterPassCollection =
         CodeRewriterPassCollection.createFromNullable(
             AdaptClassStringsRewriter.create(appView),
             new AssumeRemover(appView),
             new ConstResourceNumberRemover(appView),
-            new StoreStoreFenceToInvokeRewriter(appView, profileCollectionAdditions),
+            new StoreStoreFenceToInvokeRewriter(appView),
             new OriginalFieldWitnessRemover(appView),
             // Must run before DexItemBasedConstStringRemover.
             new StringSwitchRemover(appView),
@@ -250,7 +240,6 @@ public class LirConverter {
         appView.options().getThreadingModule(),
         executorService);
     timing.end();
-    profileCollectionAdditions.commit(appView);
     // Clear the reference type cache after conversion to reduce memory pressure.
     appView.getTypeElementFactory().clearTypeElementsCache();
     // At this point all code has been mapped according to the graph lens.

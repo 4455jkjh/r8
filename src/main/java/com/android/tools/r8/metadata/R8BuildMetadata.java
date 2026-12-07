@@ -96,38 +96,26 @@ public interface R8BuildMetadata {
   R8OptionsMetadata getOptionsMetadata();
 
   /**
-   * @return null if baseline profile rewriting is disabled.
+   * Returns baseline profile rewriting metadata, or null if baseline profile rewriting is disabled.
    */
   R8BaselineProfileRewritingMetadata getBaselineProfileRewritingMetadata();
 
-  /**
-   * @return null if not compiling to dex.
-   */
+  /** Returns DEX files metadata, or null if not compiling to dex. */
   List<R8DexFileMetadata> getDexFilesMetadata();
 
-  /**
-   * @return null if not using feature splits.
-   */
+  /** Returns feature splits metadata, or null if not using feature splits. */
   R8FeatureSplitsMetadata getFeatureSplitsMetadata();
 
-  /**
-   * @return null if not using partial compilation.
-   */
+  /** Returns partial compilation metadata, or null if not using partial compilation. */
   R8PartialCompilationMetadata getPartialCompilationMetadata();
 
-  /**
-   * @return null if resource optimization is disabled.
-   */
+  /** Returns resource optimization metadata, or null if resource optimization is disabled. */
   R8ResourceOptimizationMetadata getResourceOptimizationMetadata();
 
-  /**
-   * @return null if startup optimization is disabled.
-   */
+  /** Returns startup optimization metadata, or null if startup optimization is disabled. */
   R8StartupOptimizationMetadata getStartupOptizationOptions();
 
-  /**
-   * @return null if there is no stats metadata.
-   */
+  /** Returns stats metadata, or null if there is no stats metadata. */
   R8StatsMetadata getStatsMetadata();
 
   String getVersion();

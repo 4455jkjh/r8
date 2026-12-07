@@ -40,6 +40,7 @@ import com.android.tools.r8.ir.analysis.value.SingleConstValue;
 import com.android.tools.r8.ir.code.BasicBlock;
 import com.android.tools.r8.ir.code.ConstClass;
 import com.android.tools.r8.ir.code.IRCode;
+import com.android.tools.r8.ir.code.InstancePut;
 import com.android.tools.r8.ir.code.Instruction;
 import com.android.tools.r8.ir.code.InstructionListIterator;
 import com.android.tools.r8.ir.code.InvokeDirect;
@@ -524,6 +525,32 @@ class EnumUnboxingTreeFixer implements ProgramClassFixer {
               appView.appInfo().resolveField(rewrittenField).getSingleProgramField();
           if (programField != null && isPrunedAfterEnumUnboxing(programField, enumData)) {
             instructionIterator.removeOrReplaceByDebugLocalRead();
+          }
+        } else if (instruction.isInstancePut()) {
+          InstancePut instancePut = instruction.asInstancePut();
+          DexField rewrittenField = appView.graphLens().lookupField(instancePut.getField());
+          if (!enumDataMap.isAssignableTo(rewrittenField.getHolderType(), unboxedEnum.getType())) {
+            continue;
+          }
+
+          ProgramField programField =
+              appView.appInfo().resolveField(rewrittenField).getSingleProgramField();
+          if (programField != null && isPrunedAfterEnumUnboxing(programField, enumData)) {
+            assert instancePut
+                .object()
+                .getAliasedValue()
+                .isDefinedByInstructionSatisfying(
+                    def -> def.isNewUnboxedEnumInstance() || def.isNewInstance());
+            instructionIterator.removeOrReplaceByDebugLocalRead();
+          }
+        } else if (instruction.isStoreStoreFence()) {
+          Value value = instruction.getFirstOperand();
+          if (value.getType().isClassType()) {
+            DexType rewrittenType =
+                appView.graphLens().lookupType(value.getType().asClassType().getClassType());
+            if (enumDataMap.isAssignableTo(rewrittenType, unboxedEnum.getType())) {
+              instructionIterator.removeOrReplaceByDebugLocalRead();
+            }
           }
         }
       }

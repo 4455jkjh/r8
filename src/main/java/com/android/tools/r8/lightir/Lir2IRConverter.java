@@ -4,6 +4,7 @@
 package com.android.tools.r8.lightir;
 
 import com.android.tools.r8.graph.AppView;
+import com.android.tools.r8.graph.DebugLocalInfo;
 import com.android.tools.r8.graph.DexCallSite;
 import com.android.tools.r8.graph.DexField;
 import com.android.tools.r8.graph.DexMethod;
@@ -86,6 +87,7 @@ import com.android.tools.r8.ir.code.Or;
 import com.android.tools.r8.ir.code.OriginalFieldWitnessInstruction;
 import com.android.tools.r8.ir.code.OutlineMarker;
 import com.android.tools.r8.ir.code.Phi;
+import com.android.tools.r8.ir.code.Phi.RegisterReadType;
 import com.android.tools.r8.ir.code.Position;
 import com.android.tools.r8.ir.code.RecordFieldValues;
 import com.android.tools.r8.ir.code.Rem;
@@ -133,21 +135,21 @@ public class Lir2IRConverter {
 
   private Lir2IRConverter() {}
 
-  public static <EV> IRCode translate(
+  public static IRCode translate(
       ProgramMethod method,
-      LirCode<EV> lirCode,
-      LirDecodingStrategy<Value, EV> strategy,
+      LirCode lirCode,
+      NumberGenerator valueNumberGenerator,
       AppView<?> appView,
       Position callerPosition,
       RewrittenPrototypeDescription protoChanges,
       MutableMethodConversionOptions conversionOptions) {
-    Parser<EV> parser =
-        new Parser<>(
+    Parser parser =
+        new Parser(
             lirCode,
             method.getReference(),
             method.getDefinition().isD8R8Synthesized(),
             appView,
-            strategy,
+            valueNumberGenerator,
             callerPosition,
             protoChanges);
     parser.parseArguments(method);
@@ -195,14 +197,16 @@ public class Lir2IRConverter {
    * When building IR the structured LIR parser is used to obtain the decoded operand indexes. The
    * below parser subclass handles translation of indexes to SSA values.
    */
-  private static class Parser<EV> extends LirParsedInstructionCallback<EV> {
+  private static class Parser extends LirParsedInstructionCallback {
 
     private static final int ENTRY_BLOCK_INDEX = -1;
 
     private final AppView<?> appView;
-    private final LirCode<EV> code;
+    private final LirCode code;
     private final DexMethod method;
-    private final LirDecodingStrategy<Value, EV> strategy;
+    private final boolean useValueIndex;
+    private final NumberGenerator valueNumberGenerator;
+    private final Value[] values;
     private final NumberGenerator basicBlockNumberGenerator = new NumberGenerator();
     private final RewrittenPrototypeDescription protoChanges;
 
@@ -221,18 +225,26 @@ public class Lir2IRConverter {
     private final boolean buildForInlining;
 
     Parser(
-        LirCode<EV> code,
+        LirCode code,
         DexMethod method,
         boolean isD8R8Synthesized,
         AppView<?> appView,
-        LirDecodingStrategy<Value, EV> strategy,
+        NumberGenerator valueNumberGenerator,
         Position callerPosition,
         RewrittenPrototypeDescription protoChanges) {
       super(code);
+      assert valueNumberGenerator != null;
       this.appView = appView;
       this.code = code;
       this.method = method;
-      this.strategy = strategy;
+      this.useValueIndex = valueNumberGenerator.peek() == 0;
+      this.valueNumberGenerator = valueNumberGenerator;
+      this.values = new Value[code.getArgumentCount() + code.getInstructionCount()];
+      if (useValueIndex) {
+        for (int i = 0; i < values.length; i++) {
+          valueNumberGenerator.next();
+        }
+      }
       this.protoChanges = protoChanges;
       assert protoChanges != null;
       if (callerPosition == null) {
@@ -386,7 +398,7 @@ public class Lir2IRConverter {
           method,
           entryPosition,
           blockList,
-          strategy.getValueNumberGenerator(),
+          valueNumberGenerator,
           basicBlockNumberGenerator,
           irMetadata,
           conversionOptions);
@@ -402,16 +414,52 @@ public class Lir2IRConverter {
           });
     }
 
-    Value getValue(EV encodedValue) {
-      return strategy.getValue(encodedValue, code.getStrategyInfo());
+    int getValueNumber(int encodedValueIndex) {
+      if (useValueIndex) {
+        assert encodedValueIndex < valueNumberGenerator.peek();
+        return encodedValueIndex;
+      }
+      return valueNumberGenerator.next();
     }
 
-    List<Value> getValues(List<EV> indices) {
+    Value getFreshUnusedValue(TypeElement type) {
+      return new Value(valueNumberGenerator.next(), type, null);
+    }
+
+    Value getValue(int index) {
+      Value value = values[index];
+      if (value == null) {
+        value = new Value(getValueNumber(index), TypeElement.getBottom(), null);
+        values[index] = value;
+      }
+      return value;
+    }
+
+    List<Value> getValues(IntList indices) {
       List<Value> arguments = new ArrayList<>(indices.size());
       for (int i = 0; i < indices.size(); i++) {
-        arguments.add(getValue(indices.get(i)));
+        arguments.add(getValue(indices.getInt(i)));
       }
       return arguments;
+    }
+
+    @SuppressWarnings("ReferenceEquality")
+    Value getValueDefinitionForInstructionIndex(int index, TypeElement type) {
+      DebugLocalInfo localInfo = code.getDebugLocalInfo(index);
+      Value value = values[index];
+      if (value == null) {
+        value = new Value(getValueNumber(index), type, localInfo);
+        values[index] = value;
+      } else {
+        value.setType(type);
+        if (localInfo != null) {
+          if (!value.hasLocalInfo()) {
+            value.setLocalInfo(localInfo);
+          }
+          assert localInfo == value.getLocalInfo();
+        }
+      }
+      return value;
     }
 
     int toInstructionIndexInIR(int lirIndex) {
@@ -424,34 +472,30 @@ public class Lir2IRConverter {
 
     Value getOutValueForNextInstruction(TypeElement type) {
       int valueIndex = toInstructionIndexInIR(peekNextInstructionIndex());
-      return strategy.getValueDefinitionForInstructionIndex(
-          valueIndex, type, code::getDebugLocalInfo);
+      return getValueDefinitionForInstructionIndex(valueIndex, type);
     }
 
     Phi getPhiForNextInstructionAndAdvanceState(TypeElement type) {
-      int instructionIndex = peekNextInstructionIndex();
-      int valueIndex = toInstructionIndexInIR(instructionIndex);
+      int valueIndex = toInstructionIndexInIR(peekNextInstructionIndex());
+      // TODO(b/225838009): The phi constructor implicitly adds to the block, so we need to ensure
+      //  the block. However, we must grab the index above. Find a way to clean this up so it is
+      //  uniform with instructions.
+      advanceInstructionState();
+      // Creating the phi implicitly adds it to currentBlock.
+      DebugLocalInfo localInfo = code.getDebugLocalInfo(valueIndex);
       Phi phi =
-          strategy.getPhiDefinitionForInstructionIndex(
-              valueIndex,
-              blockIndex -> getBasicBlockOrEnsureCurrentBlock(blockIndex, instructionIndex),
-              type,
-              code::getDebugLocalInfo,
-              code.getStrategyInfo());
-      ensureCurrentPosition();
-      ++nextInstructionIndex;
-      return phi;
-    }
-
-    private BasicBlock getBasicBlockOrEnsureCurrentBlock(int index, int currentInstructionIndex) {
-      // If the index is at current or past it ensure the block.
-      if (index >= currentInstructionIndex) {
-        ensureCurrentBlock();
-        return currentBlock;
+          new Phi(
+              getValueNumber(valueIndex), currentBlock, type, localInfo, RegisterReadType.NORMAL);
+      Value value = values[valueIndex];
+      if (value != null) {
+        // A fake ssa value has already been created, replace the users by the actual phi.
+        // TODO(b/225838009): We could consider encoding the value type as a bit in the value index
+        //  and avoid the overhead of replacing users at phi-definition time.
+        assert !value.isPhi();
+        value.replaceUsers(phi);
       }
-      // Otherwise we assume the index is an exact block index for an existing block.
-      assert blocks.containsKey(index);
-      return getBasicBlock(index);
+      values[valueIndex] = phi;
+      return phi;
     }
 
     private void advanceInstructionState() {
@@ -468,7 +512,7 @@ public class Lir2IRConverter {
       int[] debugEndIndices = code.getDebugLocalEnds(index);
       if (debugEndIndices != null) {
         for (int encodedDebugEndIndex : debugEndIndices) {
-          EV debugEndIndex = code.decodeValueIndex(encodedDebugEndIndex, index);
+          int debugEndIndex = code.decodeValueIndex(encodedDebugEndIndex, index);
           Value debugValue = getValue(debugEndIndex);
           debugValue.addDebugLocalEnd(instruction);
         }
@@ -480,17 +524,14 @@ public class Lir2IRConverter {
       Nullability nullability =
           receiverCouldBeNull ? Nullability.maybeNull() : Nullability.definitelyNotNull();
       TypeElement typeElement = type.toTypeElement(appView, nullability);
-      Value dest =
-          strategy.getValueDefinitionForInstructionIndex(0, typeElement, code::getDebugLocalInfo);
+      Value dest = getValueDefinitionForInstructionIndex(0, typeElement);
       Argument argument = internalAddArgument(dest, false);
       argument.outValue().markAsThis();
     }
 
     private void addNonThisArgument(DexType type, int index) {
       TypeElement typeElement = type.toTypeElement(appView);
-      Value dest =
-          strategy.getValueDefinitionForInstructionIndex(
-              index, typeElement, code::getDebugLocalInfo);
+      Value dest = getValueDefinitionForInstructionIndex(index, typeElement);
       internalAddArgument(dest, type.isBooleanType());
     }
 
@@ -499,7 +540,7 @@ public class Lir2IRConverter {
       // indexes.
       TypeElement typeElement =
           type.isReferenceType() ? TypeElement.getNull() : type.toTypeElement(appView);
-      Value dest = strategy.getFreshUnusedValue(typeElement);
+      Value dest = getFreshUnusedValue(typeElement);
       internalAddArgument(dest, false);
     }
 
@@ -559,81 +600,81 @@ public class Lir2IRConverter {
     }
 
     @Override
-    public void onAdd(NumericType type, EV leftValueIndex, EV rightValueIndex) {
+    public void onAdd(NumericType type, int leftValueIndex, int rightValueIndex) {
       Value dest = getOutValueForNextInstruction(valueTypeElement(type));
       addInstruction(
           Add.createNonNormalized(type, dest, getValue(leftValueIndex), getValue(rightValueIndex)));
     }
 
     @Override
-    public void onSub(NumericType type, EV leftValueIndex, EV rightValueIndex) {
+    public void onSub(NumericType type, int leftValueIndex, int rightValueIndex) {
       Value dest = getOutValueForNextInstruction(valueTypeElement(type));
       addInstruction(new Sub(type, dest, getValue(leftValueIndex), getValue(rightValueIndex)));
     }
 
     @Override
-    public void onMul(NumericType type, EV leftValueIndex, EV rightValueIndex) {
+    public void onMul(NumericType type, int leftValueIndex, int rightValueIndex) {
       Value dest = getOutValueForNextInstruction(valueTypeElement(type));
       addInstruction(
           Mul.createNonNormalized(type, dest, getValue(leftValueIndex), getValue(rightValueIndex)));
     }
 
     @Override
-    public void onDiv(NumericType type, EV leftValueIndex, EV rightValueIndex) {
+    public void onDiv(NumericType type, int leftValueIndex, int rightValueIndex) {
       Value dest = getOutValueForNextInstruction(valueTypeElement(type));
       addInstruction(new Div(type, dest, getValue(leftValueIndex), getValue(rightValueIndex)));
     }
 
     @Override
-    public void onRem(NumericType type, EV leftValueIndex, EV rightValueIndex) {
+    public void onRem(NumericType type, int leftValueIndex, int rightValueIndex) {
       Value dest = getOutValueForNextInstruction(valueTypeElement(type));
       addInstruction(new Rem(type, dest, getValue(leftValueIndex), getValue(rightValueIndex)));
     }
 
     @Override
-    public void onNeg(NumericType type, EV value) {
+    public void onNeg(NumericType type, int value) {
       Value dest = getOutValueForNextInstruction(valueTypeElement(type));
       addInstruction(new Neg(type, dest, getValue(value)));
     }
 
     @Override
-    public void onNot(NumericType type, EV value) {
+    public void onNot(NumericType type, int value) {
       Value dest = getOutValueForNextInstruction(valueTypeElement(type));
       addInstruction(new Not(type, dest, getValue(value)));
     }
 
     @Override
-    public void onShl(NumericType type, EV left, EV right) {
+    public void onShl(NumericType type, int left, int right) {
       Value dest = getOutValueForNextInstruction(valueTypeElement(type));
       addInstruction(new Shl(type, dest, getValue(left), getValue(right)));
     }
 
     @Override
-    public void onShr(NumericType type, EV left, EV right) {
+    public void onShr(NumericType type, int left, int right) {
       Value dest = getOutValueForNextInstruction(valueTypeElement(type));
       addInstruction(new Shr(type, dest, getValue(left), getValue(right)));
     }
 
     @Override
-    public void onUshr(NumericType type, EV left, EV right) {
+    public void onUshr(NumericType type, int left, int right) {
       Value dest = getOutValueForNextInstruction(valueTypeElement(type));
       addInstruction(new Ushr(type, dest, getValue(left), getValue(right)));
     }
 
     @Override
-    public void onAnd(NumericType type, EV left, EV right) {
+    public void onAnd(NumericType type, int left, int right) {
       Value dest = getOutValueForNextInstruction(valueTypeElement(type));
       addInstruction(And.createNonNormalized(type, dest, getValue(left), getValue(right)));
     }
 
     @Override
-    public void onOr(NumericType type, EV left, EV right) {
+    public void onOr(NumericType type, int left, int right) {
       Value dest = getOutValueForNextInstruction(valueTypeElement(type));
       addInstruction(Or.createNonNormalized(type, dest, getValue(left), getValue(right)));
     }
 
     @Override
-    public void onXor(NumericType type, EV left, EV right) {
+    public void onXor(NumericType type, int left, int right) {
       Value dest = getOutValueForNextInstruction(valueTypeElement(type));
       addInstruction(Xor.createNonNormalized(type, dest, getValue(left), getValue(right)));
     }
@@ -682,7 +723,7 @@ public class Lir2IRConverter {
     }
 
     @Override
-    public void onNumberConversion(NumberConversionType type, EV value) {
+    public void onNumberConversion(NumberConversionType type, int value) {
       Value dest =
           getOutValueForNextInstruction(
               type.getTo().toDexType(appView.dexItemFactory()).toTypeElement(appView));
@@ -690,7 +731,7 @@ public class Lir2IRConverter {
     }
 
     @Override
-    public void onIf(IfType ifKind, int blockIndex, EV valueIndex) {
+    public void onIf(IfType ifKind, int blockIndex, int valueIndex) {
       BasicBlock targetBlock = getBasicBlock(blockIndex);
       Value value = getValue(valueIndex);
       addInstruction(new If(ifKind, value));
@@ -700,7 +741,7 @@ public class Lir2IRConverter {
     }
 
     @Override
-    public void onIfCmp(IfType ifKind, int blockIndex, EV leftValueIndex, EV rightValueIndex) {
+    public void onIfCmp(IfType ifKind, int blockIndex, int leftValueIndex, int rightValueIndex) {
       BasicBlock targetBlock = getBasicBlock(blockIndex);
       Value leftValue = getValue(leftValueIndex);
       Value rightValue = getValue(rightValueIndex);
@@ -725,7 +766,7 @@ public class Lir2IRConverter {
     }
 
     @Override
-    public void onIntSwitch(EV value, IntSwitchPayload payload) {
+    public void onIntSwitch(int value, IntSwitchPayload payload) {
       // keys is the 'value' -> 'target index' mapping.
       int[] keys = payload.keys;
       addSwitchInstruction(
@@ -735,7 +776,7 @@ public class Lir2IRConverter {
     }
 
     @Override
-    public void onStringSwitch(EV value, StringSwitchPayload payload) {
+    public void onStringSwitch(int value, StringSwitchPayload payload) {
       int size = payload.keys.length;
       DexString[] keys = new DexString[size];
       for (int i = 0; i < size; i++) {
@@ -778,7 +819,7 @@ public class Lir2IRConverter {
     }
 
     @Override
-    public void onInvokeDirect(DexMethod target, List<EV> arguments, boolean isInterface) {
+    public void onInvokeDirect(DexMethod target, IntList arguments, boolean isInterface) {
       Value dest = getInvokeInstructionOutputValue(target);
       List<Value> ssaArgumentValues = getValues(arguments);
       InvokeDirect instruction = new InvokeDirect(target, dest, ssaArgumentValues, isInterface);
@@ -786,7 +827,7 @@ public class Lir2IRConverter {
     }
 
     @Override
-    public void onInvokeSuper(DexMethod method, List<EV> arguments, boolean isInterface) {
+    public void onInvokeSuper(DexMethod method, IntList arguments, boolean isInterface) {
       Value dest = getInvokeInstructionOutputValue(method);
       List<Value> ssaArgumentValues = getValues(arguments);
       InvokeSuper instruction = new InvokeSuper(method, dest, ssaArgumentValues, isInterface);
@@ -794,7 +835,7 @@ public class Lir2IRConverter {
     }
 
     @Override
-    public void onInvokeVirtual(DexMethod target, List<EV> arguments) {
+    public void onInvokeVirtual(DexMethod target, IntList arguments) {
       Value dest = getInvokeInstructionOutputValue(target);
       List<Value> ssaArgumentValues = getValues(arguments);
       InvokeVirtual instruction = new InvokeVirtual(target, dest, ssaArgumentValues);
@@ -802,7 +843,7 @@ public class Lir2IRConverter {
     }
 
     @Override
-    public void onInvokeStatic(DexMethod target, List<EV> arguments, boolean isInterface) {
+    public void onInvokeStatic(DexMethod target, IntList arguments, boolean isInterface) {
       Value dest = getInvokeInstructionOutputValue(target);
       List<Value> ssaArgumentValues = getValues(arguments);
       InvokeStatic instruction = new InvokeStatic(target, dest, ssaArgumentValues, isInterface);
@@ -810,7 +851,7 @@ public class Lir2IRConverter {
     }
 
     @Override
-    public void onInvokeInterface(DexMethod target, List<EV> arguments) {
+    public void onInvokeInterface(DexMethod target, IntList arguments) {
       Value dest = getInvokeInstructionOutputValue(target);
       List<Value> ssaArgumentValues = getValues(arguments);
       InvokeInterface instruction = new InvokeInterface(target, dest, ssaArgumentValues);
@@ -818,7 +859,7 @@ public class Lir2IRConverter {
     }
 
     @Override
-    public void onInvokeCustom(DexCallSite callSite, List<EV> arguments) {
+    public void onInvokeCustom(DexCallSite callSite, IntList arguments) {
       // The actual type of invoke custom may have multiple interface types. Defer type to widening.
       Value dest = getOutValueForNextInstruction(TypeElement.getBottom());
       List<Value> ssaArgumentValues = getValues(arguments);
@@ -827,7 +868,7 @@ public class Lir2IRConverter {
     }
 
     @Override
-    public void onInvokePolymorphic(DexMethod target, DexProto proto, List<EV> arguments) {
+    public void onInvokePolymorphic(DexMethod target, DexProto proto, IntList arguments) {
       Value dest = getInvokeInstructionOutputValue(proto);
       List<Value> ssaArgumentValues = getValues(arguments);
       InvokePolymorphic instruction = new InvokePolymorphic(target, proto, dest, ssaArgumentValues);
@@ -859,29 +900,29 @@ public class Lir2IRConverter {
     }
 
     @Override
-    public void onStaticPut(DexField field, EV value) {
+    public void onStaticPut(DexField field, int value) {
       addInstruction(new StaticPut(getValue(value), field));
     }
 
     @Override
-    public void onStoreStoreFence(EV value) {
+    public void onStoreStoreFence(int value) {
       addInstruction(new StoreStoreFence(getValue(value)));
     }
 
     @Override
-    public void onInstanceGet(DexField field, EV object) {
+    public void onInstanceGet(DexField field, int object) {
       Value dest = getOutValueForNextInstruction(field.getTypeElement(appView));
       addInstruction(new InstanceGet(dest, getValue(object), field));
     }
 
     @Override
-    public void onInstancePut(DexField field, EV object, EV value) {
+    public void onInstancePut(DexField field, int object, int value) {
       addInstruction(
           InstancePut.createPotentiallyInvalid(field, getValue(object), getValue(value)));
     }
 
     @Override
-    public void onNewArrayEmpty(DexType type, EV size) {
+    public void onNewArrayEmpty(DexType type, int size) {
       Value dest =
           getOutValueForNextInstruction(
               type.toTypeElement(appView, Nullability.definitelyNotNull()));
@@ -889,13 +930,13 @@ public class Lir2IRConverter {
     }
 
     @Override
-    public void onThrow(EV exception) {
+    public void onThrow(int exception) {
       addInstruction(new Throw(getValue(exception)));
       closeCurrentBlock();
     }
 
     @Override
-    public void onOutlineMarker(Outline outline, List<EV> arguments) {
+    public void onOutlineMarker(Outline outline, IntList arguments) {
       addInstruction(new OutlineMarker(outline, getValues(arguments)));
     }
 
@@ -906,7 +947,7 @@ public class Lir2IRConverter {
     }
 
     @Override
-    public void onReturn(EV value) {
+    public void onReturn(int value) {
       if (protoChanges.hasBeenChangedToReturnVoid()) {
         onReturnVoid();
       } else {
@@ -916,40 +957,40 @@ public class Lir2IRConverter {
     }
 
     @Override
-    public void onArrayLength(EV arrayValueIndex) {
+    public void onArrayLength(int arrayValueIndex) {
       Value dest = getOutValueForNextInstruction(TypeElement.getInt());
       Value arrayValue = getValue(arrayValueIndex);
       addInstruction(new ArrayLength(dest, arrayValue));
     }
 
     @Override
-    public void onAssumeIntRange(EV value, int minInclusive, int maxInclusive) {
+    public void onAssumeIntRange(int value, int minInclusive, int maxInclusive) {
       Value src = getValue(value);
       Value dest = getOutValueForNextInstruction(TypeElement.getInt());
       addInstruction(new AssumeIntRange(dest, src, minInclusive, maxInclusive));
     }
 
     @Override
-    public void onAssumeNonNull(EV value) {
+    public void onAssumeNonNull(int value) {
       Value src = getValue(value);
       Value dest = getOutValueForNextInstruction(TypeElement.getBottom());
       addInstruction(new Assume(DynamicType.definitelyNotNull(), dest, src));
     }
 
     @Override
-    public void onCheckCast(DexType type, EV value, boolean ignoreCompatRules) {
+    public void onCheckCast(DexType type, int value, boolean ignoreCompatRules) {
       Value dest = getOutValueForNextInstruction(type.toTypeElement(appView, Nullability.bottom()));
       addInstruction(new CheckCast(dest, getValue(value), type, ignoreCompatRules));
     }
 
     @Override
-    public void onSafeCheckCast(DexType type, EV value) {
+    public void onSafeCheckCast(DexType type, int value) {
       Value dest = getOutValueForNextInstruction(type.toTypeElement(appView, Nullability.bottom()));
       addInstruction(new SafeCheckCast(dest, getValue(value), type));
     }
 
     @Override
-    public void onInstanceOf(DexType type, EV value) {
+    public void onInstanceOf(DexType type, int value) {
       Value dest = getOutValueForNextInstruction(TypeElement.getInt());
       addInstruction(new InstanceOf(dest, getValue(value), type));
     }
@@ -960,12 +1001,12 @@ public class Lir2IRConverter {
     }
 
     @Override
-    public void onPhi(List<EV> operands) {
+    public void onPhi(IntList operands) {
       // The type of the phi is determined by its operands during type widening.
       Phi phi = getPhiForNextInstructionAndAdvanceState(TypeElement.getBottom());
       List<Value> values = new ArrayList<>(operands.size());
       for (int i = 0; i < operands.size(); i++) {
-        values.add(getValue(operands.get(i)));
+        values.add(getValue(operands.getInt(i)));
       }
       phi.addOperands(values, false);
     }
@@ -979,7 +1020,7 @@ public class Lir2IRConverter {
     }
 
     @Override
-    public void onDebugLocalWrite(EV srcIndex) {
+    public void onDebugLocalWrite(int srcIndex) {
       // The type is dependent on the source so type widening will determine it.
       Value dest = getOutValueForNextInstruction(TypeElement.getBottom());
       addInstruction(new DebugLocalWrite(dest, getValue(srcIndex)));
@@ -991,7 +1032,7 @@ public class Lir2IRConverter {
     }
 
     @Override
-    public void onInvokeMultiNewArray(DexType type, List<EV> arguments) {
+    public void onInvokeMultiNewArray(DexType type, IntList arguments) {
       Value dest =
           getOutValueForNextInstruction(
               type.toTypeElement(appView, Nullability.definitelyNotNull()));
@@ -999,7 +1040,7 @@ public class Lir2IRConverter {
     }
 
     @Override
-    public void onNewArrayFilled(DexType type, List<EV> arguments) {
+    public void onNewArrayFilled(DexType type, IntList arguments) {
       Value dest =
           getOutValueForNextInstruction(
               type.toTypeElement(appView, Nullability.definitelyNotNull()));
@@ -1007,12 +1048,12 @@ public class Lir2IRConverter {
     }
 
     @Override
-    public void onNewArrayFilledData(int elementWidth, long size, short[] data, EV src) {
+    public void onNewArrayFilledData(int elementWidth, long size, short[] data, int src) {
       addInstruction(new NewArrayFilledData(getValue(src), elementWidth, size, data));
     }
 
     @Override
-    public void onCmpInstruction(int opcode, EV leftIndex, EV rightIndex) {
+    public void onCmpInstruction(int opcode, int leftIndex, int rightIndex) {
       NumericType type;
       Bias bias;
       switch (opcode) {
@@ -1046,17 +1087,17 @@ public class Lir2IRConverter {
     }
 
     @Override
-    public void onMonitorEnter(EV value) {
+    public void onMonitorEnter(int value) {
       addInstruction(new Monitor(MonitorType.ENTER, getValue(value)));
     }
 
     @Override
-    public void onMonitorExit(EV value) {
+    public void onMonitorExit(int value) {
       addInstruction(new Monitor(MonitorType.EXIT, getValue(value)));
     }
 
     @Override
-    public void onArrayGet(MemberType type, EV array, EV index) {
+    public void onArrayGet(MemberType type, int array, int index) {
       TypeElement typeElement;
       if (type.isObject()) {
         // The actual object type must be computed from its array value.
@@ -1072,7 +1113,7 @@ public class Lir2IRConverter {
     }
 
     @Override
-    public void onArrayPut(MemberType type, EV array, EV index, EV value) {
+    public void onArrayPut(MemberType type, int array, int index, int value) {
       addInstruction(
           ArrayPut.createWithoutVerification(
               type, getValue(array), getValue(index), getValue(value)));
@@ -1092,7 +1133,7 @@ public class Lir2IRConverter {
     }
 
     @Override
-    public void onRecordFieldValues(DexField[] fields, List<EV> values) {
+    public void onRecordFieldValues(DexField[] fields, IntList values) {
       TypeElement typeElement =
           TypeElement.fromDexType(
               appView.dexItemFactory().objectArrayType, Nullability.definitelyNotNull(), appView);
@@ -1101,7 +1142,7 @@ public class Lir2IRConverter {
     }
 
     @Override
-    public void onOriginalFieldWitness(OriginalFieldWitness witness, EV value) {
+    public void onOriginalFieldWitness(OriginalFieldWitness witness, int value) {
       // The instruction is a move and its type must be computed as that of its source value.
       Value dest = getOutValueForNextInstruction(TypeElement.getBottom());
       addInstruction(new OriginalFieldWitnessInstruction(witness, dest, getValue(value)));
@@ -1109,7 +1150,7 @@ public class Lir2IRConverter {
 
     @Override
     public void onStringConcat(
-        DexType[] argTypes, List<DexString> argConstants, List<EV> arguments) {
+        DexType[] argTypes, List<DexString> argConstants, IntList arguments) {
       Value dest =
           getOutValueForNextInstruction(
               TypeElement.stringClassType(appView, Nullability.definitelyNotNull()));

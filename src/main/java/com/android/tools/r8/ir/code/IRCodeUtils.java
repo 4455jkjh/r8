@@ -42,7 +42,7 @@ public class IRCodeUtils {
   }
 
   /**
-   * Finds the single assignment to the fields in {@param fields} in {@param code}. Note that this
+   * Finds the single assignment to the fields in {@code fields} in {@code code}. Note that this
    * does not guarantee that the assignments found dominate all the normal exits.
    */
   public static ProgramFieldMap<StaticPut> findUniqueStaticPuts(

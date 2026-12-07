@@ -33,6 +33,7 @@ import com.android.tools.r8.ir.code.NumberConversionType;
 import com.android.tools.r8.ir.code.NumericType;
 import com.android.tools.r8.ir.code.Position;
 import com.android.tools.r8.ir.code.Position.SyntheticPosition;
+import com.android.tools.r8.ir.code.Value;
 import com.android.tools.r8.ir.code.ValueType;
 import com.android.tools.r8.ir.optimize.outliner.bottomup.Outline;
 import com.android.tools.r8.lightir.LirCode.DebugLocalInfoTable;
@@ -59,14 +60,12 @@ import it.unimi.dsi.fastutil.objects.Reference2IntMap;
 import it.unimi.dsi.fastutil.objects.Reference2IntOpenHashMap;
 import java.util.ArrayList;
 import java.util.Collections;
-import java.util.HashMap;
 import java.util.Iterator;
 import java.util.List;
-import java.util.Map;
 import java.util.Set;
 
 /** Builder for constructing LIR code from IR. */
-public class LirBuilder<V, EV> {
+public class LirBuilder {
   private static final int FLOAT_0 = IntUtils.encodeFloat(0);
   private static final int FLOAT_1 = IntUtils.encodeFloat(1);
   private static final int FLOAT_2 = IntUtils.encodeFloat(2);
@@ -82,7 +81,8 @@ public class LirBuilder<V, EV> {
   private int argumentCount = 0;
   private int instructionCount = 0;
 
-  private final LirEncodingStrategy<V, EV> strategy;
+  private final Reference2IntMap<Value> values = new Reference2IntOpenHashMap<>();
+  private final Reference2IntMap<BasicBlock> blocks = new Reference2IntOpenHashMap<>();
 
   private BytecodeInstructionMetadata currentMetadata;
   private Int2ReferenceMap<BytecodeInstructionMetadata> metadataMap;
@@ -93,8 +93,8 @@ public class LirBuilder<V, EV> {
   private final Int2ReferenceMap<CatchHandlers<Integer>> tryCatchRanges =
       new Int2ReferenceOpenHashMap<>();
 
-  // Mapping from SSA value definition to the local name index in the constant pool.
-  private final Map<EV, DebugLocalInfo> debugLocals = new HashMap<>();
+  // Mapping from SSA value definition to the local info.
+  private final Int2ReferenceMap<DebugLocalInfo> debugLocals = new Int2ReferenceOpenHashMap<>();
   // Mapping from instruction to the end usage of SSA values with debug local info.
   private final Int2ReferenceMap<int[]> debugLocalEnds = new Int2ReferenceOpenHashMap<>();
 
@@ -387,16 +387,11 @@ public class LirBuilder<V, EV> {
     }
   }
 
-  public LirBuilder(
-      DexMethod method,
-      boolean isD8R8Synthesized,
-      LirEncodingStrategy<V, EV> strategy,
-      InternalOptions options) {
+  public LirBuilder(DexMethod method, boolean isD8R8Synthesized, InternalOptions options) {
     useDexEstimationStrategy = options.isGeneratingDex();
     factory = options.dexItemFactory();
     constants = new Reference2IntOpenHashMap<>();
     positionTable = new ArrayList<>();
-    this.strategy = strategy;
     currentPosition =
         SyntheticPosition.builder()
             .setLine(0)
@@ -429,19 +424,19 @@ public class LirBuilder<V, EV> {
     tryCatchRanges.put(blockIndex, handlers);
   }
 
-  public LirBuilder<V, EV> prepareForBytecodeInstructionMetadata(int expectedSize) {
+  public LirBuilder prepareForBytecodeInstructionMetadata(int expectedSize) {
     if (expectedSize > 0) {
       metadataMap = new Int2ReferenceOpenHashMap<>(expectedSize);
     }
     return this;
   }
 
-  public LirBuilder<V, EV> setCurrentMetadata(BytecodeInstructionMetadata metadata) {
+  public LirBuilder setCurrentMetadata(BytecodeInstructionMetadata metadata) {
     currentMetadata = metadata;
     return this;
   }
 
-  public LirBuilder<V, EV> setCurrentPosition(Position position) {
+  public LirBuilder setCurrentPosition(Position position) {
     assert position != null;
     if (!position.isNone()) {
       currentPosition = position;
@@ -502,13 +497,32 @@ public class LirBuilder<V, EV> {
     ByteUtils.writeEncodedInt(index, writer::writeOperand);
   }
 
-  private EV getEncodedValue(V value) {
-    return strategy.getEncodedValue(value);
+  public void defineBlock(BasicBlock block, int index) {
+    assert !blocks.containsKey(block);
+    blocks.put(block, index);
   }
 
-  private int getEncodedValueIndex(EV value, int referencingInstructionIndex) {
+  public int getBlockIndex(BasicBlock block) {
+    assert blocks.containsKey(block);
+    return blocks.getInt(block);
+  }
+
+  public void defineValue(Value value, int index) {
+    values.put(value, index);
+  }
+
+  public boolean verifyValueIndex(Value value, int expectedIndex) {
+    assert expectedIndex == values.getInt(value);
+    return true;
+  }
+
+  private int getEncodedValue(Value value) {
+    return values.getInt(value);
+  }
+
+  private int getEncodedValueIndex(int value, int referencingInstructionIndex) {
     int referencingValueIndex = referencingInstructionIndex + argumentCount;
-    return strategy.getEncodedValueIndexForReference(value, referencingValueIndex);
+    return LirCode.encodeValueIndex(value, referencingValueIndex);
   }
 
   private int encodedValueIndexSize(int encodedValueIndex) {
@@ -519,10 +533,6 @@ public class LirBuilder<V, EV> {
     ByteUtils.writeEncodedInt(encodedValueIndex, writer::writeOperand);
   }
 
-  private int getBlockIndex(BasicBlock block) {
-    return strategy.getBlockIndex(block);
-  }
-
   private int blockIndexSize(int index) {
     return ByteUtils.intEncodingSize(index);
   }
@@ -531,26 +541,26 @@ public class LirBuilder<V, EV> {
     ByteUtils.writeEncodedInt(index, writer::writeOperand);
   }
 
-  public LirBuilder<V, EV> setDebugValue(DebugLocalInfo debugInfo, EV valueIndex) {
+  public LirBuilder setDebugValue(DebugLocalInfo debugInfo, int valueIndex) {
     DebugLocalInfo old = debugLocals.put(valueIndex, debugInfo);
     assert old == null;
     return this;
   }
 
-  public LirBuilder<V, EV> setDebugLocalEnds(int instructionValueIndex, Set<V> endValues) {
+  public LirBuilder setDebugLocalEnds(int instructionValueIndex, Set<Value> endValues) {
     int size = endValues.size();
     int[] indices = new int[size];
-    Iterator<V> iterator = endValues.iterator();
+    Iterator<Value> iterator = endValues.iterator();
     for (int i = 0; i < size; i++) {
-      EV value = getEncodedValue(iterator.next());
+      int value = getEncodedValue(iterator.next());
       // The index is already the value index (it has been offset by argument count).
-      indices[i] = strategy.getEncodedValueIndexForReference(value, instructionValueIndex);
+      indices[i] = LirCode.encodeValueIndex(value, instructionValueIndex);
     }
     debugLocalEnds.put(instructionValueIndex, indices);
     return this;
   }
 
-  public LirBuilder<V, EV> addArgument(int index, boolean knownToBeBoolean) {
+  public LirBuilder addArgument(int index, boolean knownToBeBoolean) {
     // Arguments are implicitly given by method descriptor and not an actual instruction.
     assert argumentCount == index;
     argumentCount++;
@@ -570,35 +580,35 @@ public class LirBuilder<V, EV> {
     return instructionCount++;
   }
 
-  private LirBuilder<V, EV> addNoOperandInstruction(int opcode) {
+  private LirBuilder addNoOperandInstruction(int opcode) {
     advanceInstructionState();
     writer.writeOneByteInstruction(opcode);
     return this;
   }
 
-  private LirBuilder<V, EV> addOneItemInstruction(int opcode, LirConstant item) {
+  private LirBuilder addOneItemInstruction(int opcode, LirConstant item) {
     return addInstructionTemplate(opcode, Collections.singletonList(item), Collections.emptyList());
   }
 
-  private LirBuilder<V, EV> addOneValueInstruction(int opcode, V value) {
+  private LirBuilder addOneValueInstruction(int opcode, Value value) {
     return addInstructionTemplate(
         opcode, Collections.emptyList(), Collections.singletonList(value));
   }
 
-  private LirBuilder<V, EV> addTwoValueInstruction(int opcode, V leftValue, V rightValue) {
+  private LirBuilder addTwoValueInstruction(int opcode, Value leftValue, Value rightValue) {
     return addInstructionTemplate(
         opcode, Collections.emptyList(), ImmutableList.of(leftValue, rightValue));
   }
 
-  private LirBuilder<V, EV> addInstructionTemplate(
-      int opcode, List<LirConstant> items, List<V> values) {
+  private LirBuilder addInstructionTemplate(
+      int opcode, List<LirConstant> items, List<Value> values) {
     int instructionIndex = advanceInstructionState();
     int operandSize = 0;
     for (LirConstant item : items) {
       operandSize += constantIndexSize(item);
     }
     for (int i = 0; i < values.size(); i++) {
-      EV value = getEncodedValue(values.get(i));
+      int value = getEncodedValue(values.get(i));
       int encodedValueIndex = getEncodedValueIndex(value, instructionIndex);
       operandSize += encodedValueIndexSize(encodedValueIndex);
     }
@@ -608,18 +618,18 @@ public class LirBuilder<V, EV> {
     }
     for (int i = 0; i < values.size(); i++) {
       // TODO(b/225838009): Consider backpatching operand size to avoid recomputing value indexes.
-      EV value = getEncodedValue(values.get(i));
+      int value = getEncodedValue(values.get(i));
       int encodedValueIndex = getEncodedValueIndex(value, instructionIndex);
       writeEncodedValueIndex(encodedValueIndex);
     }
     return this;
   }
 
-  public LirBuilder<V, EV> addConstNull() {
+  public LirBuilder addConstNull() {
     return addNoOperandInstruction(LirOpcodes.ACONST_NULL);
   }
 
-  public LirBuilder<V, EV> addConstInt(int value) {
+  public LirBuilder addConstInt(int value) {
     if (-1 <= value && value <= 5) {
       addNoOperandInstruction(LirOpcodes.ICONST_0 + value);
     } else {
@@ -630,7 +640,7 @@ public class LirBuilder<V, EV> {
     return this;
   }
 
-  public LirBuilder<V, EV> addConstFloat(int value) {
+  public LirBuilder addConstFloat(int value) {
     if (value == FLOAT_0) {
       return addNoOperandInstruction(LirOpcodes.FCONST_0);
     }
@@ -646,7 +656,7 @@ public class LirBuilder<V, EV> {
     return this;
   }
 
-  public LirBuilder<V, EV> addConstLong(long value) {
+  public LirBuilder addConstLong(long value) {
     if (value == 0) {
       return addNoOperandInstruction(LirOpcodes.LCONST_0);
     }
@@ -659,7 +669,7 @@ public class LirBuilder<V, EV> {
     return this;
   }
 
-  public LirBuilder<V, EV> addConstDouble(long value) {
+  public LirBuilder addConstDouble(long value) {
     if (value == DOUBLE_0) {
       return addNoOperandInstruction(LirOpcodes.DCONST_0);
     }
@@ -672,7 +682,7 @@ public class LirBuilder<V, EV> {
     return this;
   }
 
-  public LirBuilder<V, EV> addConstNumber(ValueType type, long value) {
+  public LirBuilder addConstNumber(ValueType type, long value) {
     switch (type) {
       case OBJECT:
         return addConstNull();
@@ -689,31 +699,31 @@ public class LirBuilder<V, EV> {
     }
   }
 
-  public LirBuilder<V, EV> addResourceConstNumber(int value) {
+  public LirBuilder addResourceConstNumber(int value) {
     advanceInstructionState();
     writer.writeInstruction(LirOpcodes.RESOURCENUMBER, ByteUtils.intEncodingSize(value));
     ByteUtils.writeEncodedInt(value, writer::writeOperand);
     return this;
   }
 
-  public LirBuilder<V, EV> addConstString(DexString string) {
+  public LirBuilder addConstString(DexString string) {
     return addOneItemInstruction(LirOpcodes.LDC, string);
   }
 
-  public LirBuilder<V, EV> addConstClass(DexType type, boolean ignoreCompatRules) {
+  public LirBuilder addConstClass(DexType type, boolean ignoreCompatRules) {
     int opcode = ignoreCompatRules ? LirOpcodes.CONSTCLASS_IGNORE_COMPAT : LirOpcodes.LDC;
     return addOneItemInstruction(opcode, type);
   }
 
-  public LirBuilder<V, EV> addConstMethodHandle(DexMethodHandle methodHandle) {
+  public LirBuilder addConstMethodHandle(DexMethodHandle methodHandle) {
     return addOneItemInstruction(LirOpcodes.LDC, methodHandle);
   }
 
-  public LirBuilder<V, EV> addConstMethodType(DexProto methodType) {
+  public LirBuilder addConstMethodType(DexProto methodType) {
     return addOneItemInstruction(LirOpcodes.LDC, methodType);
   }
 
-  public LirBuilder<V, EV> addNeg(NumericType type, V value) {
+  public LirBuilder addNeg(NumericType type, Value value) {
     int opcode;
     switch (type) {
       case BYTE:
@@ -737,7 +747,7 @@ public class LirBuilder<V, EV> {
     return addOneValueInstruction(opcode, value);
   }
 
-  public LirBuilder<V, EV> addNot(NumericType type, V value) {
+  public LirBuilder addNot(NumericType type, Value value) {
     int opcode;
     switch (type) {
       case BYTE:
@@ -755,7 +765,7 @@ public class LirBuilder<V, EV> {
     return addOneValueInstruction(opcode, value);
   }
 
-  public LirBuilder<V, EV> addDiv(NumericType type, V leftValue, V rightValue) {
+  public LirBuilder addDiv(NumericType type, Value leftValue, Value rightValue) {
     int opcode;
     switch (type) {
       case BYTE:
@@ -788,13 +798,13 @@ public class LirBuilder<V, EV> {
         opcode, Collections.emptyList(), ImmutableList.of(leftValue, rightValue));
   }
 
-  public LirBuilder<V, EV> addArrayLength(V array) {
+  public LirBuilder addArrayLength(Value array) {
     return addOneValueInstruction(LirOpcodes.ARRAYLENGTH, array);
   }
 
-  public LirBuilder<V, EV> addAssumeIntRange(V value, int minInclusive, int maxInclusive) {
+  public LirBuilder addAssumeIntRange(Value value, int minInclusive, int maxInclusive) {
     int instructionIndex = advanceInstructionState();
-    EV encodedValue = getEncodedValue(value);
+    int encodedValue = getEncodedValue(value);
     int encodedValueIndex = getEncodedValueIndex(encodedValue, instructionIndex);
     int operandSize =
         encodedValueIndexSize(encodedValueIndex)
@@ -807,115 +817,111 @@ public class LirBuilder<V, EV> {
     return this;
   }
 
-  public LirBuilder<V, EV> addAssumeNonNull(V value) {
+  public LirBuilder addAssumeNonNull(Value value) {
     return addOneValueInstruction(LirOpcodes.ASSUMENONNULL, value);
   }
 
-  public LirBuilder<V, EV> addCheckCast(DexType type, V value, boolean ignoreCompatRules) {
+  public LirBuilder addCheckCast(DexType type, Value value, boolean ignoreCompatRules) {
     int opcode = ignoreCompatRules ? LirOpcodes.CHECKCAST_IGNORE_COMPAT : LirOpcodes.CHECKCAST;
     return addInstructionTemplate(
         opcode, Collections.singletonList(type), Collections.singletonList(value));
   }
 
-  public LirBuilder<V, EV> addSafeCheckCast(DexType type, V value) {
+  public LirBuilder addSafeCheckCast(DexType type, Value value) {
     return addInstructionTemplate(
         LirOpcodes.CHECKCAST_SAFE,
         Collections.singletonList(type),
         Collections.singletonList(value));
   }
 
-  public LirBuilder<V, EV> addInstanceOf(DexType type, V value) {
+  public LirBuilder addInstanceOf(DexType type, Value value) {
     return addInstructionTemplate(
         LirOpcodes.INSTANCEOF, Collections.singletonList(type), Collections.singletonList(value));
   }
 
-  public LirBuilder<V, EV> addStaticGet(DexField field) {
+  public LirBuilder addStaticGet(DexField field) {
     return addOneItemInstruction(LirOpcodes.GETSTATIC, field);
   }
 
-  public LirBuilder<V, EV> addStaticPut(DexField field, V value) {
+  public LirBuilder addStaticPut(DexField field, Value value) {
     return addInstructionTemplate(
         LirOpcodes.PUTSTATIC, Collections.singletonList(field), ImmutableList.of(value));
   }
 
-  public LirBuilder<V, EV> addInstanceGet(DexField field, V object) {
+  public LirBuilder addInstanceGet(DexField field, Value object) {
     return addInstructionTemplate(
         LirOpcodes.GETFIELD, Collections.singletonList(field), Collections.singletonList(object));
   }
 
-  public LirBuilder<V, EV> addInstancePut(DexField field, V object, V value) {
+  public LirBuilder addInstancePut(DexField field, Value object, Value value) {
     return addInstructionTemplate(
         LirOpcodes.PUTFIELD, Collections.singletonList(field), ImmutableList.of(object, value));
   }
 
-  public LirBuilder<V, EV> addInvokeInstruction(int opcode, DexMethod method, List<V> arguments) {
+  public LirBuilder addInvokeInstruction(int opcode, DexMethod method, List<Value> arguments) {
     return addInstructionTemplate(opcode, Collections.singletonList(method), arguments);
   }
 
-  public LirBuilder<V, EV> addInvokeInstruction(
-      int opcode, DexCallSite callSite, List<V> arguments) {
+  public LirBuilder addInvokeInstruction(int opcode, DexCallSite callSite, List<Value> arguments) {
     return addInstructionTemplate(opcode, Collections.singletonList(callSite), arguments);
   }
 
-  public LirBuilder<V, EV> addInvokeDirect(
-      DexMethod method, List<V> arguments, boolean isInterface) {
+  public LirBuilder addInvokeDirect(DexMethod method, List<Value> arguments, boolean isInterface) {
     int opcode = isInterface ? LirOpcodes.INVOKEDIRECT_ITF : LirOpcodes.INVOKEDIRECT;
     return addInvokeInstruction(opcode, method, arguments);
   }
 
-  public LirBuilder<V, EV> addInvokeSuper(
-      DexMethod method, List<V> arguments, boolean isInterface) {
+  public LirBuilder addInvokeSuper(DexMethod method, List<Value> arguments, boolean isInterface) {
     int opcode = isInterface ? LirOpcodes.INVOKESUPER_ITF : LirOpcodes.INVOKESUPER;
     return addInvokeInstruction(opcode, method, arguments);
   }
 
-  public LirBuilder<V, EV> addInvokeVirtual(DexMethod method, List<V> arguments) {
+  public LirBuilder addInvokeVirtual(DexMethod method, List<Value> arguments) {
     return addInvokeInstruction(LirOpcodes.INVOKEVIRTUAL, method, arguments);
   }
 
-  public LirBuilder<V, EV> addInvokeStatic(
-      DexMethod method, List<V> arguments, boolean isInterface) {
+  public LirBuilder addInvokeStatic(DexMethod method, List<Value> arguments, boolean isInterface) {
     int opcode = isInterface ? LirOpcodes.INVOKESTATIC_ITF : LirOpcodes.INVOKESTATIC;
     return addInvokeInstruction(opcode, method, arguments);
   }
 
-  public LirBuilder<V, EV> addInvokeInterface(DexMethod method, List<V> arguments) {
+  public LirBuilder addInvokeInterface(DexMethod method, List<Value> arguments) {
     return addInvokeInstruction(LirOpcodes.INVOKEINTERFACE, method, arguments);
   }
 
-  public LirBuilder<V, EV> addInvokeCustom(DexCallSite callSite, List<V> arguments) {
+  public LirBuilder addInvokeCustom(DexCallSite callSite, List<Value> arguments) {
     return addInvokeInstruction(LirOpcodes.INVOKEDYNAMIC, callSite, arguments);
   }
 
-  public LirBuilder<V, EV> addInvokePolymorphic(
-      DexMethod invokedMethod, DexProto proto, List<V> arguments) {
+  public LirBuilder addInvokePolymorphic(
+      DexMethod invokedMethod, DexProto proto, List<Value> arguments) {
     return addInstructionTemplate(
         LirOpcodes.INVOKEPOLYMORPHIC, ImmutableList.of(invokedMethod, proto), arguments);
   }
 
-  public LirBuilder<V, EV> addNewInstance(DexType clazz) {
+  public LirBuilder addNewInstance(DexType clazz) {
     return addOneItemInstruction(LirOpcodes.NEW, clazz);
   }
 
-  public LirBuilder<V, EV> addThrow(V exception) {
+  public LirBuilder addThrow(Value exception) {
     return addOneValueInstruction(LirOpcodes.ATHROW, exception);
   }
 
-  public LirBuilder<V, EV> addOutlineMarker(Outline outline, List<V> arguments) {
+  public LirBuilder addOutlineMarker(Outline outline, List<Value> arguments) {
     return addInstructionTemplate(
         LirOpcodes.OUTLINEMARKER, Collections.singletonList(outline), arguments);
   }
 
-  public LirBuilder<V, EV> addReturn(V value) {
+  public LirBuilder addReturn(Value value) {
     return addOneValueInstruction(LirOpcodes.ARETURN, value);
   }
 
-  public LirBuilder<V, EV> addReturnVoid() {
+  public LirBuilder addReturnVoid() {
     return addNoOperandInstruction(LirOpcodes.RETURN);
   }
 
   @SuppressWarnings("ReferenceEquality")
-  public LirBuilder<V, EV> addDebugPosition(Position position) {
+  public LirBuilder addDebugPosition(Position position) {
     assert currentPosition == position;
     return addNoOperandInstruction(LirOpcodes.DEBUGPOS);
   }
@@ -924,7 +930,7 @@ public class LirBuilder<V, EV> {
     addNoOperandInstruction(LirOpcodes.FALLTHROUGH);
   }
 
-  public LirBuilder<V, EV> addGoto(BasicBlock target) {
+  public LirBuilder addGoto(BasicBlock target) {
     int targetIndex = getBlockIndex(target);
     int operandSize = blockIndexSize(targetIndex);
     advanceInstructionState();
@@ -933,8 +939,8 @@ public class LirBuilder<V, EV> {
     return this;
   }
 
-  public LirBuilder<V, EV> addIntSwitch(
-      V value,
+  public LirBuilder addIntSwitch(
+      Value value,
       int[] keys,
       Int2ReferenceSortedMap<BasicBlock> keyToTargetMap,
       BasicBlock fallthroughBlock) {
@@ -945,7 +951,7 @@ public class LirBuilder<V, EV> {
     return addIntSwitch(value, keys, targets);
   }
 
-  public LirBuilder<V, EV> addIntSwitch(V value, int[] keys, int[] targets) {
+  public LirBuilder addIntSwitch(Value value, int[] keys, int[] targets) {
     IntSwitchPayload payload = new IntSwitchPayload(keys, targets);
     return addInstructionTemplate(
         LirOpcodes.TABLESWITCH,
@@ -953,8 +959,8 @@ public class LirBuilder<V, EV> {
         Collections.singletonList(value));
   }
 
-  public LirBuilder<V, EV> addStringSwitch(
-      V value, DexString[] keys, BasicBlock[] targetsBlocks, BasicBlock fallthroughBlock) {
+  public LirBuilder addStringSwitch(
+      Value value, DexString[] keys, BasicBlock[] targetsBlocks, BasicBlock fallthroughBlock) {
     int size = keys.length;
     assert targetsBlocks.length == size;
     int[] keyIndices = new int[size];
@@ -970,16 +976,15 @@ public class LirBuilder<V, EV> {
         Collections.singletonList(value));
   }
 
-  public LirBuilder<V, EV> addStringConcat(
-      DexType[] argTypes, List<DexString> argConstants, List<V> arguments) {
+  public LirBuilder addStringConcat(
+      DexType[] argTypes, List<DexString> argConstants, List<Value> arguments) {
     return addInstructionTemplate(
         LirOpcodes.STRINGCONCAT,
         Collections.singletonList(new StringConcatPayload(argTypes, argConstants)),
         arguments);
   }
 
-  public LirBuilder<V, EV> addIf(
-      IfType ifKind, ValueType valueType, V value, BasicBlock trueTarget) {
+  public LirBuilder addIf(IfType ifKind, ValueType valueType, Value value, BasicBlock trueTarget) {
     int opcode;
     switch (ifKind) {
       case EQ:
@@ -1013,8 +1018,8 @@ public class LirBuilder<V, EV> {
     return this;
   }
 
-  public LirBuilder<V, EV> addIfCmp(
-      IfType ifKind, ValueType valueType, List<V> inValues, BasicBlock trueTarget) {
+  public LirBuilder addIfCmp(
+      IfType ifKind, ValueType valueType, List<Value> inValues, BasicBlock trueTarget) {
     int opcode;
     switch (ifKind) {
       case EQ:
@@ -1053,31 +1058,31 @@ public class LirBuilder<V, EV> {
     return this;
   }
 
-  public LirBuilder<V, EV> addMoveException(DexType exceptionType) {
+  public LirBuilder addMoveException(DexType exceptionType) {
     return addOneItemInstruction(LirOpcodes.MOVEEXCEPTION, exceptionType);
   }
 
-  public LirBuilder<V, EV> addPhi(List<V> operands) {
+  public LirBuilder addPhi(List<Value> operands) {
     return addInstructionTemplate(LirOpcodes.PHI, Collections.emptyList(), operands);
   }
 
-  public LirBuilder<V, EV> addDebugLocalWrite(V src) {
+  public LirBuilder addDebugLocalWrite(Value src) {
     return addOneValueInstruction(LirOpcodes.DEBUGLOCALWRITE, src);
   }
 
-  public LirBuilder<V, EV> addDebugLocalRead() {
+  public LirBuilder addDebugLocalRead() {
     return addNoOperandInstruction(LirOpcodes.DEBUGLOCALREAD);
   }
 
-  public LirCode<EV> build() {
+  public LirCode build() {
     int constantsCount = constants.size();
     LirConstant[] constantTable = new LirConstant[constantsCount];
     constants.forEach((item, index) -> constantTable[index] = item);
-    DebugLocalInfoTable<EV> debugTable =
-        debugLocals.isEmpty() ? null : new DebugLocalInfoTable<>(debugLocals, debugLocalEnds);
+    DebugLocalInfoTable debugTable =
+        debugLocals.isEmpty() ? null : new DebugLocalInfoTable(debugLocals, debugLocalEnds);
     TryCatchTable tryCatchTable =
         tryCatchRanges.isEmpty() ? null : new TryCatchTable(tryCatchRanges);
-    return new LirCode<>(
+    return new LirCode(
         constantTable,
         positionTable.toArray(new PositionEntry[positionTable.size()]),
         argumentCount,
@@ -1085,7 +1090,6 @@ public class LirBuilder<V, EV> {
         instructionCount,
         tryCatchTable,
         debugTable,
-        strategy.getStrategyInfo(),
         useDexEstimationStrategy,
         metadataMap);
   }
@@ -1103,12 +1107,12 @@ public class LirBuilder<V, EV> {
     }
   }
 
-  public LirBuilder<V, EV> addCmp(NumericType type, Bias bias, V leftValue, V rightValue) {
+  public LirBuilder addCmp(NumericType type, Bias bias, Value leftValue, Value rightValue) {
     return addTwoValueInstruction(getCmpOpcode(type, bias), leftValue, rightValue);
   }
 
-  public LirBuilder<V, EV> addArithmeticBinop(
-      CfArithmeticBinop.Opcode binop, NumericType type, V leftValue, V rightValue) {
+  public LirBuilder addArithmeticBinop(
+      CfArithmeticBinop.Opcode binop, NumericType type, Value leftValue, Value rightValue) {
     // The LIR and CF opcodes are the same values, check that the two endpoints match.
     assert LirOpcodes.IADD == CfArithmeticBinop.getAsmOpcode(Opcode.Add, NumericType.INT);
     assert LirOpcodes.DREM == CfArithmeticBinop.getAsmOpcode(Opcode.Rem, NumericType.DOUBLE);
@@ -1116,8 +1120,8 @@ public class LirBuilder<V, EV> {
     return addTwoValueInstruction(opcode, leftValue, rightValue);
   }
 
-  public LirBuilder<V, EV> addLogicalBinop(
-      CfLogicalBinop.Opcode binop, NumericType type, V leftValue, V rightValue) {
+  public LirBuilder addLogicalBinop(
+      CfLogicalBinop.Opcode binop, NumericType type, Value leftValue, Value rightValue) {
     // The LIR and CF opcodes are the same values, check that the two endpoints match.
     assert LirOpcodes.ISHL
         == CfLogicalBinop.getAsmOpcode(CfLogicalBinop.Opcode.Shl, NumericType.INT);
@@ -1127,27 +1131,27 @@ public class LirBuilder<V, EV> {
     return addTwoValueInstruction(opcode, leftValue, rightValue);
   }
 
-  public LirBuilder<V, EV> addMonitor(MonitorType type, V value) {
+  public LirBuilder addMonitor(MonitorType type, Value value) {
     return addOneValueInstruction(
         type == MonitorType.ENTER ? LirOpcodes.MONITORENTER : LirOpcodes.MONITOREXIT, value);
   }
 
-  public LirBuilder<V, EV> addNewArrayEmpty(V size, DexType type) {
+  public LirBuilder addNewArrayEmpty(Value size, DexType type) {
     return addInstructionTemplate(
         LirOpcodes.NEWARRAY, Collections.singletonList(type), Collections.singletonList(size));
   }
 
-  public LirBuilder<V, EV> addInvokeMultiNewArray(DexType type, List<V> arguments) {
+  public LirBuilder addInvokeMultiNewArray(DexType type, List<Value> arguments) {
     return addInstructionTemplate(
         LirOpcodes.MULTIANEWARRAY, Collections.singletonList(type), arguments);
   }
 
-  public LirBuilder<V, EV> addNewArrayFilled(DexType type, List<V> arguments) {
+  public LirBuilder addNewArrayFilled(DexType type, List<Value> arguments) {
     return addInstructionTemplate(
         LirOpcodes.NEWARRAYFILLED, Collections.singletonList(type), arguments);
   }
 
-  public LirBuilder<V, EV> addNewArrayFilledData(int elementWidth, long size, short[] data, V src) {
+  public LirBuilder addNewArrayFilledData(int elementWidth, long size, short[] data, Value src) {
     FillArrayPayload payloadConstant = new FillArrayPayload(elementWidth, size, data);
     return addInstructionTemplate(
         LirOpcodes.NEWARRAYFILLEDDATA,
@@ -1155,14 +1159,14 @@ public class LirBuilder<V, EV> {
         Collections.singletonList(src));
   }
 
-  public LirBuilder<V, EV> addNumberConversion(NumberConversionType type, V value) {
+  public LirBuilder addNumberConversion(NumberConversionType type, Value value) {
     int opcode = type.getAsmOpcode();
     assert LirOpcodes.I2L <= opcode;
     assert opcode <= LirOpcodes.I2S;
     return addOneValueInstruction(opcode, value);
   }
 
-  public LirBuilder<V, EV> addArrayGet(MemberType memberType, V array, V index) {
+  public LirBuilder addArrayGet(MemberType memberType, Value array, Value index) {
     int opcode;
     switch (memberType) {
       case OBJECT:
@@ -1195,7 +1199,7 @@ public class LirBuilder<V, EV> {
     return addInstructionTemplate(opcode, Collections.emptyList(), ImmutableList.of(array, index));
   }
 
-  public LirBuilder<V, EV> addArrayPut(MemberType memberType, V array, V index, V value) {
+  public LirBuilder addArrayPut(MemberType memberType, Value array, Value index, Value value) {
     int opcode;
     switch (memberType) {
       case BOOLEAN_OR_BYTE:
@@ -1229,14 +1233,14 @@ public class LirBuilder<V, EV> {
         opcode, Collections.emptyList(), ImmutableList.of(array, index, value));
   }
 
-  public LirBuilder<V, EV> addDexItemBasedConstString(
+  public LirBuilder addDexItemBasedConstString(
       DexReference item, NameComputationInfo<?> nameComputationInfo) {
     NameComputationPayload payload = new NameComputationPayload(nameComputationInfo);
     return addInstructionTemplate(
         LirOpcodes.ITEMBASEDCONSTSTRING, ImmutableList.of(item, payload), Collections.emptyList());
   }
 
-  public LirBuilder<V, EV> addNewUnboxedEnumInstance(DexType clazz, int ordinal) {
+  public LirBuilder addNewUnboxedEnumInstance(DexType clazz, int ordinal) {
     advanceInstructionState();
     int operandSize = constantIndexSize(clazz) + ByteUtils.intEncodingSize(ordinal);
     writer.writeInstruction(LirOpcodes.NEWUNBOXEDENUMINSTANCE, operandSize);
@@ -1245,22 +1249,22 @@ public class LirBuilder<V, EV> {
     return this;
   }
 
-  public LirBuilder<V, EV> addInitClass(DexType clazz) {
+  public LirBuilder addInitClass(DexType clazz) {
     return addOneItemInstruction(LirOpcodes.INITCLASS, clazz);
   }
 
-  public LirBuilder<V, EV> addStoreStoreFence(V value) {
+  public LirBuilder addStoreStoreFence(Value value) {
     return addInstructionTemplate(
         LirOpcodes.STORESTOREFENCE, Collections.emptyList(), Collections.singletonList(value));
   }
 
-  public LirBuilder<V, EV> addRecordFieldValues(DexField[] fields, List<V> values) {
+  public LirBuilder addRecordFieldValues(DexField[] fields, List<Value> values) {
     RecordFieldValuesPayload payload = new RecordFieldValuesPayload(fields);
     return addInstructionTemplate(
         LirOpcodes.RECORDFIELDVALUES, Collections.singletonList(payload), values);
   }
 
-  public LirBuilder<V, EV> addOriginalFieldWitness(OriginalFieldWitness witness, V value) {
+  public LirBuilder addOriginalFieldWitness(OriginalFieldWitness witness, Value value) {
     return addInstructionTemplate(
         LirOpcodes.ORIGINALFIELDWITNESS,
         Collections.singletonList(witness),

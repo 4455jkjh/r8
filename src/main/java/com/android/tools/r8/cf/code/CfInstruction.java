@@ -429,8 +429,8 @@ public abstract class CfInstruction implements CfOrDexInstruction {
   }
 
   /**
-   * @return true if this instruction is {@link CfGoto}, {@link CfIf}, {@link CfIfCmp}, or {@link
-   *     CfSwitch}.
+   * Returns true if this instruction is {@link CfGoto}, {@link CfIf}, {@link CfIfCmp}, or {@link
+   * CfSwitch}.
    */
   public boolean isJumpWithNormalTarget() {
     return false;

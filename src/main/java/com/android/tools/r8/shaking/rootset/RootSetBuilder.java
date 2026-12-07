@@ -113,6 +113,7 @@ import com.android.tools.r8.shaking.assume.AssumeInfoCollection;
 import com.android.tools.r8.shaking.assume.AssumeMethodInfoCollection;
 import com.android.tools.r8.shaking.rules.ReferencedFromExcludedClassInR8PartialRule;
 import com.android.tools.r8.threading.TaskCollection;
+import com.android.tools.r8.utils.AndroidApiLevelUtils;
 import com.android.tools.r8.utils.InternalOptions;
 import com.android.tools.r8.utils.MethodSignatureEquivalence;
 import com.android.tools.r8.utils.OriginWithPosition;
@@ -166,7 +167,7 @@ public class RootSetBuilder {
   private final DependentMinimumKeepInfoCollection dependentMinimumKeepInfo =
       DependentMinimumKeepInfoCollection.createConcurrent();
   private final LinkedHashMap<DexReference, DexReference> reasonAsked = new LinkedHashMap<>();
-  private final Set<DexMethod> alwaysInline = new ReferenceOpenHashSet<>();
+  private final ReferenceOpenHashSet<DexMethod> alwaysInline = new ReferenceOpenHashSet<>();
   private final Set<DexMethod> reprocess = new ReferenceOpenHashSet<>();
   private final PredicateSet<DexType> alwaysClassInline = new PredicateSet<>();
   private final Map<DexType, Set<ProguardKeepRuleBase>> dependentKeepClassCompatRule =
@@ -1482,7 +1483,7 @@ public class RootSetBuilder {
     } else if (context instanceof ProguardAssumeNoSideEffectRule) {
       evaluateAssumeNoSideEffectsRule(item, (ProguardAssumeNoSideEffectRule) context, rule);
     } else if (context instanceof ProguardAssumeValuesRule) {
-      evaluateAssumeValuesRule(item, (ProguardAssumeValuesRule) context, rule);
+      evaluateAssumeValuesRule(item, context, rule);
     } else if (context instanceof WhyAreYouKeepingRule) {
       reasonAsked.computeIfAbsent(item.getReference(), i -> i);
       context.markAsUsed();
@@ -1799,6 +1800,11 @@ public class RootSetBuilder {
       AssumeInfo.Builder assumeInfo;
       if (member.isField()) {
         DexClassAndField field = member.asField();
+        if (options.isGeneratingDex()
+            && !AndroidApiLevelUtils.isApiSafeForReference(field, appView)) {
+          evaluateAssumeValuesRule(item, context, rule);
+          return;
+        }
         assumeInfo = assumeInfoCollectionBuilder.getOrCreateFieldInfo(field.getReference());
       } else {
         DexClassAndMethod method = member.asMethod();
@@ -1829,8 +1835,10 @@ public class RootSetBuilder {
   }
 
   private void evaluateAssumeValuesRule(
-      Definition item, ProguardAssumeValuesRule context, ProguardMemberRule rule) {
+      Definition item, ProguardConfigurationRule context, ProguardMemberRule rule) {
     assert assumeInfoCollectionBuilder != null;
+    assert context instanceof ProguardAssumeValuesRule
+        || context instanceof ProguardAssumeNoSideEffectRule;
     if (!item.isMember() || !rule.hasReturnValue()) {
       return;
     }

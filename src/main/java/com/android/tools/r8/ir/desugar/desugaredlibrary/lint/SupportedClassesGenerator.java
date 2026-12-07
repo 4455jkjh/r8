@@ -228,12 +228,12 @@ public class SupportedClassesGenerator {
                         + encodedMethod.getReference().toSourceString());
               }
               builder.annotateMethod(
-                  dexMethod, MethodAnnotation.createMissingInMinApi(androidApiLevel.asUnchecked()));
+                  dexMethod, MethodAnnotation.createMissingInMinApi(androidApiLevel));
               return;
             }
             if (androidApiLevel.isLessThan(computedApiLevel.asKnownApiLevel().getApiLevel())) {
               builder.annotateMethod(
-                  dexMethod, MethodAnnotation.createMissingInMinApi(androidApiLevel.asUnchecked()));
+                  dexMethod, MethodAnnotation.createMissingInMinApi(androidApiLevel));
             }
           });
 
@@ -263,13 +263,13 @@ public class SupportedClassesGenerator {
               if (androidApiLevel.isLessThan(computedApiLevel.asKnownApiLevel().getApiLevel())) {
                 builder.annotateField(
                     encodedField.getReference(),
-                    FieldAnnotation.createMissingInMinApi(androidApiLevel.asUnchecked()));
+                    FieldAnnotation.createMissingInMinApi(androidApiLevel));
               }
             } else {
               assert fieldResolutionResult.isFailedResolution();
               builder.annotateField(
                   encodedField.getReference(),
-                  FieldAnnotation.createMissingInMinApi(androidApiLevel.asUnchecked()));
+                  FieldAnnotation.createMissingInMinApi(androidApiLevel));
             }
           });
     }

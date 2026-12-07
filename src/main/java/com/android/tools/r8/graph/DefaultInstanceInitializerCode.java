@@ -36,8 +36,6 @@ import com.android.tools.r8.ir.conversion.MethodConversionOptions.MutableMethodC
 import com.android.tools.r8.ir.conversion.SyntheticStraightLineSourceCode;
 import com.android.tools.r8.lightir.LirBuilder;
 import com.android.tools.r8.lightir.LirCode;
-import com.android.tools.r8.lightir.LirEncodingStrategy;
-import com.android.tools.r8.lightir.LirStrategy;
 import com.android.tools.r8.naming.NamingLens;
 import com.android.tools.r8.utils.RetracerForCodePrinting;
 import com.android.tools.r8.utils.internal.IteratorUtils;
@@ -377,21 +375,16 @@ public class DefaultInstanceInitializerCode extends Code
     return new CfCode(method.getHolderType(), getMaxStack(), getMaxLocals(method), instructions);
   }
 
-  public LirCode<?> toLirCode(
+  public LirCode toLirCode(
       AppView<?> appView, ProgramMethod method, DexType supertype, Position position) {
     TypeElement receiverType =
         method.getHolder().getType().toTypeElement(appView, Nullability.definitelyNotNull());
     Value receiver = new Value(0, receiverType, null);
     DexMethod invokedMethod = appView.dexItemFactory().createInstanceInitializer(supertype);
-    LirEncodingStrategy<Value, Integer> strategy =
-        LirStrategy.getDefaultStrategy().getEncodingStrategy();
-    strategy.defineValue(receiver, 0);
-    LirBuilder<Value, Integer> builder =
+    LirBuilder builder =
         LirCode.builder(
-            method.getReference(),
-            method.getDefinition().isD8R8Synthesized(),
-            strategy,
-            appView.options());
+            method.getReference(), method.getDefinition().isD8R8Synthesized(), appView.options());
+    builder.defineValue(receiver, 0);
     if (position != null) {
       builder.setCurrentPosition(position);
     }

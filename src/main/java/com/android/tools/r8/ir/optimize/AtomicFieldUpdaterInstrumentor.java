@@ -583,7 +583,7 @@ public class AtomicFieldUpdaterInstrumentor {
       var newInstructions = createFieldWriteInstructions(ir, updaterFieldInfo);
       it.addAll(newInstructions);
     }
-    LirCode<Integer> newLir =
+    LirCode newLir =
         new IRToLirFinalizer(appView).finalizeCode(ir, BytecodeMetadataProvider.empty(), timing);
     classInitializer.setCode(newLir, appView);
   }

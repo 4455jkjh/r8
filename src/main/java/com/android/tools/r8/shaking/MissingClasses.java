@@ -340,7 +340,7 @@ public class MissingClasses {
       };
     }
 
-    /** Intentionally private, use {@link Builder#reportMissingClasses(AppView)}. */
+    /** Intentionally private, use {@link Builder#reportMissingClasses}. */
     private MissingClasses build() {
       // Return the new set of missing classes.
       //

@@ -77,6 +77,8 @@ public class CliParser<B> {
   }
 
   /**
+   * Registers a zero-argument option.
+   *
    * @param name must start with {@code --} and must be unique and non-overlapping
    * @param description must not contain line breaks, must end with {@code .}, and is automatically
    *     wrapped
@@ -89,6 +91,8 @@ public class CliParser<B> {
   }
 
   /**
+   * Registers a zero-argument option with a shorthand alias.
+   *
    * @param name must start with {@code --} and must be unique and non-overlapping
    * @param description must not contain line breaks, must end with {@code .}, and is automatically
    *     wrapped
@@ -104,6 +108,8 @@ public class CliParser<B> {
   }
 
   /**
+   * Registers a one-argument option.
+   *
    * @param name must start with {@code --} and must be unique and non-overlapping
    * @param paramLabel must be surrounded by {@code <} and {@code >}
    * @param description must not contain line breaks, must end with {@code .}, and is automatically
@@ -119,6 +125,8 @@ public class CliParser<B> {
   }
 
   /**
+   * Registers a one-argument option with a shorthand alias.
+   *
    * @param name must start with {@code --} and must be unique and non-overlapping
    * @param paramLabel must be surrounded by {@code <} and {@code >}
    * @param description must not contain line breaks, must end with {@code .}, and is automatically
@@ -140,6 +148,8 @@ public class CliParser<B> {
   }
 
   /**
+   * Registers a two-argument option.
+   *
    * @param name must start with {@code --} and must be unique and non-overlapping
    * @param paramLabel1 must be surrounded by {@code <} and {@code >}
    * @param paramLabel2 must be surrounded by {@code <} and {@code >}
@@ -161,6 +171,8 @@ public class CliParser<B> {
   }
 
   /**
+   * Registers a two-argument option with a shorthand alias.
+   *
    * @param name must start with {@code --} and must be unique and non-overlapping
    * @param paramLabel1 must be surrounded by {@code <} and {@code >}
    * @param paramLabel2 must be surrounded by {@code <} and {@code >}

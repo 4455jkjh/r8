@@ -135,10 +135,10 @@ public class DescriptorUtils {
   }
 
   /**
-   * Convert a Java type name to a descriptor string only if the given {@param typeName} is valid.
+   * Convert a Java type name to a descriptor string only if the given {@code typeName} is valid.
    *
    * @param typeName the java type name
-   * @return the descriptor string if {@param typeName} is valid or null otherwise
+   * @return the descriptor string if {@code typeName} is valid or null otherwise
    */
   public static String javaTypeToDescriptorIfValidJavaType(String typeName) {
     if (isValidJavaType(typeName)) {
@@ -179,7 +179,7 @@ public class DescriptorUtils {
   }
 
   /**
-   * Determine if the given {@param typeName} is a valid Java type name.
+   * Determine if the given {@code typeName} is a valid Java type name.
    *
    * @param typeName the Java type name
    * @return true if and only if the given type name is valid Java type name

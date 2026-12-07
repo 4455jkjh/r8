@@ -22,6 +22,7 @@ import com.android.tools.r8.utils.internal.collections.PredicateSet;
 import com.android.tools.r8.utils.timing.Timing;
 import com.google.common.collect.ImmutableList;
 import it.unimi.dsi.fastutil.ints.IntSets;
+import it.unimi.dsi.fastutil.objects.ReferenceOpenHashSet;
 import java.util.Collections;
 import java.util.List;
 import java.util.Set;
@@ -36,7 +37,7 @@ public class MainDexRootSet extends RootSet {
     super(
         dependentMinimumKeepInfo,
         reasonAsked,
-        Collections.emptySet(),
+        new ReferenceOpenHashSet<>(),
         Collections.emptySet(),
         PredicateSet.empty(),
         emptyMap(),

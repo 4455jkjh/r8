@@ -40,7 +40,7 @@ public class SafeCheckCast extends CheckCast {
   }
 
   @Override
-  public void buildLir(LirBuilder<Value, ?> builder) {
+  public void buildLir(LirBuilder builder) {
     builder.addSafeCheckCast(getType(), object());
   }
 

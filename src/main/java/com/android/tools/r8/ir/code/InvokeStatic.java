@@ -231,7 +231,7 @@ public class InvokeStatic extends InvokeMethod {
   }
 
   @Override
-  public void buildLir(LirBuilder<Value, ?> builder) {
+  public void buildLir(LirBuilder builder) {
     builder.addInvokeStatic(getInvokedMethod(), arguments(), isInterface);
   }
 

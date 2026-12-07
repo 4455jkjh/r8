@@ -37,6 +37,7 @@ import com.android.tools.r8.optimize.argumentpropagation.codescanner.InFlowCompa
 import com.android.tools.r8.optimize.argumentpropagation.codescanner.MethodState;
 import com.android.tools.r8.optimize.argumentpropagation.codescanner.MethodStateCollectionByReference;
 import com.android.tools.r8.optimize.argumentpropagation.codescanner.VirtualRootMethodsAnalysis;
+import com.android.tools.r8.optimize.argumentpropagation.codescanner.VirtualRootMethodsAnalysis.VirtualRootMethodsResult;
 import com.android.tools.r8.optimize.argumentpropagation.reprocessingcriteria.ArgumentPropagatorReprocessingCriteriaCollection;
 import com.android.tools.r8.optimize.argumentpropagation.unusedarguments.EffectivelyUnusedArgumentsAnalysis;
 import com.android.tools.r8.optimize.argumentpropagation.utils.ProgramClassesBidirectedGraph;
@@ -46,9 +47,11 @@ import com.android.tools.r8.utils.collections.DexMethodSignatureSet;
 import com.android.tools.r8.utils.collections.ProgramMethodSet;
 import com.android.tools.r8.utils.timing.Timing;
 import it.unimi.dsi.fastutil.objects.ReferenceOpenHashSet;
+import java.util.Collection;
 import java.util.IdentityHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ExecutionException;
@@ -183,31 +186,38 @@ public class ArgumentPropagator implements ReprocessingOptimization {
       List<Set<DexProgramClass>> stronglyConnectedProgramClasses =
           new ProgramClassesBidirectedGraph(appView, immediateSubtypingInfo)
               .computeStronglyConnectedComponents();
-      ThreadUtils.processItems(
-          stronglyConnectedProgramClasses,
-          classes -> {
-            // Disable argument propagation for methods that should not be optimized by setting
-            // their
-            // method state to unknown.
-            new ArgumentPropagatorUnoptimizableFieldsAndMethods(
-                    appView,
-                    immediateSubtypingInfo,
-                    codeScanner.getFieldStates(),
-                    codeScanner.getMethodStates())
-                .run(classes);
+      Collection<VirtualRootMethodsResult> virtualRootMethodsResults =
+          ThreadUtils.processItemsWithResultsThatMatches(
+              stronglyConnectedProgramClasses,
+              classes -> {
+                // Disable argument propagation for methods that should not be optimized by setting
+                // their method state to unknown.
+                new ArgumentPropagatorUnoptimizableFieldsAndMethods(
+                        appView,
+                        immediateSubtypingInfo,
+                        codeScanner.getFieldStates(),
+                        codeScanner.getMethodStates())
+                    .run(classes);
 
-            // Compute the mapping from virtual methods to their root virtual method and the set of
-            // monomorphic virtual methods.
-            new VirtualRootMethodsAnalysis(appView, immediateSubtypingInfo)
-                .initializeVirtualRootMethods(classes, codeScanner);
+                // Compute the mapping from virtual methods to their root virtual method and the set
+                // of monomorphic virtual methods.
+                VirtualRootMethodsResult virtualRootMethodsResult =
+                    new VirtualRootMethodsAnalysis(appView, immediateSubtypingInfo)
+                        .computeVirtualRootMethods(classes);
 
-            // Find the virtual methods in the strongly connected component that only have
-            // monomorphic
-            // calls.
-            effectivelyUnusedArgumentsAnalysis.initializeOptimizableVirtualMethods(classes);
-          },
-          appView.options().getThreadingModule(),
-          executorService);
+                // Find the virtual methods in the strongly connected component that only have
+                // monomorphic calls.
+                effectivelyUnusedArgumentsAnalysis.initializeOptimizableVirtualMethods(classes);
+
+                return virtualRootMethodsResult;
+              },
+              Objects::nonNull,
+              appView.options().getThreadingModule(),
+              executorService);
+      for (VirtualRootMethodsResult result : virtualRootMethodsResults) {
+        codeScanner.addMonomorphicVirtualMethods(result.getMonomorphicVirtualMethods());
+        codeScanner.addVirtualRootMethods(result.getVirtualRootMethods());
+      }
     }
 
     // Ensure determinism of monomorphic methods.

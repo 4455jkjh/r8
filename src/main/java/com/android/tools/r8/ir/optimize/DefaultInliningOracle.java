@@ -225,17 +225,29 @@ public class DefaultInliningOracle implements InliningOracle {
 
   public boolean satisfiesRequirementsForSimpleInlining(
       InvokeMethod invoke, ProgramMethod target, Optional<InliningIRProvider> inliningIRProvider) {
+    return satisfiesRequirementsForSimpleInlining(invoke, target, inliningIRProvider, null);
+  }
+
+  private boolean satisfiesRequirementsForSimpleInlining(
+      InvokeMethod invoke,
+      ProgramMethod target,
+      Optional<InliningIRProvider> inliningIRProvider,
+      InlineAction.Builder actionBuilder) {
     // Code size modified by inlining, so only read for non-concurrent methods.
     boolean deterministic = !methodProcessor.isProcessedConcurrently(target);
     if (deterministic) {
       // Check if the inlinee is sufficiently small to inline.
       Code code = target.getDefinition().getCode();
-      int instructionLimit = inlinerOptions.getSimpleInliningInstructionLimit();
+      int instructionLimit =
+          inlinerOptions.getSimpleInliningInstructionLimit()
+              - getInliningInstructionLimitDecrement(invoke, actionBuilder);
       int estimatedMaxIncrement =
           getEstimatedMaxInliningInstructionLimitIncrement(invoke, target, inliningIRProvider);
       int estimatedSizeForInlining =
-          code.getEstimatedSizeForInliningIfLessThanOrEquals(
-              instructionLimit + estimatedMaxIncrement);
+          instructionLimit + estimatedMaxIncrement >= 0
+              ? code.getEstimatedSizeForInliningIfLessThanOrEquals(
+                  instructionLimit + estimatedMaxIncrement)
+              : -1;
       if (estimatedSizeForInlining >= 0) {
         if (estimatedSizeForInlining <= instructionLimit) {
           return true;
@@ -248,6 +260,21 @@ public class DefaultInliningOracle implements InliningOracle {
       }
     }
     return satisfiesSimpleInliningConstraint(invoke, target);
+  }
+
+  private int getInliningInstructionLimitDecrement(
+      InvokeMethod invoke, InlineAction.Builder actionBuilder) {
+    if (actionBuilder != null
+        && actionBuilder.hasStoreStoreFenceCauses()
+        && !inlinerOptions.skipStoreStoreFenceInConstructorInlining
+        && invoke.isInvokeConstructor(appView.dexItemFactory())
+        && invoke
+            .asInvokeDirect()
+            .getReceiver()
+            .isDefinedByInstructionSatisfying(Instruction::isNewInstance)) {
+      return options.isGeneratingDex() ? DexInvokeStatic.SIZE : 1;
+    }
+    return 0;
   }
 
   private boolean satisfiesSimpleInliningConstraint(InvokeMethod invoke, ProgramMethod target) {
@@ -548,13 +575,13 @@ public class DefaultInliningOracle implements InliningOracle {
       assert methodProcessor.isPrimaryMethodProcessor();
       actionBuilder.setReason(
           satisfiesRequirementsForSimpleInlining(
-                  invoke, singleTarget, Optional.of(inliningIRProvider))
+                  invoke, singleTarget, Optional.of(inliningIRProvider), actionBuilder)
               ? Reason.SIMPLE
               : reason);
     } else {
       if (reason == Reason.SIMPLE
           && !satisfiesRequirementsForSimpleInlining(
-              invoke, singleTarget, Optional.of(inliningIRProvider))) {
+              invoke, singleTarget, Optional.of(inliningIRProvider), actionBuilder)) {
         whyAreYouNotInliningReporter.reportInlineeNotSimple();
         return null;
       }
@@ -797,10 +824,7 @@ public class DefaultInliningOracle implements InliningOracle {
         }
         if (target.getAccessFlags().isFinal()) {
           if (inlinerOptions.enableConstructorInliningWithFinalFields
-              && (options.canUseJavaLangVarHandleStoreStoreFence(appView)
-                  || (inlinerOptions.enableConstructorInliningWithFinalFieldsPreAndroidT
-                      && appView.getSyntheticUnsafeClass() != null
-                      && appView.getSyntheticUnsafeClass().getStoreStoreFenceMethod() != null)
+              && (appView.canUseStoreStoreFence()
                   || inlinerOptions.skipStoreStoreFenceInConstructorInlining)
               && methodProcessor.hasWaves()
               && canUnsetFinalFlag(target)) {

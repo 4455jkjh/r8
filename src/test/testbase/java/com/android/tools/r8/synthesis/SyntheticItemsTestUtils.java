@@ -56,7 +56,20 @@ public abstract class SyntheticItemsTestUtils {
   }
 
   public static ClassReference syntheticUnsafeClass(Class<?> clazz) {
+    return syntheticUnsafeClass(Reference.classFromClass(clazz));
+  }
+
+  public static ClassReference syntheticUnsafeClass(ClassReference clazz) {
     return Reference.classFromTypeName(clazz.getTypeName() + naming.UNSAFE_HELPER.getDescriptor());
+  }
+
+  public static ClassReference syntheticStoreStoreFenceClass(Class<?> clazz) {
+    return syntheticStoreStoreFenceClass(Reference.classFromClass(clazz));
+  }
+
+  public static ClassReference syntheticStoreStoreFenceClass(ClassReference clazz) {
+    return Reference.classFromTypeName(
+        clazz.getTypeName() + naming.STORE_STORE_FENCE_HELPER.getDescriptor());
   }
 
   public static ClassReference syntheticCompanionClass(Class<?> clazz) {

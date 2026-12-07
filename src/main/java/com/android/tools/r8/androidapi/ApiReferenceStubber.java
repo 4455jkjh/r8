@@ -131,7 +131,7 @@ public class ApiReferenceStubber {
         method -> {
           Code code = method.getDefinition().getCode();
           if (code.isLirCode()) {
-            LirCode<Integer> lirCode = code.asLirCode();
+            LirCode lirCode = code.asLirCode();
             if (lirCode.hasTryCatchTable()) {
               TryCatchTable tryCatchTable = lirCode.getTryCatchTable();
               tryCatchTable.forEachHandler(

@@ -60,6 +60,8 @@ public abstract class KeepConstraint {
         return fieldReplace();
       case ConstraintElement.CONSTRAINT_GENERIC_SIGNATURE_VALUE:
         return genericSignature();
+      case ConstraintElement.CONSTRAINT_ANNOTATION_DEFAULT_VALUE:
+        return annotationDefault();
       default:
         assert proto == ConstraintElement.CONSTRAINT_UNSPECIFIED;
         return null;
@@ -561,6 +563,43 @@ public abstract class KeepConstraint {
     @Override
     public ConstraintElement buildElementProto() {
       return ConstraintElement.CONSTRAINT_GENERIC_SIGNATURE;
+    }
+  }
+
+  public static AnnotationDefault annotationDefault() {
+    return AnnotationDefault.INSTANCE;
+  }
+
+  public static final class AnnotationDefault extends KeepConstraint {
+
+    private static final AnnotationDefault INSTANCE = new AnnotationDefault();
+
+    private AnnotationDefault() {}
+
+    @Override
+    public String getEnumValue() {
+      // The annotation default constraint cannot be represented by an enum value.
+      return null;
+    }
+
+    @Override
+    public void accept(KeepConstraintVisitor visitor) {
+      visitor.onAnnotationDefault(this);
+    }
+
+    @Override
+    public void convertToDisallowKeepOptions(KeepOptions.Builder builder) {
+      builder.add(KeepOption.ANNOTATION_REMOVAL);
+    }
+
+    @Override
+    public void addRequiredKeepAttributes(Set<KeepAttribute> attributes) {
+      attributes.add(KeepAttribute.ANNOTATION_DEFAULT);
+    }
+
+    @Override
+    public ConstraintElement buildElementProto() {
+      return ConstraintElement.CONSTRAINT_ANNOTATION_DEFAULT;
     }
   }
 

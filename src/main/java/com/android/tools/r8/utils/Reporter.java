@@ -131,6 +131,8 @@ public class Reporter implements DiagnosticsHandler {
   }
 
   /**
+   * Reports a fatal error message and aborts compilation.
+   *
    * @throws AbortException always.
    */
   public RuntimeException fatalError(String message) {
@@ -138,6 +140,8 @@ public class Reporter implements DiagnosticsHandler {
   }
 
   /**
+   * Reports a fatal error diagnostic and aborts compilation.
+   *
    * @throws AbortException always.
    */
   public RuntimeException fatalError(Diagnostic error) {
@@ -146,6 +150,8 @@ public class Reporter implements DiagnosticsHandler {
   }
 
   /**
+   * Aborts compilation if any error has been reported.
+   *
    * @throws AbortException if any error was reported.
    */
   public synchronized void failIfPendingErrors() {

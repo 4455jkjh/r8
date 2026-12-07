@@ -35,7 +35,7 @@ import java.util.function.Predicate;
 
 public abstract class ProguardConfigurationRule extends ProguardClassSpecification {
 
-  private boolean used = false;
+  private volatile boolean used = false;
   // TODO(b/164019179): Since we are using the rule language for tracing main dex we can end up in
   //  a situation where the references to types are dead.
   private boolean canReferenceDeadTypes = false;
@@ -119,7 +119,9 @@ public abstract class ProguardConfigurationRule extends ProguardClassSpecificati
   }
 
   public void markAsUsed() {
-    used = true;
+    if (!used) {
+      used = true;
+    }
   }
 
   public boolean isMaximumRemovedAndroidLogLevelRule() {

@@ -73,5 +73,14 @@ public class R8TestConventionPlugin : Plugin<Project> {
       extendsFrom(jacocoExecScope.get())
       outgoing.artifact(jacocoDir) { builtBy(testCoverage) }
     }
+
+    val testSourceDirsScope = target.configurations.dependencyScope("testSourceDirsScope")
+    val buildDir = target.layout.buildDirectory.asFile.get()
+    target.configurations.consumable("testSourceDirsElements") {
+      extendsFrom(testSourceDirsScope.get())
+      outgoing.artifacts(
+        target.provider { testSourceSet.java.srcDirs.filter { !it.startsWith(buildDir) } }
+      )
+    }
   }
 }

@@ -89,7 +89,7 @@ public class DexItemBasedConstString extends ConstInstruction {
   }
 
   @Override
-  public void buildLir(LirBuilder<Value, ?> builder) {
+  public void buildLir(LirBuilder builder) {
     builder.addDexItemBasedConstString(item, nameComputationInfo);
   }
 

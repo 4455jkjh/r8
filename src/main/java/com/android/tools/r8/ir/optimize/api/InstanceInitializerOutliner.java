@@ -104,7 +104,7 @@ public class InstanceInitializerOutliner extends CodeRewriterPass<AppInfo> {
         continue;
       }
       // Check if this is already outlined.
-      if (isOutlinedAtSameOrLowerLevel(code.context().getHolder(), apiReferenceLevel)) {
+      if (isOutlinedAtSameOrLowerLevel(code.context().getHolder(), apiReferenceLevel, appView)) {
         continue;
       }
       DexEncodedMethod synthesizedInstanceInitializer =

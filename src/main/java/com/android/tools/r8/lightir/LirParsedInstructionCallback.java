@@ -28,8 +28,9 @@ import com.android.tools.r8.utils.internal.IntUtils;
 import com.android.tools.r8.utils.internal.LongUtils;
 import com.android.tools.r8.utils.internal.exceptions.Unimplemented;
 import com.android.tools.r8.utils.internal.exceptions.Unreachable;
-import java.util.ArrayList;
-import java.util.Collections;
+import it.unimi.dsi.fastutil.ints.IntArrayList;
+import it.unimi.dsi.fastutil.ints.IntList;
+import it.unimi.dsi.fastutil.ints.IntLists;
 import java.util.List;
 
 /**
@@ -43,15 +44,15 @@ import java.util.List;
  * <p>Due to the parsing of the individual instructions, this parser has a higher overhead than
  * using the basic {@link LirInstructionView}.
  */
-public abstract class LirParsedInstructionCallback<EV> implements LirInstructionCallback {
+public abstract class LirParsedInstructionCallback implements LirInstructionCallback {
 
-  private final LirCode<EV> code;
+  private final LirCode code;
 
-  public LirParsedInstructionCallback(LirCode<EV> code) {
+  public LirParsedInstructionCallback(LirCode code) {
     this.code = code;
   }
 
-  public LirCode<EV> getCode() {
+  public LirCode getCode() {
     return code;
   }
 
@@ -74,11 +75,11 @@ public abstract class LirParsedInstructionCallback<EV> implements LirInstruction
     return getCurrentValueIndex() - code.getArgumentCount();
   }
 
-  private EV getActualValueIndex(int relativeValueIndex) {
+  private int getActualValueIndex(int relativeValueIndex) {
     return code.decodeValueIndex(relativeValueIndex, getCurrentValueIndex());
   }
 
-  private EV getNextValueOperand(LirInstructionView view) {
+  private int getNextValueOperand(LirInstructionView view) {
     return getActualValueIndex(view.getNextValueOperand());
   }
 
@@ -138,149 +139,149 @@ public abstract class LirParsedInstructionCallback<EV> implements LirInstruction
   }
 
   private void onArrayGetInternal(MemberType type, LirInstructionView view) {
-    EV array = getNextValueOperand(view);
-    EV index = getNextValueOperand(view);
+    int array = getNextValueOperand(view);
+    int index = getNextValueOperand(view);
     onArrayGet(type, array, index);
   }
 
-  public void onArrayGet(MemberType type, EV array, EV index) {
+  public void onArrayGet(MemberType type, int array, int index) {
     onInstruction();
   }
 
   private void onArrayPutInternal(MemberType type, LirInstructionView view) {
-    EV array = getNextValueOperand(view);
-    EV index = getNextValueOperand(view);
-    EV value = getNextValueOperand(view);
+    int array = getNextValueOperand(view);
+    int index = getNextValueOperand(view);
+    int value = getNextValueOperand(view);
     onArrayPut(type, array, index, value);
   }
 
-  public void onArrayPut(MemberType type, EV array, EV index, EV value) {
+  public void onArrayPut(MemberType type, int array, int index, int value) {
     onInstruction();
   }
 
-  public void onBinop(NumericType type, EV left, EV right) {
+  public void onBinop(NumericType type, int left, int right) {
     onInstruction();
   }
 
-  public void onArithmeticBinop(NumericType type, EV left, EV right) {
+  public void onArithmeticBinop(NumericType type, int left, int right) {
     onBinop(type, left, right);
   }
 
-  public void onAdd(NumericType type, EV leftValueIndex, EV rightValueIndex) {
+  public void onAdd(NumericType type, int leftValueIndex, int rightValueIndex) {
     onArithmeticBinop(type, leftValueIndex, rightValueIndex);
   }
 
-  public void onAddInt(EV leftValueIndex, EV rightValueIndex) {
+  public void onAddInt(int leftValueIndex, int rightValueIndex) {
     onAdd(NumericType.INT, leftValueIndex, rightValueIndex);
   }
 
-  public void onAddLong(EV leftValueIndex, EV rightValueIndex) {
+  public void onAddLong(int leftValueIndex, int rightValueIndex) {
     onAdd(NumericType.LONG, leftValueIndex, rightValueIndex);
   }
 
-  public void onAddFloat(EV leftValueIndex, EV rightValueIndex) {
+  public void onAddFloat(int leftValueIndex, int rightValueIndex) {
     onAdd(NumericType.FLOAT, leftValueIndex, rightValueIndex);
   }
 
-  public void onAddDouble(EV leftValueIndex, EV rightValueIndex) {
+  public void onAddDouble(int leftValueIndex, int rightValueIndex) {
     onAdd(NumericType.DOUBLE, leftValueIndex, rightValueIndex);
   }
 
-  public void onStoreStoreFence(EV value) {
+  public void onStoreStoreFence(int value) {
     onInstruction();
   }
 
-  public void onSub(NumericType type, EV leftValueIndex, EV rightValueIndex) {
+  public void onSub(NumericType type, int leftValueIndex, int rightValueIndex) {
     onArithmeticBinop(type, leftValueIndex, rightValueIndex);
   }
 
-  public void onSubInt(EV leftValueIndex, EV rightValueIndex) {
+  public void onSubInt(int leftValueIndex, int rightValueIndex) {
     onSub(NumericType.INT, leftValueIndex, rightValueIndex);
   }
 
-  public void onSubLong(EV leftValueIndex, EV rightValueIndex) {
+  public void onSubLong(int leftValueIndex, int rightValueIndex) {
     onSub(NumericType.LONG, leftValueIndex, rightValueIndex);
   }
 
-  public void onSubFloat(EV leftValueIndex, EV rightValueIndex) {
+  public void onSubFloat(int leftValueIndex, int rightValueIndex) {
     onSub(NumericType.FLOAT, leftValueIndex, rightValueIndex);
   }
 
-  public void onSubDouble(EV leftValueIndex, EV rightValueIndex) {
+  public void onSubDouble(int leftValueIndex, int rightValueIndex) {
     onSub(NumericType.DOUBLE, leftValueIndex, rightValueIndex);
   }
 
-  public void onMul(NumericType type, EV leftValueIndex, EV rightValueIndex) {
+  public void onMul(NumericType type, int leftValueIndex, int rightValueIndex) {
     onArithmeticBinop(type, leftValueIndex, rightValueIndex);
   }
 
-  public void onMulInt(EV leftValueIndex, EV rightValueIndex) {
+  public void onMulInt(int leftValueIndex, int rightValueIndex) {
     onMul(NumericType.INT, leftValueIndex, rightValueIndex);
   }
 
-  public void onMulLong(EV leftValueIndex, EV rightValueIndex) {
+  public void onMulLong(int leftValueIndex, int rightValueIndex) {
     onMul(NumericType.LONG, leftValueIndex, rightValueIndex);
   }
 
-  public void onMulFloat(EV leftValueIndex, EV rightValueIndex) {
+  public void onMulFloat(int leftValueIndex, int rightValueIndex) {
     onMul(NumericType.FLOAT, leftValueIndex, rightValueIndex);
   }
 
-  public void onMulDouble(EV leftValueIndex, EV rightValueIndex) {
+  public void onMulDouble(int leftValueIndex, int rightValueIndex) {
     onMul(NumericType.DOUBLE, leftValueIndex, rightValueIndex);
   }
 
-  public void onDiv(NumericType type, EV leftValueIndex, EV rightValueIndex) {
+  public void onDiv(NumericType type, int leftValueIndex, int rightValueIndex) {
     onArithmeticBinop(type, leftValueIndex, rightValueIndex);
   }
 
-  public void onDivInt(EV leftValueIndex, EV rightValueIndex) {
+  public void onDivInt(int leftValueIndex, int rightValueIndex) {
     onDiv(NumericType.INT, leftValueIndex, rightValueIndex);
   }
 
-  public void onDivLong(EV leftValueIndex, EV rightValueIndex) {
+  public void onDivLong(int leftValueIndex, int rightValueIndex) {
     onDiv(NumericType.LONG, leftValueIndex, rightValueIndex);
   }
 
-  public void onDivFloat(EV leftValueIndex, EV rightValueIndex) {
+  public void onDivFloat(int leftValueIndex, int rightValueIndex) {
     onDiv(NumericType.FLOAT, leftValueIndex, rightValueIndex);
   }
 
-  public void onDivDouble(EV leftValueIndex, EV rightValueIndex) {
+  public void onDivDouble(int leftValueIndex, int rightValueIndex) {
     onDiv(NumericType.DOUBLE, leftValueIndex, rightValueIndex);
   }
 
-  public void onRem(NumericType type, EV leftValueIndex, EV rightValueIndex) {
+  public void onRem(NumericType type, int leftValueIndex, int rightValueIndex) {
     onArithmeticBinop(type, leftValueIndex, rightValueIndex);
   }
 
-  public void onRemInt(EV leftValueIndex, EV rightValueIndex) {
+  public void onRemInt(int leftValueIndex, int rightValueIndex) {
     onRem(NumericType.INT, leftValueIndex, rightValueIndex);
   }
 
-  public void onRemLong(EV leftValueIndex, EV rightValueIndex) {
+  public void onRemLong(int leftValueIndex, int rightValueIndex) {
     onRem(NumericType.LONG, leftValueIndex, rightValueIndex);
   }
 
-  public void onRemFloat(EV leftValueIndex, EV rightValueIndex) {
+  public void onRemFloat(int leftValueIndex, int rightValueIndex) {
     onRem(NumericType.FLOAT, leftValueIndex, rightValueIndex);
   }
 
-  public void onRemDouble(EV leftValueIndex, EV rightValueIndex) {
+  public void onRemDouble(int leftValueIndex, int rightValueIndex) {
     onRem(NumericType.DOUBLE, leftValueIndex, rightValueIndex);
   }
 
-  public void onNeg(NumericType type, EV value) {
+  public void onNeg(NumericType type, int value) {
     onInstruction();
   }
 
-  public void onNot(NumericType type, EV value) {
+  public void onNot(NumericType type, int value) {
     onInstruction();
   }
 
   private void onLogicalBinopInternal(int opcode, LirInstructionView view) {
-    EV left = getNextValueOperand(view);
-    EV right = getNextValueOperand(view);
+    int left = getNextValueOperand(view);
+    int right = getNextValueOperand(view);
     switch (opcode) {
       case LirOpcodes.ISHL:
         onShl(NumericType.INT, left, right);
@@ -323,56 +324,56 @@ public abstract class LirParsedInstructionCallback<EV> implements LirInstruction
     }
   }
 
-  public void onLogicalBinop(NumericType type, EV left, EV right) {
+  public void onLogicalBinop(NumericType type, int left, int right) {
     onBinop(type, left, right);
   }
 
-  public void onShl(NumericType type, EV left, EV right) {
+  public void onShl(NumericType type, int left, int right) {
     onLogicalBinop(type, left, right);
   }
 
-  public void onShr(NumericType type, EV left, EV right) {
+  public void onShr(NumericType type, int left, int right) {
     onLogicalBinop(type, left, right);
   }
 
-  public void onUshr(NumericType type, EV left, EV right) {
+  public void onUshr(NumericType type, int left, int right) {
     onLogicalBinop(type, left, right);
   }
 
-  public void onAnd(NumericType type, EV left, EV right) {
+  public void onAnd(NumericType type, int left, int right) {
     onLogicalBinop(type, left, right);
   }
 
-  public void onOr(NumericType type, EV left, EV right) {
+  public void onOr(NumericType type, int left, int right) {
     onLogicalBinop(type, left, right);
   }
 
-  public void onXor(NumericType type, EV left, EV right) {
+  public void onXor(NumericType type, int left, int right) {
     onLogicalBinop(type, left, right);
   }
 
-  public void onNumberConversion(NumberConversionType type, EV value) {
+  public void onNumberConversion(NumberConversionType type, int value) {
     onInstruction();
   }
 
   private void onIfInternal(IfType ifKind, LirInstructionView view) {
     int blockIndex = view.getNextBlockOperand();
-    EV valueIndex = getNextValueOperand(view);
+    int valueIndex = getNextValueOperand(view);
     onIf(ifKind, blockIndex, valueIndex);
   }
 
-  public void onIf(IfType ifKind, int blockIndex, EV valueIndex) {
+  public void onIf(IfType ifKind, int blockIndex, int valueIndex) {
     onInstruction();
   }
 
   private void onIfCmpInternal(IfType ifKind, LirInstructionView view) {
     int blockIndex = view.getNextBlockOperand();
-    EV leftValueIndex = getNextValueOperand(view);
-    EV rightValueIndex = getNextValueOperand(view);
+    int leftValueIndex = getNextValueOperand(view);
+    int rightValueIndex = getNextValueOperand(view);
     onIfCmp(ifKind, blockIndex, leftValueIndex, rightValueIndex);
   }
 
-  public void onIfCmp(IfType ifKind, int blockIndex, EV leftValueIndex, EV rightValueIndex) {
+  public void onIfCmp(IfType ifKind, int blockIndex, int leftValueIndex, int rightValueIndex) {
     onInstruction();
   }
 
@@ -380,11 +381,11 @@ public abstract class LirParsedInstructionCallback<EV> implements LirInstruction
     onInstruction();
   }
 
-  public void onIntSwitch(EV value, IntSwitchPayload payload) {
+  public void onIntSwitch(int value, IntSwitchPayload payload) {
     onInstruction();
   }
 
-  public void onStringSwitch(EV value, StringSwitchPayload payload) {
+  public void onStringSwitch(int value, StringSwitchPayload payload) {
     onInstruction();
   }
 
@@ -396,7 +397,7 @@ public abstract class LirParsedInstructionCallback<EV> implements LirInstruction
     onInstruction();
   }
 
-  public void onDebugLocalWrite(EV srcIndex) {
+  public void onDebugLocalWrite(int srcIndex) {
     onInstruction();
   }
 
@@ -404,47 +405,47 @@ public abstract class LirParsedInstructionCallback<EV> implements LirInstruction
     onInstruction();
   }
 
-  public void onInvokeMultiNewArray(DexType type, List<EV> arguments) {
+  public void onInvokeMultiNewArray(DexType type, IntList arguments) {
     onInstruction();
   }
 
-  public void onNewArrayFilled(DexType type, List<EV> arguments) {
+  public void onNewArrayFilled(DexType type, IntList arguments) {
     onInstruction();
   }
 
-  public void onNewArrayFilledData(int elementWidth, long size, short[] data, EV src) {
+  public void onNewArrayFilledData(int elementWidth, long size, short[] data, int src) {
     onInstruction();
   }
 
-  public void onInvokeMethodInstruction(DexMethod method, List<EV> arguments) {
+  public void onInvokeMethodInstruction(DexMethod method, IntList arguments) {
     onInstruction();
   }
 
-  public void onInvokeDirect(DexMethod method, List<EV> arguments, boolean isInterface) {
+  public void onInvokeDirect(DexMethod method, IntList arguments, boolean isInterface) {
     onInvokeMethodInstruction(method, arguments);
   }
 
-  public void onInvokeSuper(DexMethod method, List<EV> arguments, boolean isInterface) {
+  public void onInvokeSuper(DexMethod method, IntList arguments, boolean isInterface) {
     onInvokeMethodInstruction(method, arguments);
   }
 
-  public void onInvokeVirtual(DexMethod method, List<EV> arguments) {
+  public void onInvokeVirtual(DexMethod method, IntList arguments) {
     onInvokeMethodInstruction(method, arguments);
   }
 
-  public void onInvokeStatic(DexMethod method, List<EV> arguments, boolean isInterface) {
+  public void onInvokeStatic(DexMethod method, IntList arguments, boolean isInterface) {
     onInvokeMethodInstruction(method, arguments);
   }
 
-  public void onInvokeInterface(DexMethod method, List<EV> arguments) {
+  public void onInvokeInterface(DexMethod method, IntList arguments) {
     onInvokeMethodInstruction(method, arguments);
   }
 
-  public void onInvokeCustom(DexCallSite callSite, List<EV> arguments) {
+  public void onInvokeCustom(DexCallSite callSite, IntList arguments) {
     onInstruction();
   }
 
-  public void onInvokePolymorphic(DexMethod target, DexProto proto, List<EV> arguments) {
+  public void onInvokePolymorphic(DexMethod target, DexProto proto, IntList arguments) {
     onInstruction();
   }
 
@@ -460,31 +461,31 @@ public abstract class LirParsedInstructionCallback<EV> implements LirInstruction
     onFieldInstruction(field);
   }
 
-  public void onStaticPut(DexField field, EV value) {
+  public void onStaticPut(DexField field, int value) {
     onFieldInstruction(field);
   }
 
-  public void onInstanceGet(DexField field, EV object) {
+  public void onInstanceGet(DexField field, int object) {
     onFieldInstruction(field);
   }
 
-  public void onInstancePut(DexField field, EV object, EV value) {
+  public void onInstancePut(DexField field, int object, int value) {
     onFieldInstruction(field);
   }
 
-  public void onNewArrayEmpty(DexType type, EV size) {
+  public void onNewArrayEmpty(DexType type, int size) {
     onInstruction();
   }
 
-  public void onThrow(EV exception) {
+  public void onThrow(int exception) {
     onInstruction();
   }
 
-  public void onOutlineMarker(Outline outline, List<EV> arguments) {
+  public void onOutlineMarker(Outline outline, IntList arguments) {
     onInstruction();
   }
 
-  public void onStringConcat(DexType[] argTypes, List<DexString> argConstants, List<EV> arguments) {
+  public void onStringConcat(DexType[] argTypes, List<DexString> argConstants, IntList arguments) {
     onInstruction();
   }
 
@@ -492,31 +493,31 @@ public abstract class LirParsedInstructionCallback<EV> implements LirInstruction
     onInstruction();
   }
 
-  public void onReturn(EV value) {
+  public void onReturn(int value) {
     onInstruction();
   }
 
-  public void onArrayLength(EV arrayValueIndex) {
+  public void onArrayLength(int arrayValueIndex) {
     onInstruction();
   }
 
-  public void onAssumeIntRange(EV value, int minInclusive, int maxInclusive) {
+  public void onAssumeIntRange(int value, int minInclusive, int maxInclusive) {
     onInstruction();
   }
 
-  public void onAssumeNonNull(EV value) {
+  public void onAssumeNonNull(int value) {
     onInstruction();
   }
 
-  public void onCheckCast(DexType type, EV value, boolean ignoreCompatRules) {
+  public void onCheckCast(DexType type, int value, boolean ignoreCompatRules) {
     onInstruction();
   }
 
-  public void onSafeCheckCast(DexType type, EV value) {
+  public void onSafeCheckCast(DexType type, int value) {
     onInstruction();
   }
 
-  public void onInstanceOf(DexType type, EV value) {
+  public void onInstanceOf(DexType type, int value) {
     onInstruction();
   }
 
@@ -524,24 +525,24 @@ public abstract class LirParsedInstructionCallback<EV> implements LirInstruction
     onInstruction();
   }
 
-  public void onPhi(List<EV> operands) {
+  public void onPhi(IntList operands) {
     onInstruction();
   }
 
-  public void onCmpInstruction(int opcode, EV leftValue, EV rightValue) {
+  public void onCmpInstruction(int opcode, int leftValue, int rightValue) {
     assert LirOpcodes.LCMP <= opcode && opcode <= LirOpcodes.DCMPG;
     onInstruction();
   }
 
-  public void onMonitorInstruction(EV value) {
+  public void onMonitorInstruction(int value) {
     onInstruction();
   }
 
-  public void onMonitorEnter(EV value) {
+  public void onMonitorEnter(int value) {
     onMonitorInstruction(value);
   }
 
-  public void onMonitorExit(EV value) {
+  public void onMonitorExit(int value) {
     onMonitorInstruction(value);
   }
 
@@ -553,11 +554,11 @@ public abstract class LirParsedInstructionCallback<EV> implements LirInstruction
     onInstruction();
   }
 
-  public void onRecordFieldValues(DexField[] fields, List<EV> values) {
+  public void onRecordFieldValues(DexField[] fields, IntList values) {
     onInstruction();
   }
 
-  public void onOriginalFieldWitness(OriginalFieldWitness witness, EV value) {
+  public void onOriginalFieldWitness(OriginalFieldWitness witness, int value) {
     onInstruction();
   }
 
@@ -753,165 +754,165 @@ public abstract class LirParsedInstructionCallback<EV> implements LirInstruction
 
       case LirOpcodes.IADD:
         {
-          EV leftValueIndex = getNextValueOperand(view);
-          EV rightValueIndex = getNextValueOperand(view);
+          int leftValueIndex = getNextValueOperand(view);
+          int rightValueIndex = getNextValueOperand(view);
           onAddInt(leftValueIndex, rightValueIndex);
           return;
         }
       case LirOpcodes.LADD:
         {
-          EV leftValueIndex = getNextValueOperand(view);
-          EV rightValueIndex = getNextValueOperand(view);
+          int leftValueIndex = getNextValueOperand(view);
+          int rightValueIndex = getNextValueOperand(view);
           onAddLong(leftValueIndex, rightValueIndex);
           return;
         }
       case LirOpcodes.FADD:
         {
-          EV leftValueIndex = getNextValueOperand(view);
-          EV rightValueIndex = getNextValueOperand(view);
+          int leftValueIndex = getNextValueOperand(view);
+          int rightValueIndex = getNextValueOperand(view);
           onAddFloat(leftValueIndex, rightValueIndex);
           return;
         }
       case LirOpcodes.DADD:
         {
-          EV leftValueIndex = getNextValueOperand(view);
-          EV rightValueIndex = getNextValueOperand(view);
+          int leftValueIndex = getNextValueOperand(view);
+          int rightValueIndex = getNextValueOperand(view);
           onAddDouble(leftValueIndex, rightValueIndex);
           return;
         }
       case LirOpcodes.ISUB:
         {
-          EV leftValueIndex = getNextValueOperand(view);
-          EV rightValueIndex = getNextValueOperand(view);
+          int leftValueIndex = getNextValueOperand(view);
+          int rightValueIndex = getNextValueOperand(view);
           onSubInt(leftValueIndex, rightValueIndex);
           return;
         }
       case LirOpcodes.LSUB:
         {
-          EV leftValueIndex = getNextValueOperand(view);
-          EV rightValueIndex = getNextValueOperand(view);
+          int leftValueIndex = getNextValueOperand(view);
+          int rightValueIndex = getNextValueOperand(view);
           onSubLong(leftValueIndex, rightValueIndex);
           return;
         }
       case LirOpcodes.FSUB:
         {
-          EV leftValueIndex = getNextValueOperand(view);
-          EV rightValueIndex = getNextValueOperand(view);
+          int leftValueIndex = getNextValueOperand(view);
+          int rightValueIndex = getNextValueOperand(view);
           onSubFloat(leftValueIndex, rightValueIndex);
           return;
         }
       case LirOpcodes.DSUB:
         {
-          EV leftValueIndex = getNextValueOperand(view);
-          EV rightValueIndex = getNextValueOperand(view);
+          int leftValueIndex = getNextValueOperand(view);
+          int rightValueIndex = getNextValueOperand(view);
           onSubDouble(leftValueIndex, rightValueIndex);
           return;
         }
       case LirOpcodes.IMUL:
         {
-          EV leftValueIndex = getNextValueOperand(view);
-          EV rightValueIndex = getNextValueOperand(view);
+          int leftValueIndex = getNextValueOperand(view);
+          int rightValueIndex = getNextValueOperand(view);
           onMulInt(leftValueIndex, rightValueIndex);
           return;
         }
       case LirOpcodes.LMUL:
         {
-          EV leftValueIndex = getNextValueOperand(view);
-          EV rightValueIndex = getNextValueOperand(view);
+          int leftValueIndex = getNextValueOperand(view);
+          int rightValueIndex = getNextValueOperand(view);
           onMulLong(leftValueIndex, rightValueIndex);
           return;
         }
       case LirOpcodes.FMUL:
         {
-          EV leftValueIndex = getNextValueOperand(view);
-          EV rightValueIndex = getNextValueOperand(view);
+          int leftValueIndex = getNextValueOperand(view);
+          int rightValueIndex = getNextValueOperand(view);
           onMulFloat(leftValueIndex, rightValueIndex);
           return;
         }
       case LirOpcodes.DMUL:
         {
-          EV leftValueIndex = getNextValueOperand(view);
-          EV rightValueIndex = getNextValueOperand(view);
+          int leftValueIndex = getNextValueOperand(view);
+          int rightValueIndex = getNextValueOperand(view);
           onMulDouble(leftValueIndex, rightValueIndex);
           return;
         }
       case LirOpcodes.IDIV:
         {
-          EV leftValueIndex = getNextValueOperand(view);
-          EV rightValueIndex = getNextValueOperand(view);
+          int leftValueIndex = getNextValueOperand(view);
+          int rightValueIndex = getNextValueOperand(view);
           onDivInt(leftValueIndex, rightValueIndex);
           return;
         }
       case LirOpcodes.LDIV:
         {
-          EV leftValueIndex = getNextValueOperand(view);
-          EV rightValueIndex = getNextValueOperand(view);
+          int leftValueIndex = getNextValueOperand(view);
+          int rightValueIndex = getNextValueOperand(view);
           onDivLong(leftValueIndex, rightValueIndex);
           return;
         }
       case LirOpcodes.FDIV:
         {
-          EV leftValueIndex = getNextValueOperand(view);
-          EV rightValueIndex = getNextValueOperand(view);
+          int leftValueIndex = getNextValueOperand(view);
+          int rightValueIndex = getNextValueOperand(view);
           onDivFloat(leftValueIndex, rightValueIndex);
           return;
         }
       case LirOpcodes.DDIV:
         {
-          EV leftValueIndex = getNextValueOperand(view);
-          EV rightValueIndex = getNextValueOperand(view);
+          int leftValueIndex = getNextValueOperand(view);
+          int rightValueIndex = getNextValueOperand(view);
           onDivDouble(leftValueIndex, rightValueIndex);
           return;
         }
       case LirOpcodes.IREM:
         {
-          EV leftValueIndex = getNextValueOperand(view);
-          EV rightValueIndex = getNextValueOperand(view);
+          int leftValueIndex = getNextValueOperand(view);
+          int rightValueIndex = getNextValueOperand(view);
           onRemInt(leftValueIndex, rightValueIndex);
           return;
         }
       case LirOpcodes.LREM:
         {
-          EV leftValueIndex = getNextValueOperand(view);
-          EV rightValueIndex = getNextValueOperand(view);
+          int leftValueIndex = getNextValueOperand(view);
+          int rightValueIndex = getNextValueOperand(view);
           onRemLong(leftValueIndex, rightValueIndex);
           return;
         }
       case LirOpcodes.FREM:
         {
-          EV leftValueIndex = getNextValueOperand(view);
-          EV rightValueIndex = getNextValueOperand(view);
+          int leftValueIndex = getNextValueOperand(view);
+          int rightValueIndex = getNextValueOperand(view);
           onRemFloat(leftValueIndex, rightValueIndex);
           return;
         }
       case LirOpcodes.DREM:
         {
-          EV leftValueIndex = getNextValueOperand(view);
-          EV rightValueIndex = getNextValueOperand(view);
+          int leftValueIndex = getNextValueOperand(view);
+          int rightValueIndex = getNextValueOperand(view);
           onRemDouble(leftValueIndex, rightValueIndex);
           return;
         }
       case LirOpcodes.INEG:
         {
-          EV value = getNextValueOperand(view);
+          int value = getNextValueOperand(view);
           onNeg(NumericType.INT, value);
           return;
         }
       case LirOpcodes.LNEG:
         {
-          EV value = getNextValueOperand(view);
+          int value = getNextValueOperand(view);
           onNeg(NumericType.LONG, value);
           return;
         }
       case LirOpcodes.FNEG:
         {
-          EV value = getNextValueOperand(view);
+          int value = getNextValueOperand(view);
           onNeg(NumericType.FLOAT, value);
           return;
         }
       case LirOpcodes.DNEG:
         {
-          EV value = getNextValueOperand(view);
+          int value = getNextValueOperand(view);
           onNeg(NumericType.DOUBLE, value);
           return;
         }
@@ -933,91 +934,91 @@ public abstract class LirParsedInstructionCallback<EV> implements LirInstruction
         }
       case LirOpcodes.I2L:
         {
-          EV value = getNextValueOperand(view);
+          int value = getNextValueOperand(view);
           onNumberConversion(NumberConversionType.INT_TO_LONG, value);
           return;
         }
       case LirOpcodes.I2F:
         {
-          EV value = getNextValueOperand(view);
+          int value = getNextValueOperand(view);
           onNumberConversion(NumberConversionType.INT_TO_FLOAT, value);
           return;
         }
       case LirOpcodes.I2D:
         {
-          EV value = getNextValueOperand(view);
+          int value = getNextValueOperand(view);
           onNumberConversion(NumberConversionType.INT_TO_DOUBLE, value);
           return;
         }
       case LirOpcodes.L2I:
         {
-          EV value = getNextValueOperand(view);
+          int value = getNextValueOperand(view);
           onNumberConversion(NumberConversionType.LONG_TO_INT, value);
           return;
         }
       case LirOpcodes.L2F:
         {
-          EV value = getNextValueOperand(view);
+          int value = getNextValueOperand(view);
           onNumberConversion(NumberConversionType.LONG_TO_FLOAT, value);
           return;
         }
       case LirOpcodes.L2D:
         {
-          EV value = getNextValueOperand(view);
+          int value = getNextValueOperand(view);
           onNumberConversion(NumberConversionType.LONG_TO_DOUBLE, value);
           return;
         }
       case LirOpcodes.F2I:
         {
-          EV value = getNextValueOperand(view);
+          int value = getNextValueOperand(view);
           onNumberConversion(NumberConversionType.FLOAT_TO_INT, value);
           return;
         }
       case LirOpcodes.F2L:
         {
-          EV value = getNextValueOperand(view);
+          int value = getNextValueOperand(view);
           onNumberConversion(NumberConversionType.FLOAT_TO_LONG, value);
           return;
         }
       case LirOpcodes.F2D:
         {
-          EV value = getNextValueOperand(view);
+          int value = getNextValueOperand(view);
           onNumberConversion(NumberConversionType.FLOAT_TO_DOUBLE, value);
           return;
         }
       case LirOpcodes.D2I:
         {
-          EV value = getNextValueOperand(view);
+          int value = getNextValueOperand(view);
           onNumberConversion(NumberConversionType.DOUBLE_TO_INT, value);
           return;
         }
       case LirOpcodes.D2L:
         {
-          EV value = getNextValueOperand(view);
+          int value = getNextValueOperand(view);
           onNumberConversion(NumberConversionType.DOUBLE_TO_LONG, value);
           return;
         }
       case LirOpcodes.D2F:
         {
-          EV value = getNextValueOperand(view);
+          int value = getNextValueOperand(view);
           onNumberConversion(NumberConversionType.DOUBLE_TO_FLOAT, value);
           return;
         }
       case LirOpcodes.I2B:
         {
-          EV value = getNextValueOperand(view);
+          int value = getNextValueOperand(view);
           onNumberConversion(NumberConversionType.INT_TO_BYTE, value);
           return;
         }
       case LirOpcodes.I2C:
         {
-          EV value = getNextValueOperand(view);
+          int value = getNextValueOperand(view);
           onNumberConversion(NumberConversionType.INT_TO_CHAR, value);
           return;
         }
       case LirOpcodes.I2S:
         {
-          EV value = getNextValueOperand(view);
+          int value = getNextValueOperand(view);
           onNumberConversion(NumberConversionType.INT_TO_SHORT, value);
           return;
         }
@@ -1111,7 +1112,7 @@ public abstract class LirParsedInstructionCallback<EV> implements LirInstruction
         {
           IntSwitchPayload payload =
               (IntSwitchPayload) getConstantItem(view.getNextConstantOperand());
-          EV value = getNextValueOperand(view);
+          int value = getNextValueOperand(view);
           onIntSwitch(value, payload);
           return;
         }
@@ -1119,7 +1120,7 @@ public abstract class LirParsedInstructionCallback<EV> implements LirInstruction
         {
           StringSwitchPayload payload =
               (StringSwitchPayload) getConstantItem(view.getNextConstantOperand());
-          EV value = getNextValueOperand(view);
+          int value = getNextValueOperand(view);
           onStringSwitch(value, payload);
           return;
         }
@@ -1127,7 +1128,7 @@ public abstract class LirParsedInstructionCallback<EV> implements LirInstruction
       case LirOpcodes.INVOKEDIRECT_ITF:
         {
           DexMethod target = getInvokeInstructionTarget(view);
-          List<EV> arguments = getInvokeInstructionArguments(view);
+          IntList arguments = getInvokeInstructionArguments(view);
           onInvokeDirect(target, arguments, opcode == LirOpcodes.INVOKEDIRECT_ITF);
           return;
         }
@@ -1135,14 +1136,14 @@ public abstract class LirParsedInstructionCallback<EV> implements LirInstruction
       case LirOpcodes.INVOKESUPER_ITF:
         {
           DexMethod target = getInvokeInstructionTarget(view);
-          List<EV> arguments = getInvokeInstructionArguments(view);
+          IntList arguments = getInvokeInstructionArguments(view);
           onInvokeSuper(target, arguments, opcode == LirOpcodes.INVOKESUPER_ITF);
           return;
         }
       case LirOpcodes.INVOKEVIRTUAL:
         {
           DexMethod target = getInvokeInstructionTarget(view);
-          List<EV> arguments = getInvokeInstructionArguments(view);
+          IntList arguments = getInvokeInstructionArguments(view);
           onInvokeVirtual(target, arguments);
           return;
         }
@@ -1150,21 +1151,21 @@ public abstract class LirParsedInstructionCallback<EV> implements LirInstruction
       case LirOpcodes.INVOKESTATIC_ITF:
         {
           DexMethod target = getInvokeInstructionTarget(view);
-          List<EV> arguments = getInvokeInstructionArguments(view);
+          IntList arguments = getInvokeInstructionArguments(view);
           onInvokeStatic(target, arguments, opcode == LirOpcodes.INVOKESTATIC_ITF);
           return;
         }
       case LirOpcodes.INVOKEINTERFACE:
         {
           DexMethod target = getInvokeInstructionTarget(view);
-          List<EV> arguments = getInvokeInstructionArguments(view);
+          IntList arguments = getInvokeInstructionArguments(view);
           onInvokeInterface(target, arguments);
           return;
         }
       case LirOpcodes.INVOKEDYNAMIC:
         {
           DexCallSite callSite = (DexCallSite) getConstantItem(view.getNextConstantOperand());
-          List<EV> arguments = getInvokeInstructionArguments(view);
+          IntList arguments = getInvokeInstructionArguments(view);
           onInvokeCustom(callSite, arguments);
           return;
         }
@@ -1172,7 +1173,7 @@ public abstract class LirParsedInstructionCallback<EV> implements LirInstruction
         {
           DexMethod target = getInvokeInstructionTarget(view);
           DexProto proto = (DexProto) getConstantItem(view.getNextConstantOperand());
-          List<EV> arguments = getInvokeInstructionArguments(view);
+          IntList arguments = getInvokeInstructionArguments(view);
           onInvokePolymorphic(target, proto, arguments);
           return;
         }
@@ -1194,35 +1195,35 @@ public abstract class LirParsedInstructionCallback<EV> implements LirInstruction
       case LirOpcodes.PUTSTATIC:
         {
           DexField field = (DexField) getConstantItem(view.getNextConstantOperand());
-          EV value = getNextValueOperand(view);
+          int value = getNextValueOperand(view);
           onStaticPut(field, value);
           return;
         }
       case LirOpcodes.GETFIELD:
         {
           DexField field = (DexField) getConstantItem(view.getNextConstantOperand());
-          EV object = getNextValueOperand(view);
+          int object = getNextValueOperand(view);
           onInstanceGet(field, object);
           return;
         }
       case LirOpcodes.PUTFIELD:
         {
           DexField field = (DexField) getConstantItem(view.getNextConstantOperand());
-          EV object = getNextValueOperand(view);
-          EV value = getNextValueOperand(view);
+          int object = getNextValueOperand(view);
+          int value = getNextValueOperand(view);
           onInstancePut(field, object, value);
           return;
         }
       case LirOpcodes.NEWARRAY:
         {
           DexType type = getNextDexTypeOperand(view);
-          EV size = getNextValueOperand(view);
+          int size = getNextValueOperand(view);
           onNewArrayEmpty(type, size);
           return;
         }
       case LirOpcodes.ATHROW:
         {
-          EV exception = getNextValueOperand(view);
+          int exception = getNextValueOperand(view);
           onThrow(exception);
           return;
         }
@@ -1233,7 +1234,7 @@ public abstract class LirParsedInstructionCallback<EV> implements LirInstruction
         }
       case LirOpcodes.ARETURN:
         {
-          EV value = getNextValueOperand(view);
+          int value = getNextValueOperand(view);
           onReturn(value);
           return;
         }
@@ -1258,28 +1259,28 @@ public abstract class LirParsedInstructionCallback<EV> implements LirInstruction
       case LirOpcodes.CHECKCAST:
         {
           DexType type = getNextDexTypeOperand(view);
-          EV value = getNextValueOperand(view);
+          int value = getNextValueOperand(view);
           onCheckCast(type, value, false);
           return;
         }
       case LirOpcodes.CHECKCAST_IGNORE_COMPAT:
         {
           DexType type = getNextDexTypeOperand(view);
-          EV value = getNextValueOperand(view);
+          int value = getNextValueOperand(view);
           onCheckCast(type, value, true);
           return;
         }
       case LirOpcodes.CHECKCAST_SAFE:
         {
           DexType type = getNextDexTypeOperand(view);
-          EV value = getNextValueOperand(view);
+          int value = getNextValueOperand(view);
           onSafeCheckCast(type, value);
           return;
         }
       case LirOpcodes.INSTANCEOF:
         {
           DexType type = getNextDexTypeOperand(view);
-          EV value = getNextValueOperand(view);
+          int value = getNextValueOperand(view);
           onInstanceOf(type, value);
           return;
         }
@@ -1291,10 +1292,10 @@ public abstract class LirParsedInstructionCallback<EV> implements LirInstruction
       case LirOpcodes.PHI:
         {
           if (!needsValueOperandLists()) {
-            onPhi(Collections.emptyList());
+            onPhi(IntLists.EMPTY_LIST);
             return;
           }
-          List<EV> operands = new ArrayList<>();
+          IntList operands = new IntArrayList();
           while (view.hasMoreOperands()) {
             operands.add(getNextValueOperand(view));
           }
@@ -1314,19 +1315,19 @@ public abstract class LirParsedInstructionCallback<EV> implements LirInstruction
         }
       case LirOpcodes.MONITORENTER:
         {
-          EV value = getNextValueOperand(view);
+          int value = getNextValueOperand(view);
           onMonitorEnter(value);
           return;
         }
       case LirOpcodes.MONITOREXIT:
         {
-          EV value = getNextValueOperand(view);
+          int value = getNextValueOperand(view);
           onMonitorExit(value);
           return;
         }
       case LirOpcodes.DEBUGLOCALWRITE:
         {
-          EV srcIndex = getNextValueOperand(view);
+          int srcIndex = getNextValueOperand(view);
           onDebugLocalWrite(srcIndex);
           return;
         }
@@ -1338,14 +1339,14 @@ public abstract class LirParsedInstructionCallback<EV> implements LirInstruction
       case LirOpcodes.MULTIANEWARRAY:
         {
           DexType type = getNextDexTypeOperand(view);
-          List<EV> arguments = getInvokeInstructionArguments(view);
+          IntList arguments = getInvokeInstructionArguments(view);
           onInvokeMultiNewArray(type, arguments);
           return;
         }
       case LirOpcodes.NEWARRAYFILLED:
         {
           DexType type = getNextDexTypeOperand(view);
-          List<EV> arguments = getInvokeInstructionArguments(view);
+          IntList arguments = getInvokeInstructionArguments(view);
           onNewArrayFilled(type, arguments);
           return;
         }
@@ -1353,7 +1354,7 @@ public abstract class LirParsedInstructionCallback<EV> implements LirInstruction
         {
           FillArrayPayload payload =
               (FillArrayPayload) getConstantItem(view.getNextConstantOperand());
-          EV src = getNextValueOperand(view);
+          int src = getNextValueOperand(view);
           onNewArrayFilledData(payload.element_width, payload.size, payload.data, src);
           return;
         }
@@ -1363,8 +1364,8 @@ public abstract class LirParsedInstructionCallback<EV> implements LirInstruction
       case LirOpcodes.DCMPL:
       case LirOpcodes.DCMPG:
         {
-          EV leftValue = getNextValueOperand(view);
-          EV rightValue = getNextValueOperand(view);
+          int leftValue = getNextValueOperand(view);
+          int rightValue = getNextValueOperand(view);
           onCmpInstruction(opcode, leftValue, rightValue);
           return;
         }
@@ -1386,7 +1387,7 @@ public abstract class LirParsedInstructionCallback<EV> implements LirInstruction
       case LirOpcodes.INOT:
       case LirOpcodes.LNOT:
         {
-          EV value = getNextValueOperand(view);
+          int value = getNextValueOperand(view);
           onNot(opcode == LirOpcodes.INOT ? NumericType.INT : NumericType.LONG, value);
           return;
         }
@@ -1400,7 +1401,7 @@ public abstract class LirParsedInstructionCallback<EV> implements LirInstruction
         {
           RecordFieldValuesPayload payload =
               (RecordFieldValuesPayload) getConstantItem(view.getNextConstantOperand());
-          List<EV> values = getInvokeInstructionArguments(view);
+          IntList values = getInvokeInstructionArguments(view);
           onRecordFieldValues(payload.fields, values);
           return;
         }
@@ -1414,20 +1415,20 @@ public abstract class LirParsedInstructionCallback<EV> implements LirInstruction
         {
           OriginalFieldWitness witness =
               (OriginalFieldWitness) getConstantItem(view.getNextConstantOperand());
-          EV value = getNextValueOperand(view);
+          int value = getNextValueOperand(view);
           onOriginalFieldWitness(witness, value);
           return;
         }
       case LirOpcodes.STORESTOREFENCE:
         {
-          EV value = getNextValueOperand(view);
+          int value = getNextValueOperand(view);
           onStoreStoreFence(value);
           return;
         }
       case LirOpcodes.OUTLINEMARKER:
         {
           Outline outline = (Outline) getConstantItem(view.getNextConstantOperand());
-          List<EV> arguments = getInvokeInstructionArguments(view);
+          IntList arguments = getInvokeInstructionArguments(view);
           onOutlineMarker(outline, arguments);
           return;
         }
@@ -1435,7 +1436,7 @@ public abstract class LirParsedInstructionCallback<EV> implements LirInstruction
         {
           StringConcatPayload payload =
               (StringConcatPayload) getConstantItem(view.getNextConstantOperand());
-          List<EV> arguments = getInvokeInstructionArguments(view);
+          IntList arguments = getInvokeInstructionArguments(view);
           onStringConcat(payload.argTypes, payload.argConstants, arguments);
           return;
         }
@@ -1449,11 +1450,11 @@ public abstract class LirParsedInstructionCallback<EV> implements LirInstruction
   }
 
   @SuppressWarnings("MixedMutabilityReturnType")
-  private List<EV> getInvokeInstructionArguments(LirInstructionView view) {
+  private IntList getInvokeInstructionArguments(LirInstructionView view) {
     if (!needsValueOperandLists()) {
-      return Collections.emptyList();
+      return IntLists.EMPTY_LIST;
     }
-    List<EV> arguments = new ArrayList<>();
+    IntList arguments = new IntArrayList();
     while (view.hasMoreOperands()) {
       arguments.add(getNextValueOperand(view));
     }

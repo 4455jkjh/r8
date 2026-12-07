@@ -360,7 +360,7 @@ public class ProtoEnqueuerExtension
   }
 
   /**
-   * Updates {@link #extensionGraph} based on the definition of {@param staticPut}.
+   * Updates {@link #extensionGraph} based on the definition of {@code staticPut}.
    *
    * <p>See also {@link #populateExtensionGraph}.
    */

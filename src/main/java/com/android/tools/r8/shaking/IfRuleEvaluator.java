@@ -175,7 +175,7 @@ public class IfRuleEvaluator {
   }
 
   /**
-   * Returns true if the subsequent rule of {@param ifRule} has been fully evaluated, meaning it can
+   * Returns true if the subsequent rule of {@code ifRule} has been fully evaluated, meaning it can
    * be safely ignored for the remainder of the current tree shaking.
    */
   private boolean processActiveIfRuleWithWithoutMembers(
@@ -266,7 +266,7 @@ public class IfRuleEvaluator {
     timing.end();
   }
 
-  /** Determines if {@param clazz} satisfies the given if-rule class specification. */
+  /** Determines if {@code clazz} satisfies the given if-rule class specification. */
   private boolean evaluateClassForIfRule(ProguardIfRule rule, DexClass clazz) {
     incrementNumberOfProguardIfRuleClassEvaluations();
     if (!RootSetBuilder.satisfyClassType(rule, clazz)) {

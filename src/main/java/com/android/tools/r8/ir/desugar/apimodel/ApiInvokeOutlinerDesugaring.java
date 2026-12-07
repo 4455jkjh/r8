@@ -166,7 +166,7 @@ public abstract class ApiInvokeOutlinerDesugaring {
       return false;
     }
     // Check if this is already outlined.
-    if (isOutlinedAtSameOrLowerLevel(context.getHolder(), referenceApiLevel)) {
+    if (isOutlinedAtSameOrLowerLevel(context.getHolder(), referenceApiLevel, appView)) {
       return false;
     }
     // Check for protected or package private access flags before outlining.

@@ -4,6 +4,7 @@ androidxCollection = "1.6.0"
 androidxTracing = "2.0.5"
 # When updating update tools/asmifier.py and Toolhelper as well.
 asm = "9.10.1"
+commonmark = "0.33.0"
 ddmLib = "32.2.0"
 errorprone = "2.50.0"
 errorproneGradlePlugin = "5.1.0"
@@ -48,6 +49,9 @@ androidxTracingDriverWireDesktop = { module = "androidx.tracing:tracing-wire-des
 asm = { module = "org.ow2.asm:asm", version.ref = "asm" }
 asmUtil = { module = "org.ow2.asm:asm-util", version.ref = "asm" }
 asmCommons = { module = "org.ow2.asm:asm-commons", version.ref = "asm" }
+commonmark = { module = "org.commonmark:commonmark", version.ref = "commonmark" }
+commonmarkExtGfmTables = { module = "org.commonmark:commonmark-ext-gfm-tables", version.ref = "commonmark" }
+commonmarkExtYamlFrontMatter = { module = "org.commonmark:commonmark-ext-yaml-front-matter", version.ref = "commonmark" }
 ddmLib = { module = "com.android.tools.ddms:ddmlib", version.ref = "ddmLib" }
 errorprone = { module = "com.google.errorprone:error_prone_core", version.ref = "errorprone" }
 errorproneGradlePlugin = { module = "net.ltgt.gradle:gradle-errorprone-plugin", version.ref = "errorproneGradlePlugin" }

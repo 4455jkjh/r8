@@ -117,7 +117,7 @@ public class InvokeMultiNewArray extends Invoke {
   }
 
   @Override
-  public void buildLir(LirBuilder<Value, ?> builder) {
+  public void buildLir(LirBuilder builder) {
     builder.addInvokeMultiNewArray(type, arguments());
   }
 

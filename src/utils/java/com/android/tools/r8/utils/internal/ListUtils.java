@@ -27,7 +27,7 @@ public class ListUtils {
    * Maps each element in the list using on the given function. Returns the mapped list if any
    * elements were rewritten, otherwise returns the original list.
    *
-   * <p>If the given function {@param fn} returns null for an element {@code v}, this is interpreted
+   * <p>If the given function {@code fn} returns null for an element {@code v}, this is interpreted
    * as the singleton list containing {@code v} (i.e., no changes should be made to the given
    * element).
    */

@@ -488,17 +488,17 @@ public abstract class DexClass extends DexDefinition
     return toClassFieldOrNull(lookupField(field));
   }
 
-  /** Find field in this class matching {@param field}. */
+  /** Find field in this class matching {@code field}. */
   public DexEncodedField lookupField(DexField field) {
     return fieldCollection.lookupField(field);
   }
 
-  /** Find static field in this class matching {@param field}. */
+  /** Find static field in this class matching {@code field}. */
   public DexEncodedField lookupStaticField(DexField field) {
     return fieldCollection.lookupStaticField(field);
   }
 
-  /** Find instance field in this class matching {@param field}. */
+  /** Find instance field in this class matching {@code field}. */
   public DexEncodedField lookupInstanceField(DexField field) {
     return fieldCollection.lookupInstanceField(field);
   }
@@ -530,12 +530,12 @@ public abstract class DexClass extends DexDefinition
     return toClassMethodOrNull(lookupDirectMethod(method));
   }
 
-  /** Find direct method in this class matching {@param method}. */
+  /** Find direct method in this class matching {@code method}. */
   public DexEncodedMethod lookupDirectMethod(DexMethod method) {
     return methodCollection.getDirectMethod(method);
   }
 
-  /** Find direct method in this class matching {@param predicate}. */
+  /** Find direct method in this class matching {@code predicate}. */
   public DexEncodedMethod lookupDirectMethod(Predicate<DexEncodedMethod> predicate) {
     return methodCollection.getDirectMethod(predicate);
   }
@@ -544,17 +544,17 @@ public abstract class DexClass extends DexDefinition
     return toClassMethodOrNull(lookupVirtualMethod(method));
   }
 
-  /** Find virtual method in this class matching {@param method}. */
+  /** Find virtual method in this class matching {@code method}. */
   public DexEncodedMethod lookupVirtualMethod(DexMethod method) {
     return methodCollection.getVirtualMethod(method);
   }
 
-  /** Find virtual method in this class matching {@param predicate}. */
+  /** Find virtual method in this class matching {@code predicate}. */
   public DexEncodedMethod lookupVirtualMethod(Predicate<DexEncodedMethod> predicate) {
     return methodCollection.getVirtualMethod(predicate);
   }
 
-  /** Find member in this class matching {@param member}. */
+  /** Find member in this class matching {@code member}. */
   @SuppressWarnings("unchecked")
   public <D extends DexEncodedMember<D, R>, R extends DexMember<D, R>> D lookupMember(
       DexMember<D, R> member) {
@@ -563,7 +563,7 @@ public abstract class DexClass extends DexDefinition
     return (D) definition;
   }
 
-  /** Find method in this class matching {@param method}. */
+  /** Find method in this class matching {@code method}. */
   public DexClassAndMethod lookupClassMethod(DexMethod method) {
     return toClassMethodOrNull(methodCollection.getMethod(method));
   }
@@ -572,7 +572,7 @@ public abstract class DexClass extends DexDefinition
     return method != null ? DexClassAndMethod.create(this, method) : null;
   }
 
-  /** Find method in this class matching {@param method}. */
+  /** Find method in this class matching {@code method}. */
   public DexEncodedMethod lookupMethod(DexMethod method) {
     return methodCollection.getMethod(method);
   }

@@ -14,6 +14,7 @@ import org.gradle.api.artifacts.ExternalModuleDependency
 import org.gradle.api.artifacts.ResolvableConfiguration
 import org.gradle.api.artifacts.dsl.DependencyHandler
 import org.gradle.api.attributes.Attribute
+import org.gradle.api.attributes.Usage
 import org.gradle.api.plugins.JavaPlugin
 import org.gradle.api.provider.Provider
 
@@ -38,6 +39,18 @@ public fun ConfigurationContainer.resolvableFlavor(
   resolvable(name) {
     scopes.forEach { extendsFrom(it.get()) }
     attributes { attribute(R8_FLAVOR_ATTRIBUTE, flavor.attributeValue) }
+  }
+
+public fun Project.resolvableRuntimeClasspath(
+  name: String,
+  vararg scopes: NamedDomainObjectProvider<out Configuration>,
+): NamedDomainObjectProvider<ResolvableConfiguration> =
+  configurations.resolvableFlavor(name, R8Flavor.STANDARD, *scopes).apply {
+    configure {
+      attributes {
+        attribute(Usage.USAGE_ATTRIBUTE, objects.named(Usage::class.java, Usage.JAVA_RUNTIME))
+      }
+    }
   }
 
 public fun ConfigurationContainer.consumableFlavor(
@@ -130,7 +143,7 @@ public fun <T : Any> DependencyHandler.runtimeOnlyExternal(
  *
  * Non-Java packaging and distribution modules (using `java-base`, such as `:swissarmyknife` and
  * `:dist`) do not need this plugin and can declare flavor-attributed configurations directly using
- * [resolvableFlavor] and [consumableFlavor] with [R8Flavor].
+ * [resolvableFlavor], [resolvableRuntimeClasspath], and [consumableFlavor] with [R8Flavor].
  *
  * The custom dependency scopes mirror Gradle's `api`, `implementation`, and `runtimeOnly` semantics
  * for modules that participate in the compiler build:

@@ -33,7 +33,9 @@ import com.android.tools.r8.ir.optimize.AffectedValues;
 import com.android.tools.r8.ir.optimize.UtilityMethodsForCodeOptimizations;
 import com.android.tools.r8.ir.optimize.UtilityMethodsForCodeOptimizations.UtilityMethodForCodeOptimizations;
 import com.android.tools.r8.shaking.AppInfoWithLiveness;
+import com.android.tools.r8.utils.internal.TraversalContinuation;
 import java.util.Set;
+import java.util.TreeSet;
 
 public class TrivialCheckCastAndInstanceOfRemover extends CodeRewriterPass<AppInfoWithLiveness> {
 
@@ -167,7 +169,7 @@ public class TrivialCheckCastAndInstanceOfRemover extends CodeRewriterPass<AppIn
       InstructionListIterator it,
       IRCode code,
       ProgramMethod context,
-      Set<Value> affectedValues,
+      AffectedValues affectedValues,
       MethodProcessor methodProcessor,
       MethodProcessingContext methodProcessingContext) {
     Value inValue = checkCast.object();
@@ -233,11 +235,7 @@ public class TrivialCheckCastAndInstanceOfRemover extends CodeRewriterPass<AppIn
       // to the users of the CheckCast's out value.
       //
       // v2 = CheckCast A v1  ~~>  DebugLocalWrite $v0 <- v1
-      //
-      // The DebugLocalWrite is not a user of the outvalue, we therefore have to wait and take the
-      // CheckCast invalue users that includes the potential DebugLocalWrite.
-      removeOrReplaceByDebugLocalWrite(checkCast, it, inValue, outValue);
-      affectedValues.addAll(inValue.affectedValues());
+      removeOrReplaceByDebugLocalWrite(checkCast, it, inValue, outValue, affectedValues);
       return RemoveCheckCastInstructionIfTrivialResult.REMOVED_CAST_DO_NARROW;
     }
 
@@ -300,8 +298,20 @@ public class TrivialCheckCastAndInstanceOfRemover extends CodeRewriterPass<AppIn
           TypeUtils.computeUseType(
               appViewWithLiveness, context.getReturnType(), checkCast.outValue());
       if (inTypeLattice.lessThanOrEqualUpToNullability(useType, appView)) {
-        return RemoveCheckCastInstructionIfTrivialResult.REMOVED_CAST_DO_NARROW;
+        removeOrReplaceByDebugLocalWrite(checkCast, it, inValue, outValue, affectedValues);
+        return RemoveCheckCastInstructionIfTrivialResult.REMOVED_CAST_DO_PROPAGATE;
       }
+    }
+
+    // If the out-value is cast by a SafeCheckCast to a more specific type, and every runtime
+    // instance of the current cast type is guaranteed to be an instance of the more specific type,
+    // then narrow this cast in place so that the subsequent SafeCheckCast instructions become
+    // trivial.
+    RemoveCheckCastInstructionIfTrivialResult result =
+        tryStrengthenCheckCastTypeToSafeCheckCastUserType(
+            checkCast, castType, castTypeLattice, it, code, context, affectedValues);
+    if (result != null) {
+      return result;
     }
 
     // Otherwise, keep the checkcast to preserve verification errors. E.g., down-cast:
@@ -312,6 +322,97 @@ public class TrivialCheckCastAndInstanceOfRemover extends CodeRewriterPass<AppIn
     assert !inTypeLattice.isDefinitelyNull() || (inValue.isPhi() && !inTypeLattice.isNullType());
     assert outTypeLattice.equalUpToNullability(castTypeLattice);
     return RemoveCheckCastInstructionIfTrivialResult.NO_REMOVALS;
+  }
+
+  private RemoveCheckCastInstructionIfTrivialResult
+      tryStrengthenCheckCastTypeToSafeCheckCastUserType(
+          CheckCast checkCast,
+          DexType castType,
+          TypeElement castTypeLattice,
+          InstructionListIterator it,
+          IRCode code,
+          ProgramMethod context,
+          AffectedValues affectedValues) {
+    Value outValue = checkCast.outValue();
+    if (outValue.hasLocalInfo()) {
+      return null;
+    }
+    Set<DexType> candidateTypes = null;
+    for (Instruction user : outValue.aliasedUsers()) {
+      if (!user.isSafeCheckCast()) {
+        continue;
+      }
+      DexType candidateType = user.asCheckCast().getType();
+      if (!candidateType.isClassType() || candidateType.isIdenticalTo(castType)) {
+        continue;
+      }
+      if (candidateTypes == null) {
+        candidateTypes = new TreeSet<>(DexType::compareTo);
+      }
+      candidateTypes.add(candidateType);
+    }
+    if (candidateTypes == null) {
+      return null;
+    }
+    DexType refinedCastType = null;
+    TypeElement refinedCastTypeLattice = null;
+    for (DexType candidateType : candidateTypes) {
+      TypeElement candidateTypeLattice =
+          candidateType.toTypeElement(appView, checkCast.object().getNullability());
+      if (!candidateTypeLattice.strictlyLessThan(
+          refinedCastTypeLattice != null ? refinedCastTypeLattice : castTypeLattice, appView)) {
+        continue;
+      }
+      DexClass candidateClass = appView.definitionFor(candidateType);
+      if (candidateClass == null
+          || !candidateClass.isResolvable(appView)
+          || AccessControl.isClassAccessible(candidateClass, context, appView())
+              .isPossiblyFalse()) {
+        continue;
+      }
+      if (isEveryInstantiatedSubtypeSubtypeOf(appView(), castType, candidateType)) {
+        refinedCastType = candidateType;
+        refinedCastTypeLattice = candidateTypeLattice;
+      }
+    }
+    if (refinedCastType == null) {
+      return null;
+    }
+    Value object = checkCast.object();
+    Value newOutValue = code.createValue(refinedCastTypeLattice);
+    CheckCast replacement =
+        checkCast.isSafeCheckCast()
+            ? new SafeCheckCast(newOutValue, object, refinedCastType)
+            : new CheckCast(newOutValue, object, refinedCastType, checkCast.ignoreCompatRules());
+    replacement.setPosition(checkCast.getPosition());
+    it.replaceCurrentInstruction(replacement, affectedValues);
+    return RemoveCheckCastInstructionIfTrivialResult.REMOVED_CAST_DO_NARROW;
+  }
+
+  private static boolean isEveryInstantiatedSubtypeSubtypeOf(
+      AppView<AppInfoWithLiveness> appView, DexType castType, DexType refinedCastType) {
+    if (!castType.isClassType()) {
+      return false;
+    }
+    DexProgramClass castClass = asProgramClassOrNull(appView.definitionFor(castType));
+    if (castClass == null
+        || castClass.isAnnotation()
+        || (castClass.isInterface()
+            && appView.getOpenClosedInterfacesCollection().isMaybeOpen(castClass))) {
+      return false;
+    }
+    AppInfoWithLiveness appInfo = appView.appInfo();
+    return appInfo
+        .getObjectAllocationInfoCollection()
+        .traverseInstantiatedSubtypes(
+            castType,
+            subClass ->
+                TraversalContinuation.continueIf(
+                    !subClass.isInterface()
+                        && appInfo.isSubtype(subClass.getType(), refinedCastType)),
+            lambda -> TraversalContinuation.doBreak(),
+            appInfo)
+        .shouldContinue();
   }
 
   // Returns true if the given instance-of instruction was removed.
@@ -473,18 +574,23 @@ public class TrivialCheckCastAndInstanceOfRemover extends CodeRewriterPass<AppIn
   }
 
   private void removeOrReplaceByDebugLocalWrite(
-      Instruction currentInstruction, InstructionListIterator it, Value inValue, Value outValue) {
+      Instruction currentInstruction,
+      InstructionListIterator it,
+      Value inValue,
+      Value outValue,
+      AffectedValues affectedValues) {
     if (outValue.hasLocalInfo()
         && outValue.getLocalInfo().isNotIdenticalTo(inValue.getLocalInfo())) {
       DebugLocalWrite debugLocalWrite = new DebugLocalWrite(outValue, inValue);
-      it.replaceCurrentInstruction(debugLocalWrite);
+      it.replaceCurrentInstruction(debugLocalWrite, affectedValues);
+      affectedValues.add(outValue);
     } else {
       if (outValue.hasLocalInfo()) {
         assert outValue.getLocalInfo().isIdenticalTo(inValue.getLocalInfo());
         // Should remove the end-marker before replacing the current instruction.
         currentInstruction.removeDebugValue(outValue.getLocalInfo());
       }
-      outValue.replaceUsers(inValue);
+      outValue.replaceUsers(inValue, affectedValues);
       it.removeOrReplaceByDebugLocalRead();
     }
   }

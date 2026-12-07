@@ -5,12 +5,11 @@
 package com.android.tools.r8.ir.analysis.framework.intraprocedural;
 
 import com.android.tools.r8.graph.AppView;
-import com.android.tools.r8.ir.code.BasicBlock;
 import java.util.Collection;
 import java.util.Map;
 
 /**
- * The result returned by {@link IntraproceduralDataflowAnalysis#run(BasicBlock)}.
+ * The result returned by {@link IntraproceduralDataflowAnalysis#run(Object)}.
  *
  * <p>The result can be either a {@link SuccessfulDataflowAnalysisResult}, which represents the fact
  * that the dataflow analysis ran to completion and that the (least) fixpoint was computed, or a

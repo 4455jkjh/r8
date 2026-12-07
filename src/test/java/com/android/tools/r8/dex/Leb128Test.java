@@ -44,7 +44,14 @@ public class Leb128Test extends TestBase {
             0xffffff80, // 1..10000000
             0xffffff00, // 1..100000000
             0xffffc07f, // Uses 15 bits with 7 consecutive 0s.
-            Integer.MIN_VALUE + 1));
+            Integer.MIN_VALUE + 1,
+            (1 << 27) - 1, // Max 4-byte positive SLEB128.
+            1 << 27, // Min 5-byte positive SLEB128.
+            (1 << 27) + 4, // 5-byte positive SLEB128 with bit 2 set.
+            Integer.MAX_VALUE, // Max 5-byte positive SLEB128 (bit 2 set).
+            -(1 << 27), // Min 4-byte negative SLEB128.
+            -(1 << 27) - 1, // Max 5-byte negative SLEB128 (bit 2 set).
+            Integer.MIN_VALUE + 4)); // 5-byte negative SLEB128 with bit 2 set.
   }
 
   // Create a DexReader with correct file magic followed by the argument bytes. Positions the

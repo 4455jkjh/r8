@@ -758,8 +758,10 @@ public class SyntheticItems {
   }
 
   private SynthesizingContext getSynthesizingContext(
-      ProgramDefinition context, AppView<?> appView) {
-    return getSynthesizingContext(context, appView.appInfo().getClassToFeatureSplitMap());
+      ProgramDefinition context, AppView<?> appView, SyntheticKind kind) {
+    SynthesizingContext synthesizingContext =
+        getSynthesizingContext(context, appView.appInfo().getClassToFeatureSplitMap());
+    return kind.getForceBaseSplit() ? synthesizingContext.toBaseSplit() : synthesizingContext;
   }
 
   /** Used to find the synthesizing context for a new synthetic that is about to be created. */
@@ -892,7 +894,8 @@ public class SyntheticItems {
     SyntheticKind kind = kindSelector.select(naming);
     // Obtain the outer synthesizing context in the case the context itself is synthetic.
     // This is to ensure a flat input-type -> synthetic-item mapping.
-    SynthesizingContext outerContext = getSynthesizingContext(context.getClassContext(), appView);
+    SynthesizingContext outerContext =
+        getSynthesizingContext(context.getClassContext(), appView, kind);
     Function<SynthesizingContext, DexType> contextToType =
         c -> SyntheticNaming.createInternalType(kind, c, context.getSyntheticSuffix(), appView);
     return internalCreateProgramClass(
@@ -906,7 +909,7 @@ public class SyntheticItems {
       AppView<?> appView,
       Consumer<SyntheticProgramClassBuilder> fn) {
     SyntheticKind kind = kindSelector.select(naming);
-    SynthesizingContext outerContext = internalGetOuterContext(context, appView);
+    SynthesizingContext outerContext = internalGetOuterContext(context, appView, kind);
     Function<SynthesizingContext, DexType> contextToType =
         c -> SyntheticNaming.createFixedType(kind, c, appView.dexItemFactory());
     return internalCreateProgramClass(
@@ -917,7 +920,7 @@ public class SyntheticItems {
       SyntheticKindSelector kindSelector, DexClass context, AppView<?> appView) {
     SyntheticKind kind = kindSelector.select(naming);
     assert kind.isFixedSuffixSynthetic();
-    SynthesizingContext outerContext = internalGetOuterContext(context, appView);
+    SynthesizingContext outerContext = internalGetOuterContext(context, appView, kind);
     DexType type = SyntheticNaming.createFixedType(kind, outerContext, appView.dexItemFactory());
     DexClass clazz = appView.definitionFor(type);
     assert clazz != null : "Missing existing fixed class " + type;
@@ -928,9 +931,10 @@ public class SyntheticItems {
 
   // Obtain the outer synthesizing context in the case the context itself is synthetic.
   // This is to ensure a flat input-type -> synthetic-item mapping.
-  private SynthesizingContext internalGetOuterContext(DexClass context, AppView<?> appView) {
+  private SynthesizingContext internalGetOuterContext(
+      DexClass context, AppView<?> appView, SyntheticKind kind) {
     return context.isProgramClass()
-        ? getSynthesizingContext(context.asProgramClass(), appView)
+        ? getSynthesizingContext(context.asProgramClass(), appView, kind)
         : SynthesizingContext.fromNonSyntheticInputContext(context.asClasspathOrLibraryClass());
   }
 
@@ -954,7 +958,7 @@ public class SyntheticItems {
     SyntheticKind kind = kindSelector.select(naming);
     assert kind.isFixedSuffixSynthetic();
     Consumer<DexProgramClass> onReferencingContextConsumer = ConsumerUtils.emptyConsumer();
-    SynthesizingContext outerContext = internalGetOuterContext(context, appView);
+    SynthesizingContext outerContext = internalGetOuterContext(context, appView, kind);
     return internalEnsureFixedProgramClass(
         kind, fn, onCreationConsumer, onReferencingContextConsumer, outerContext, appView);
   }
@@ -1251,8 +1255,8 @@ public class SyntheticItems {
       Supplier<String> syntheticIdSupplier) {
     // Obtain the outer synthesizing context in the case the context itself is synthetic.
     // This is to ensure a flat input-type -> synthetic-item mapping.
-    SynthesizingContext outerContext = getSynthesizingContext(context, appView);
     SyntheticKind kind = kindSelector.select(naming);
+    SynthesizingContext outerContext = getSynthesizingContext(context, appView, kind);
     DexType type =
         SyntheticNaming.createInternalType(kind, outerContext, syntheticIdSupplier.get(), appView);
 

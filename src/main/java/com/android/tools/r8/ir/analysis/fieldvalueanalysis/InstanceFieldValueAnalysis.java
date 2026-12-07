@@ -121,7 +121,7 @@ public class InstanceFieldValueAnalysis extends FieldValueAnalysis {
   @Override
   boolean isSubjectToOptimization(DexClassAndField field, ProgramMethod context) {
     return !field.getAccessFlags().isStatic()
-        && field.getHolderType().isIdenticalTo(context.getHolderType());
+        && appView.appInfo().isSubtype(context.getHolderType(), field.getHolderType());
   }
 
   @Override
@@ -131,7 +131,9 @@ public class InstanceFieldValueAnalysis extends FieldValueAnalysis {
 
   @Override
   void updateFieldOptimizationInfo(DexClassAndField field, FieldInstruction fieldPut, Value value) {
-    if (fieldNeverWrittenBetweenInstancePutAndMethodExit(field, fieldPut.asInstancePut())) {
+    InstancePut instancePut = fieldPut.asInstancePut();
+    if (instancePut.object().getAliasedValue().isThis()
+        && fieldNeverWrittenBetweenInstancePutAndMethodExit(field, instancePut)) {
       recordInstanceFieldIsInitializedWithValue(field, value);
     }
   }
@@ -250,9 +252,11 @@ public class InstanceFieldValueAnalysis extends FieldValueAnalysis {
     }
 
     if (appView.appInfo().isInstanceFieldWrittenOnlyInInstanceInitializers(field)) {
-      if (parentConstructorCall.getInvokedMethod().getHolderType() != context.getHolderType()) {
-        // The field is only written in instance initializers of the enclosing class, and the
-        // constructor call targets a constructor in the super class.
+      DexType parentConstructorHolder = parentConstructorCall.getInvokedMethod().getHolderType();
+      if (parentConstructorHolder.isNotIdenticalTo(context.getHolderType())
+          && !appView.appInfo().isSubtype(parentConstructorHolder, field.getHolderType())) {
+        // The field is only written in instance initializers of its holder class, and the
+        // constructor call targets a superclass above the field's holder.
         return true;
       }
 
@@ -309,6 +313,9 @@ public class InstanceFieldValueAnalysis extends FieldValueAnalysis {
 
   private boolean fieldNeverWrittenBetweenParentConstructorCallAndMethodExit(
       DexClassAndField field) {
+    if (putsPerField.containsKey(field)) {
+      return false;
+    }
     if (field.isFinalOrEffectivelyFinal(appView)) {
       return true;
     }

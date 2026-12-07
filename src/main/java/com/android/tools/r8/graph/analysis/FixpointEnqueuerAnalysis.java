@@ -13,7 +13,7 @@ public interface FixpointEnqueuerAnalysis {
 
   /**
    * Called when the Enqueuer reaches a fixpoint. This may happen multiple times, since each
-   * analysis may enqueue items into the worklist upon the fixpoint using {@param worklist}.
+   * analysis may enqueue items into the worklist upon the fixpoint using {@code worklist}.
    */
   default void notifyFixpoint(
       Enqueuer enqueuer, EnqueuerWorklist worklist, ExecutorService executorService, Timing timing)

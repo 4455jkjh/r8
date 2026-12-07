@@ -207,6 +207,11 @@ public class AssumeInfoCollection {
     }
 
     public AssumeInfo.Builder getOrCreateFieldInfo(DexField field) {
+      // Make initial creation slower to make retrievals faster and lock-free.
+      AssumeInfo.Builder existing = fieldInfos.get(field);
+      if (existing != null) {
+        return existing;
+      }
       return fieldInfos.computeIfAbsent(field, ignoreKey(AssumeInfo::builder));
     }
 
@@ -215,6 +220,11 @@ public class AssumeInfoCollection {
     }
 
     public AssumeMethodInfoCollection.Builder getOrCreateMethodInfo(DexMethod method) {
+      // Make initial creation slower to make retrievals faster and lock-free.
+      AssumeMethodInfoCollection.Builder existing = methodInfos.get(method);
+      if (existing != null) {
+        return existing;
+      }
       return methodInfos.computeIfAbsent(method, ignoreKey(AssumeMethodInfoCollection::builder));
     }
 

@@ -721,9 +721,7 @@ public class AppView<T extends AppInfo> implements DexDefinitionSupplier, Librar
     return graphLens;
   }
 
-  /**
-   * @return true if the graph lens changed, otherwise false.
-   */
+  /** Returns true if the graph lens changed, otherwise false. */
   @SuppressWarnings("ReferenceEquality")
   public boolean setGraphLens(GraphLens graphLens) {
     if (graphLens != this.graphLens) {
@@ -750,13 +748,31 @@ public class AppView<T extends AppInfo> implements DexDefinitionSupplier, Librar
   }
 
   private boolean disallowFurtherInitClassUses = false;
+  private boolean disallowFurtherStoreStoreFenceUses = false;
 
-  public void dissallowFurtherInitClassUses() {
+  public void disallowFurtherInitClassUses() {
     disallowFurtherInitClassUses = true;
+  }
+
+  public void disallowFurtherStoreStoreFenceUses() {
+    disallowFurtherStoreStoreFenceUses = true;
   }
 
   public boolean canUseInitClass() {
     return !disallowFurtherInitClassUses && options().isShrinking();
+  }
+
+  public boolean canUseStoreStoreFence() {
+    if (options().canUseJavaLangVarHandleStoreStoreFence(this)) {
+      return true;
+    }
+    if (options().inlinerOptions().enableConstructorInliningWithFinalFieldsPreAndroidT
+        && getSyntheticUnsafeClass() != null
+        && getSyntheticUnsafeClass().getStoreStoreFenceMethod() != null
+        && !disallowFurtherStoreStoreFenceUses) {
+      return true;
+    }
+    return false;
   }
 
   public InitClassLens initClassLens() {

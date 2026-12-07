@@ -4,10 +4,16 @@
 package com.android.tools.r8.keepanno.androidx;
 
 import static com.android.tools.r8.ToolHelper.getFilesInTestFolderRelativeToClass;
+import static org.hamcrest.CoreMatchers.containsString;
+import static org.hamcrest.MatcherAssert.assertThat;
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertThrows;
+import static org.junit.Assume.assumeFalse;
+import static org.junit.Assume.assumeTrue;
 
 import androidx.annotation.keep.UsesReflectionToConstruct;
 import com.android.tools.r8.ToolHelper.DexVm.Version;
+import com.android.tools.r8.keepanno.ast.KeepAnnotationParserException;
 import com.android.tools.r8.references.Reference;
 import com.android.tools.r8.transformers.ClassFileTransformer.FieldPredicate;
 import com.android.tools.r8.transformers.ClassFileTransformer.MethodPredicate;
@@ -374,6 +380,30 @@ public class KeepUsesReflectionForInstantiationMultipleConstructorsTest
         "com.android.tools.r8.keepanno.androidx.kt.IntAndLongArgsConstructorsClassNameKt",
         expectedRulesKotlin(
             "com.android.tools.r8.keepanno.androidx.kt.IntAndLongArgsConstructorsClassName"));
+  }
+
+  @Test
+  public void testInvalidBothParameterTypesAndParameterTypeNames() throws Exception {
+    // TODO(b/587855480): Extend error handling scope.
+    assumeTrue(parameters.isExtractRules());
+    assumeFalse(parameters.isPG());
+    byte[] bytes =
+        setAnnotationOnMethod(
+            ClassWithAnnotation.class,
+            MethodPredicate.onName("foo"),
+            builder ->
+                builder
+                    .setAnnotationClass(Reference.classFromClass(UsesReflectionToConstruct.class))
+                    .setField("classConstant", KeptClass.class)
+                    .setArray("parameterTypes", int.class)
+                    .setArray("parameterTypeNames", "int"));
+    KeepAnnotationParserException error =
+        assertThrows(
+            KeepAnnotationParserException.class,
+            () -> testExtractedRules(ImmutableList.of(bytes), ExpectedRules.builder().build()));
+    assertThat(error.getMessage(), containsString("Mutually exclusive"));
+    assertThat(error.getMessage(), containsString("parameterTypes"));
+    assertThat(error.getMessage(), containsString("parameterTypeNames"));
   }
 
   // Test class without annotation to be used by multiple tests inserting annotations using a

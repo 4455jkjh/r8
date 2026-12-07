@@ -3,16 +3,16 @@
 // BSD-style license that can be found in the LICENSE file.
 package com.android.tools.r8.jdk9.privateitf;
 
-import static com.android.tools.r8.DiagnosticsMatcher.diagnosticMessage;
-import static org.hamcrest.CoreMatchers.containsString;
-import static org.junit.Assert.assertThrows;
+import static com.android.tools.r8.utils.codeinspector.Matchers.isPresent;
+import static org.hamcrest.MatcherAssert.assertThat;
+import static org.junit.Assert.assertFalse;
 
-import com.android.tools.r8.CompilationFailedException;
 import com.android.tools.r8.TestCompileResult;
 import com.android.tools.r8.TestCompilerBuilder;
 import com.android.tools.r8.TestParameters;
 import com.android.tools.r8.TestParametersCollection;
 import com.android.tools.r8.utils.AndroidApiLevel;
+import com.android.tools.r8.utils.codeinspector.MethodSubject;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
@@ -51,6 +51,26 @@ public class DexVersion35UpToApi30Test extends PrivateInterfaceMethodStaticizerT
   }
 
   @Test
+  public void testDefaultAndStaticInterfaceMethodsInDexInput() throws Exception {
+    Path dexInput =
+        testForD8(parameters)
+            .addProgramClassFileData(getProgramClassFileData(TestClass.class, I.class, A.class))
+            .addOptionsModification(
+                options -> options.getTestingOptions().enableDexVersion35UpToApi30 = false)
+            .compile()
+            .writeToZip();
+    // DEX version 035 is also emitted when there are no class file inputs.
+    TestCompileResult<?, ?> compileResult =
+        testForD8(parameters)
+            .addProgramFiles(dexInput)
+            .addOptionsModification(
+                options -> options.getTestingOptions().enableDexVersion35UpToApi30 = true)
+            .compile();
+    assertExpectedDexVersion(parameters, compileResult);
+    compileResult.run(parameters.getRuntime(), TestClass.class).assertSuccessWithOutputLines("42");
+  }
+
+  @Test
   public void testPrivateInstanceInterfaceMethodInDexInput() throws Exception {
     Path dexInput =
         testForD8(parameters)
@@ -61,15 +81,26 @@ public class DexVersion35UpToApi30Test extends PrivateInterfaceMethodStaticizerT
                 options -> options.getTestingOptions().enableDexVersion35UpToApi30 = false)
             .compile()
             .writeToZip();
-    // The private instance interface method in the DEX input is staticized.
-    TestCompileResult<?, ?> compileResult =
+    // The private instance interface methods of DEX inputs are not staticized.
+    TestCompilerBuilder<?, ?, ?, ?, ?> builder =
         testForD8(parameters)
             .addProgramFiles(dexInput)
             .addOptionsModification(
-                options -> options.getTestingOptions().enableDexVersion35UpToApi30 = true)
-            .compile();
-    assertExpectedDexVersion(parameters, compileResult);
+                options -> options.getTestingOptions().enableDexVersion35UpToApi30 = true);
+    if (isStaticized(parameters)) {
+      assertCompilationError(builder, "Cannot encode private instance interface method");
+      return;
+    }
+    TestCompileResult<?, ?> compileResult = builder.compile();
+    assertDexVersion(getDefaultDexVersion(parameters), compileResult);
     compileResult
+        .inspect(
+            inspector -> {
+              MethodSubject compute =
+                  inspector.clazz(IWithPrivate.class).uniqueMethodWithOriginalName("compute");
+              assertThat(compute, isPresent());
+              assertFalse(compute.isStatic());
+            })
         .run(parameters.getRuntime(), TestClassWithPrivate.class)
         .assertSuccessWithOutputLines("42");
   }
@@ -82,15 +113,7 @@ public class DexVersion35UpToApi30Test extends PrivateInterfaceMethodStaticizerT
             .addOptionsModification(
                 options -> options.getTestingOptions().enableDexVersion35UpToApi30 = true);
     if (isStaticized(parameters)) {
-      assertThrows(
-          CompilationFailedException.class,
-          () ->
-              builder.compileWithExpectedDiagnostics(
-                  diagnostics ->
-                      diagnostics.assertErrorsMatch(
-                          diagnosticMessage(
-                              containsString(
-                                  "Cannot encode non-static native interface method")))));
+      assertCompilationError(builder, "Cannot encode non-static native interface method");
     } else {
       TestCompileResult<?, ?> compileResult = builder.compile();
       assertDexVersion(getDefaultDexVersion(parameters), compileResult);

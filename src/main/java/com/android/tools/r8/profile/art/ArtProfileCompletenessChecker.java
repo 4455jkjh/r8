@@ -82,6 +82,7 @@ public class ArtProfileCompletenessChecker {
     return true;
   }
 
+  @SuppressWarnings("ReferenceEquality")
   private static void recordMissingDefinition(
       AppView<?> appView,
       ProgramDefinition definition,
@@ -90,24 +91,25 @@ public class ArtProfileCompletenessChecker {
     if (completenessExceptions.contains(ALLOW_MISSING_ENUM_UNBOXING_UTILITY_METHODS)) {
       DexType contextType = definition.getContextType();
       SyntheticItems syntheticItems = appView.getSyntheticItems();
-      if (syntheticItems.isSynthetic(contextType)) {
-        if (syntheticItems.isSyntheticOfKind(
-                contextType, naming -> naming.ENUM_UNBOXING_CHECK_NOT_ZERO_METHOD)
-            || syntheticItems.isSyntheticOfKind(
-                contextType, naming -> naming.ENUM_UNBOXING_LOCAL_UTILITY_CLASS)
-            || syntheticItems.isSyntheticOfKind(
-                contextType, naming -> naming.ENUM_UNBOXING_SHARED_UTILITY_CLASS)) {
-          return;
-        }
+      if (syntheticItems.isSynthetic(contextType)
+          && syntheticItems.hasKindThatMatches(
+              contextType,
+              (kind, kinds) ->
+                  kind == kinds.ENUM_UNBOXING_CHECK_NOT_ZERO_METHOD
+                      || kind == kinds.ENUM_UNBOXING_LOCAL_UTILITY_CLASS
+                      || kind == kinds.ENUM_UNBOXING_SHARED_UTILITY_CLASS)) {
+        return;
       }
     }
     if (completenessExceptions.contains(ALLOW_MISSING_UNSAFE_HELPER_METHODS)) {
       DexType contextType = definition.getContextType();
       SyntheticItems syntheticItems = appView.getSyntheticItems();
-      if (syntheticItems.isSynthetic(contextType)) {
-        if (syntheticItems.isSyntheticOfKind(contextType, naming -> naming.UNSAFE_HELPER)) {
-          return;
-        }
+      if (syntheticItems.isSynthetic(contextType)
+          && syntheticItems.hasKindThatMatches(
+              contextType,
+              (kind, kinds) ->
+                  kind == kinds.STORE_STORE_FENCE_HELPER || kind == kinds.UNSAFE_HELPER)) {
+        return;
       }
     }
     missing.add(definition.getReference());

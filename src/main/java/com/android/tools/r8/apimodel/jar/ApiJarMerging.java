@@ -18,7 +18,7 @@ public class ApiJarMerging {
     return jarInfo;
   }
 
-  /** Returns a new info, which has all the merged info of {@param infos}. */
+  /** Returns a new info, which has all the merged info of {@code infos}. */
   public static ApiJarInfo mergeJarInfos(Iterable<ApiJarInfo> infos)
       throws ApiDatabaseGeneratorException {
     ApiJarInfo info = ApiJarInfo.empty();

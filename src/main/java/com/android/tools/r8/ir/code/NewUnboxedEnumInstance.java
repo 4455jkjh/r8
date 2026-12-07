@@ -171,7 +171,7 @@ public class NewUnboxedEnumInstance extends Instruction {
   }
 
   @Override
-  public void buildLir(LirBuilder<Value, ?> builder) {
+  public void buildLir(LirBuilder builder) {
     builder.addNewUnboxedEnumInstance(clazz, ordinal);
   }
 }

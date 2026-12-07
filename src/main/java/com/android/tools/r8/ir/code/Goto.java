@@ -115,7 +115,7 @@ public class Goto extends JumpInstruction {
   }
 
   @Override
-  public void buildLir(LirBuilder<Value, ?> builder) {
+  public void buildLir(LirBuilder builder) {
     builder.addGoto(getTarget());
   }
 }

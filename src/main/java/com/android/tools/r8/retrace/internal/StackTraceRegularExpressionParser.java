@@ -158,13 +158,53 @@ public class StackTraceRegularExpressionParser
     }
   }
 
-  private static final String notAllowedCharacters = "\\s\\[\\];:()<>";
+  private static final String notAllowedCharactersInClassLoaderOrModule = "\\s\\[\\];:()<>";
+  private static final String notAllowedCharacters =
+      notAllowedCharactersInClassLoaderOrModule + "./";
+  private static final String notAllowedCharactersInMethodArgument = notAllowedCharacters + ",";
   private static final String identifierPrefix = "[^\\d" + notAllowedCharacters + "]";
   private static final String identifierSuffix = "[^" + notAllowedCharacters + "]*";
   private static final String identifierSegment = identifierPrefix + identifierSuffix;
+  private static final String subsequentIdentifierSegment = "[^" + notAllowedCharacters + "]+";
+  private static final String subsequentIdentifierSegmentPossessive =
+      "[^" + notAllowedCharacters + "]++";
+  // Quantifying atomic groups directly as (?>...)* compiles to Pattern$Curly rather than a
+  // recursive Pattern$Loop, greatly reducing Java stack frames per segment even though the inner
+  // segment expressions are already possessive.
+  private static final String dotSeparatedSubsequentIdentifier =
+      "(?>" + subsequentIdentifierSegmentPossessive + "\\.)*" + subsequentIdentifierSegment;
+  private static final String dotSeparatedIdentifier =
+      identifierSegment + "(?:\\." + dotSeparatedSubsequentIdentifier + ")?";
+  private static final String methodArgumentIdentifierPrefix =
+      "[^\\d" + notAllowedCharactersInMethodArgument + "]";
+  private static final String methodArgumentIdentifierSuffix =
+      "[^" + notAllowedCharactersInMethodArgument + "]*";
+  private static final String methodArgumentIdentifierSuffixPossessive =
+      "[^" + notAllowedCharactersInMethodArgument + "]*+";
+  private static final String methodArgumentIdentifierSegment =
+      methodArgumentIdentifierPrefix + methodArgumentIdentifierSuffix;
+  private static final String methodArgumentIdentifierSegmentPossessive =
+      methodArgumentIdentifierPrefix + methodArgumentIdentifierSuffixPossessive;
+  private static final String methodArgumentSubsequentIdentifierSegment =
+      "[^" + notAllowedCharactersInMethodArgument + "]+";
+  private static final String methodArgumentSubsequentIdentifierSegmentPossessive =
+      "[^" + notAllowedCharactersInMethodArgument + "]++";
+  private static final String classLoaderOrModuleNonSlashChar =
+      "[^" + notAllowedCharactersInClassLoaderOrModule + "/]";
+  // StackTraceElement prefixes at most two '/'-delimited segments: [<loader>/][<module>[@<ver>]/].
+  private static final String firstClassLoaderOrModuleSegment =
+      "(?:[^\\d"
+          + notAllowedCharactersInClassLoaderOrModule
+          + "/]"
+          + classLoaderOrModuleNonSlashChar
+          + "*+)?+/";
+  private static final String optionalSecondClassLoaderOrModuleSegment =
+      "(?:" + classLoaderOrModuleNonSlashChar + "*+/)?";
+  private static final String classLoaderOrModulePrefix =
+      firstClassLoaderOrModuleSegment + optionalSecondClassLoaderOrModuleSegment;
 
   private static final String METHOD_NAME_REGULAR_EXPRESSION =
-      "(?:(" + identifierSegment + "|\\<init\\>|\\<clinit\\>))";
+      "(?:" + identifierSegment + "|\\<init\\>|\\<clinit\\>)";
 
   abstract static class ClassNameGroup extends RegularExpressionGroup {
 
@@ -206,7 +246,12 @@ public class StackTraceRegularExpressionParser
 
     @Override
     String subExpression() {
-      return "(" + identifierSegment + "\\.)*" + identifierSegment;
+      return "(?:"
+          + classLoaderOrModulePrefix
+          + dotSeparatedSubsequentIdentifier
+          + "|"
+          + dotSeparatedIdentifier
+          + ")";
     }
 
     @Override
@@ -219,7 +264,13 @@ public class StackTraceRegularExpressionParser
 
     @Override
     String subExpression() {
-      return "(?:" + identifierSegment + "\\/)*" + identifierSegment;
+      // Quantify (?>...)* directly to compile to Pattern$Curly and shrink Pattern stack frames.
+      return identifierSegment
+          + "(?:\\/(?>"
+          + subsequentIdentifierSegmentPossessive
+          + "\\/)*"
+          + subsequentIdentifierSegment
+          + ")?";
     }
 
     @Override
@@ -274,8 +325,18 @@ public class StackTraceRegularExpressionParser
     String subExpression() {
       String anyNonDigitNonColonCharNonWhiteSpace = "[^\\d:\\s]";
       String anyNonColonChar = "[^:]";
-      String colonsWithNonDigitOrWhiteSpaceSuffix = ":+" + anyNonDigitNonColonCharNonWhiteSpace;
-      return "(?:" + colonsWithNonDigitOrWhiteSpaceSuffix + "|" + anyNonColonChar + "*)*";
+      String colonsWithNonDigitOrWhiteSpaceSuffix = ":++" + anyNonDigitNonColonCharNonWhiteSpace;
+      // Quantify (?>...)* directly with a possessive inner '*' to compile to Pattern$Curly and
+      // shrink stack frames; the trailing non-possessive optional group preserves backtracking over
+      // trailing delimiters (e.g., ')').
+      return anyNonColonChar
+          + "*(?>"
+          + colonsWithNonDigitOrWhiteSpaceSuffix
+          + anyNonColonChar
+          + "*+)*(?:"
+          + colonsWithNonDigitOrWhiteSpaceSuffix
+          + anyNonColonChar
+          + "*)?";
     }
 
     @Override
@@ -362,8 +423,22 @@ public class StackTraceRegularExpressionParser
     }
   }
 
-  private static final String JAVA_TYPE_REGULAR_EXPRESSION =
-      "(" + identifierSegment + "\\.)*" + identifierSegment + "[\\[\\]]*";
+  private static final String JAVA_TYPE_REGULAR_EXPRESSION = dotSeparatedIdentifier + "[\\[\\]]*";
+
+  // Quantify (?>...)* directly to compile to Pattern$Curly and shrink Pattern stack frames.
+  private static final String METHOD_ARGUMENT_TYPE_REGULAR_EXPRESSION =
+      methodArgumentIdentifierSegment
+          + "(?:\\.(?>"
+          + methodArgumentSubsequentIdentifierSegmentPossessive
+          + "\\.)*"
+          + methodArgumentSubsequentIdentifierSegment
+          + ")?[\\[\\]]*";
+
+  private static final String METHOD_ARGUMENT_TYPE_REGULAR_EXPRESSION_POSSESSIVE =
+      methodArgumentIdentifierSegmentPossessive
+          + "(?:\\."
+          + methodArgumentSubsequentIdentifierSegmentPossessive
+          + ")*+[\\[\\]]*+";
 
   private static class FieldOrReturnTypeGroup extends RegularExpressionGroup {
 
@@ -389,10 +464,12 @@ public class StackTraceRegularExpressionParser
 
     @Override
     String subExpression() {
-      return "(("
-          + JAVA_TYPE_REGULAR_EXPRESSION
-          + "\\,\\s*)*"
-          + JAVA_TYPE_REGULAR_EXPRESSION
+      // Keep the outer '*' non-possessive so custom regexes with a ',' delimiter after %a can
+      // backtrack, while quantifying (?>...)* directly to compile to Pattern$Curly.
+      return "(?:(?>"
+          + METHOD_ARGUMENT_TYPE_REGULAR_EXPRESSION_POSSESSIVE
+          + "\\,\\s*+)*"
+          + METHOD_ARGUMENT_TYPE_REGULAR_EXPRESSION
           + ")?";
     }
 

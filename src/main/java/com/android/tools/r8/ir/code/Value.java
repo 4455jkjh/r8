@@ -1752,6 +1752,10 @@ public class Value implements Comparable<Value>, InstructionOrValue {
     return definition.getBlockOrNull();
   }
 
+  public Nullability getNullability() {
+    return type.nullability();
+  }
+
   public TypeElement getType() {
     return type;
   }
