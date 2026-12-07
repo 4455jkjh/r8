@@ -230,12 +230,14 @@ tasks {
       dependencies =
         externalDepsConfig.flatMap { config ->
           config.incoming.artifacts.resolvedArtifacts.map { artifacts ->
-            artifacts.mapNotNull {
-              val compId = it.id.componentIdentifier
-              if (compId is ModuleComponentIdentifier) {
-                "${compId.group}:${compId.module}"
-              } else null
-            }
+            artifacts
+              .mapNotNull {
+                val compId = it.id.componentIdentifier
+                if (compId is ModuleComponentIdentifier) {
+                  "${compId.group}:${compId.module}"
+                } else null
+              }
+              .sorted()
           }
         }
       consolidatedOutputFile = File(getRootDir(), "build/generatedLicense/LICENSE")
