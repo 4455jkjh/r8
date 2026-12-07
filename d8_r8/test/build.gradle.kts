@@ -100,9 +100,6 @@ val assistantJarConfig =
 val r8AssistantLibScope = configurations.dependencyScope("r8AssistantLibScope")
 val r8AssistantLibConfig =
   configurations.resolvable("r8AssistantLibConfig") { extendsFrom(r8AssistantLibScope.get()) }
-val jdk25HomeScope = configurations.dependencyScope("jdk25HomeScope")
-val jdk25HomeConfig =
-  configurations.resolvable("jdk25HomeConfig") { extendsFrom(jdk25HomeScope.get()) }
 
 val coverageExecScope = configurations.dependencyScope("coverageExecScope")
 val coverageExecConfig =
@@ -127,7 +124,6 @@ dependencies {
   keepAnnoToolsJarScope(project(":keepanno", "keepannoToolsJar"))
   keepAnnoAndroidXAnnotationsJarScope(project(":keepanno", "keepannoAndroidXAnnotationsJar"))
   undesugarerJarScope(project(":library_desugar_undesugarer", "undesugarerJar"))
-  jdk25HomeScope(project(":third_party", "jdk25Home"))
   coverageExecScope(project(":tests_java_8", "jacocoExecElements"))
   coverageExecScope(project(":tests_java_11", "jacocoExecElements"))
   coverageExecScope(project(":tests_java_17", "jacocoExecElements"))
@@ -232,7 +228,8 @@ tasks {
   ) {
     swissArmyKnifeClasspath.from(r8WithRelocatedDepsTask.flatMap { it.outputFile })
     compiler = "tracereferences"
-    libs.from(jdk25HomeConfig, testDeps, mainDepsJarFilesConfig)
+    useLibJdk(Jdk.JDK_25)
+    libs.from(testDeps, mainDepsJarFilesConfig)
     targets.from(targetJars)
     sources.from(testJars)
     outputFile = layout.buildDirectory.file("libs/$artifactName")
@@ -319,7 +316,7 @@ tasks {
   ) {
     swissArmyKnifeClasspath.from(r8WithRelocatedDepsTask.flatMap { it.outputFile })
     compiler = "r8"
-    libs.from(jdk25HomeConfig)
+    useLibJdk(Jdk.JDK_25)
     classpath.from(r8JarProvider, testDeps)
     if (addTestBaseClasspath) {
       classpath.from(packageTestBase)

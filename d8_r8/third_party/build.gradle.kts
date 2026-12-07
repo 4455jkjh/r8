@@ -774,13 +774,6 @@ configurations.consumable("jdwpTestsJar") {
   outgoing.artifact(jdwpTests.flatMap { it.outputDir.file("apache-harmony-jdwp-tests-host.jar") })
 }
 
-configurations.consumable("jdk25Home") {
-  val isMac = DefaultNativePlatform.getCurrentOperatingSystem().isMacOsX
-  outgoing.artifact(
-    jdk25.flatMap { if (isMac) it.outputDir.dir("Contents/Home") else it.outputDir }
-  )
-}
-
 tasks.register("downloadDeps") { dependsOn(publicTasks) }
 
 tasks.register("downloadTestDeps") { dependsOn(publicTestTasks) }

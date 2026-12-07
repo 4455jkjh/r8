@@ -5,6 +5,7 @@
 import javax.inject.Inject
 import org.gradle.api.DefaultTask
 import org.gradle.api.file.ConfigurableFileCollection
+import org.gradle.api.file.DirectoryProperty
 import org.gradle.api.file.RegularFileProperty
 import org.gradle.api.provider.ListProperty
 import org.gradle.api.provider.Property
@@ -13,11 +14,15 @@ import org.gradle.api.tasks.Classpath
 import org.gradle.api.tasks.Input
 import org.gradle.api.tasks.InputFile
 import org.gradle.api.tasks.InputFiles
+import org.gradle.api.tasks.Internal
 import org.gradle.api.tasks.Optional
 import org.gradle.api.tasks.OutputFile
 import org.gradle.api.tasks.PathSensitive
 import org.gradle.api.tasks.PathSensitivity
 import org.gradle.api.tasks.TaskAction
+import org.gradle.jvm.toolchain.JavaLanguageVersion
+import org.gradle.jvm.toolchain.JavaToolchainService
+import org.gradle.kotlin.dsl.getByName
 import org.gradle.process.ExecOperations
 
 @CacheableTask
@@ -36,6 +41,22 @@ public abstract class SwissArmyKnifeTask : DefaultTask() {
 
   @get:[Optional Classpath]
   public abstract val libs: ConfigurableFileCollection
+
+  @get:[Optional Input]
+  public abstract val libJavaVersion: Property<Int>
+
+  /** Represented by [libJavaVersion], we do not want to index the entire JDK directory. */
+  @get:Internal public abstract val libJavaHome: DirectoryProperty
+
+  public fun useLibJdk(jdk: Jdk) {
+    libJavaVersion.set(jdk.version)
+    libJavaHome.set(
+      project.extensions
+        .getByName<JavaToolchainService>("javaToolchains")
+        .launcherFor { languageVersion.set(JavaLanguageVersion.of(jdk.version)) }
+        .map { it.metadata.installationPath }
+    )
+  }
 
   @get:[Optional Classpath]
   public abstract val targets: ConfigurableFileCollection
@@ -92,6 +113,12 @@ public abstract class SwissArmyKnifeTask : DefaultTask() {
       myArgs.addAll(inputFiles.flatMap { listOf("--input", it.absolutePath) })
       myArgs.addAll(inputNoResFiles.flatMap { listOf("--input-no-res", it.absolutePath) })
       myArgs.addAll(libs.flatMap { listOf("--lib", it.absolutePath) })
+      if (libJavaHome.isPresent) {
+        check(libJavaVersion.isPresent) {
+          "libJavaVersion must be set alongside libJavaHome for build cache correctness."
+        }
+        myArgs.addAll(listOf("--lib", libJavaHome.get().asFile.absolutePath))
+      }
       myArgs.addAll(targets.flatMap { listOf("--target", it.absolutePath) })
       myArgs.addAll(sources.flatMap { listOf("--source", it.absolutePath) })
       myArgs.addAll(
