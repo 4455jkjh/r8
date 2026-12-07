@@ -68,7 +68,7 @@ public abstract class RunBenchmarkTask : DefaultTask() {
     val rootDir = project.getRoot()
     val providers = project.providers
     val daemonJvmPropsFile =
-      project.rootProject.layout.projectDirectory.file("gradle/gradle-daemon-jvm.properties")
+      project.isolated.rootProject.projectDirectory.file("gradle/gradle-daemon-jvm.properties")
     val javaToolchains = project.extensions.getByType(JavaToolchainService::class.java)
 
     repoRoot.set(rootDir)
