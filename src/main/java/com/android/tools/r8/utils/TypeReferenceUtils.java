@@ -11,7 +11,6 @@ import com.android.tools.r8.references.ArrayReference;
 import com.android.tools.r8.references.ClassReference;
 import com.android.tools.r8.references.PrimitiveReference;
 import com.android.tools.r8.references.TypeReference;
-import com.android.tools.r8.utils.internal.ListUtils;
 import com.android.tools.r8.utils.internal.exceptions.Unreachable;
 import java.util.Comparator;
 import java.util.List;
@@ -62,11 +61,14 @@ public class TypeReferenceUtils {
       TypeReference returnType,
       DexItemFactory dexItemFactory,
       Function<ClassReference, DexType> classReferenceConverter) {
+    DexType[] parameterTypes =
+        formalTypes.isEmpty() ? DexType.EMPTY_ARRAY : new DexType[formalTypes.size()];
+    int i = 0;
+    for (TypeReference formalType : formalTypes) {
+      parameterTypes[i++] = toDexType(formalType, dexItemFactory, classReferenceConverter);
+    }
     return dexItemFactory.createProto(
-        toDexType(returnType, dexItemFactory, classReferenceConverter),
-        ListUtils.map(
-            formalTypes,
-            formalType -> toDexType(formalType, dexItemFactory, classReferenceConverter)));
+        toDexType(returnType, dexItemFactory, classReferenceConverter), parameterTypes);
   }
 
   public static DexType toDexType(TypeReference typeReference, DexItemFactory dexItemFactory) {

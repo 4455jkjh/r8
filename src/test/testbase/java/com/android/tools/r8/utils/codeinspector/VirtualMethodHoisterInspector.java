@@ -16,7 +16,6 @@ import com.android.tools.r8.repackaging.RepackagingLens;
 import java.lang.reflect.Method;
 import java.util.Arrays;
 import java.util.Set;
-import java.util.stream.Collectors;
 
 public class VirtualMethodHoisterInspector {
   private final Set<DexMethod> hoisted;
@@ -65,7 +64,7 @@ public class VirtualMethodHoisterInspector {
             toRepackagedDexType(method.getReturnType()),
             Arrays.stream(method.getParameterTypes())
                 .map(this::toRepackagedDexType)
-                .collect(Collectors.toList())),
+                .toArray(DexType[]::new)),
         factory.createString(method.getName()));
   }
 

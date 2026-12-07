@@ -39,6 +39,7 @@ import com.google.common.collect.ImmutableSet;
 import it.unimi.dsi.fastutil.ints.Int2ReferenceArrayMap;
 import it.unimi.dsi.fastutil.objects.ReferenceOpenHashSet;
 import java.util.ArrayDeque;
+import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collection;
 import java.util.Collections;
@@ -49,7 +50,6 @@ import java.util.IdentityHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
-import java.util.RandomAccess;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.function.Consumer;
@@ -5038,13 +5038,10 @@ public class DexItemFactory {
     return protos.getOrCreate(returnType, parameters);
   }
 
-  /**
-   * Creates a canonical {@link DexProto}. {@code parameters} must implement {@link RandomAccess}.
-   */
-  public DexProto createProto(DexType returnType, List<DexType> parameters) {
+  @SuppressWarnings("NonApiType")
+  public DexProto createProto(DexType returnType, ArrayList<DexType> parameters) {
     assert returnType != null;
     assert parameters != null;
-    assert parameters instanceof RandomAccess;
     return protos.getOrCreate(returnType, parameters);
   }
 

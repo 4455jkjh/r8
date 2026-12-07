@@ -75,6 +75,7 @@ import com.android.tools.r8.utils.AndroidApiLevel;
 import com.android.tools.r8.utils.AndroidApp;
 import com.android.tools.r8.utils.AndroidSdkIntFullEncoding;
 import com.android.tools.r8.utils.InternalOptions;
+import com.android.tools.r8.utils.internal.ArrayUtils;
 import com.android.tools.r8.utils.internal.ListUtils;
 import com.android.tools.r8.utils.internal.exceptions.Unreachable;
 import com.android.tools.r8.utils.timing.Timing;
@@ -83,7 +84,6 @@ import com.google.common.collect.ImmutableMap;
 import java.io.IOException;
 import java.util.ArrayList;
 import java.util.Collection;
-import java.util.Collections;
 import java.util.IdentityHashMap;
 import java.util.List;
 import java.util.Map;
@@ -1348,7 +1348,7 @@ public final class BackportedMethodRewriter implements CfInstructionDesugaring {
       name = factory.createString("of");
       for (int i = 1; i <= 10; i++) {
         final int formalCount = i;
-        proto = factory.createProto(type, Collections.nCopies(i, factory.objectType));
+        proto = factory.createProto(type, ArrayUtils.filled(new DexType[i], factory.objectType));
         method = factory.createMethod(type, proto, name);
         addProvider(
             new MethodGenerator(
@@ -1365,7 +1365,7 @@ public final class BackportedMethodRewriter implements CfInstructionDesugaring {
       name = factory.createString("of");
       for (int i = 1; i <= 10; i++) {
         final int formalCount = i;
-        proto = factory.createProto(type, Collections.nCopies(i, factory.objectType));
+        proto = factory.createProto(type, ArrayUtils.filled(new DexType[i], factory.objectType));
         method = factory.createMethod(type, proto, name);
         addProvider(
             new MethodGenerator(
@@ -1382,7 +1382,8 @@ public final class BackportedMethodRewriter implements CfInstructionDesugaring {
       name = factory.createString("of");
       for (int i = 1; i <= 10; i++) {
         final int formalCount = i;
-        proto = factory.createProto(type, Collections.nCopies(i * 2, factory.objectType));
+        proto =
+            factory.createProto(type, ArrayUtils.filled(new DexType[i * 2], factory.objectType));
         method = factory.createMethod(type, proto, name);
         addProvider(
             new MethodGenerator(

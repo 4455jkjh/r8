@@ -28,7 +28,6 @@ import it.unimi.dsi.fastutil.objects.ReferenceOpenHashSet;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collection;
-import java.util.Collections;
 import java.util.List;
 import java.util.Set;
 import java.util.concurrent.CyclicBarrier;
@@ -439,22 +438,23 @@ public class DexItemFactoryTest extends TestBase {
     assertSame(p1, factory1.createProto(factory1.voidType, factory1.intType, factory1.stringType));
 
     // Verify 0-arity canonicalization across all four overloads regardless of creation order.
+    ArrayList<DexType> emptyList = new ArrayList<>();
     DexProto zFromSingle = factory1.createProto(factory1.intType);
     assertSame(zFromSingle, factory1.createProto(factory1.intType, DexTypeList.empty()));
     assertSame(zFromSingle, factory1.createProto(factory1.intType, DexType.EMPTY_ARRAY));
-    assertSame(zFromSingle, factory1.createProto(factory1.intType, Collections.emptyList()));
+    assertSame(zFromSingle, factory1.createProto(factory1.intType, emptyList));
 
     DexProto zFromTypeList = factory1.createProto(factory1.longType, DexTypeList.empty());
     assertSame(zFromTypeList, factory1.createProto(factory1.longType));
     assertSame(zFromTypeList, factory1.createProto(factory1.longType, DexType.EMPTY_ARRAY));
-    assertSame(zFromTypeList, factory1.createProto(factory1.longType, Collections.emptyList()));
+    assertSame(zFromTypeList, factory1.createProto(factory1.longType, emptyList));
 
     DexProto zFromArray = factory1.createProto(factory1.floatType, DexType.EMPTY_ARRAY);
     assertSame(zFromArray, factory1.createProto(factory1.floatType));
     assertSame(zFromArray, factory1.createProto(factory1.floatType, DexTypeList.empty()));
-    assertSame(zFromArray, factory1.createProto(factory1.floatType, Collections.emptyList()));
+    assertSame(zFromArray, factory1.createProto(factory1.floatType, emptyList));
 
-    DexProto zFromList = factory1.createProto(factory1.doubleType, Collections.emptyList());
+    DexProto zFromList = factory1.createProto(factory1.doubleType, emptyList);
     assertSame(zFromList, factory1.createProto(factory1.doubleType));
     assertSame(zFromList, factory1.createProto(factory1.doubleType, DexTypeList.empty()));
     assertSame(zFromList, factory1.createProto(factory1.doubleType, DexType.EMPTY_ARRAY));
@@ -462,19 +462,23 @@ public class DexItemFactoryTest extends TestBase {
     assertNotEquals(zFromSingle, zFromTypeList);
 
     // Verify cross-overload hash and equality agreement for 1-, 2-, and 5-arity protos in all
-    // creation orders (List -> array -> DexTypeList, array -> List -> DexTypeList,
-    // DexTypeList -> array -> List). Clone arrays when constructing DexTypeLists so Arrays.equals
-    // compares elements rather than short-circuiting on array identity.
+    // creation orders (ArrayList -> array -> DexTypeList, array -> ArrayList -> DexTypeList,
+    // DexTypeList -> array -> ArrayList). Clone arrays when constructing DexTypeLists so
+    // Arrays.equals compares elements rather than short-circuiting on array identity.
     DexType[] arity1Arr = new DexType[] {factory1.createType("Lpkg/ParamA;")};
-    List<DexType> arity1List = Arrays.asList(arity1Arr);
+    ArrayList<DexType> arity1List = new ArrayList<>(Arrays.asList(arity1Arr));
     DexTypeList arity1TypeList = new DexTypeList(arity1Arr.clone());
     DexProto a1 = factory1.createProto(factory1.voidType, arity1List);
+    arity1List.set(0, factory1.intType);
+    arity1List.clear();
+    assertEquals(1, a1.parameters.size());
+    assertSame(arity1Arr[0], a1.parameters.get(0));
     assertSame(a1, factory1.createProto(factory1.voidType, arity1Arr));
     assertSame(a1, factory1.createProto(factory1.voidType, arity1TypeList));
 
     DexType[] arity2Arr =
         new DexType[] {factory1.createType("Lpkg/ParamB;"), factory1.createType("Lpkg/ParamC;")};
-    List<DexType> arity2List = Arrays.asList(arity2Arr);
+    ArrayList<DexType> arity2List = new ArrayList<>(Arrays.asList(arity2Arr));
     DexTypeList arity2TypeList = new DexTypeList(arity2Arr.clone());
     DexProto a2 = factory1.createProto(factory1.booleanType, arity2Arr);
     assertSame(a2, factory1.createProto(factory1.booleanType, arity2List));
@@ -488,7 +492,7 @@ public class DexItemFactoryTest extends TestBase {
           factory1.createType("Lpkg/ParamD;"),
           factory1.createType("[Lpkg/ParamE;")
         };
-    List<DexType> arity5List = Arrays.asList(arity5Arr);
+    ArrayList<DexType> arity5List = new ArrayList<>(Arrays.asList(arity5Arr));
     DexTypeList arity5TypeList = new DexTypeList(arity5Arr.clone());
     DexProto a5 = factory1.createProto(factory1.stringType, arity5TypeList);
     assertSame(arity5TypeList, a5.parameters);
@@ -663,7 +667,7 @@ public class DexItemFactoryTest extends TestBase {
     int protoCount = 4096;
     DexType[] returnTypes = new DexType[protoCount];
     DexType[][] arrayParams = new DexType[protoCount][];
-    List<List<DexType>> listParams = new ArrayList<>(protoCount);
+    List<ArrayList<DexType>> listParams = new ArrayList<>(protoCount);
     DexTypeList[] typeListParams = new DexTypeList[protoCount];
     int[] nonZeroArities = new int[] {1, 2, 3, 5};
     for (int i = 0; i < protoCount; i++) {
@@ -680,7 +684,7 @@ public class DexItemFactoryTest extends TestBase {
         }
       }
       arrayParams[i] = params;
-      listParams.add(Arrays.asList(params));
+      listParams.add(new ArrayList<>(Arrays.asList(params)));
       typeListParams[i] = DexTypeList.create(params.clone());
     }
 

@@ -88,13 +88,13 @@ import com.android.tools.r8.utils.DescriptorUtils;
 import com.android.tools.r8.utils.InternalOptions;
 import com.android.tools.r8.utils.PreloadedClassFileProvider;
 import com.android.tools.r8.utils.Reporter;
+import com.android.tools.r8.utils.TypeReferenceUtils;
 import com.android.tools.r8.utils.ZipUtils.ZipBuilder;
 import com.android.tools.r8.utils.codeinspector.ClassSubject;
 import com.android.tools.r8.utils.codeinspector.CodeInspector;
 import com.android.tools.r8.utils.codeinspector.FoundClassSubject;
 import com.android.tools.r8.utils.codeinspector.FoundMethodSubject;
 import com.android.tools.r8.utils.codeinspector.MethodSubject;
-import com.android.tools.r8.utils.internal.ListUtils;
 import com.android.tools.r8.utils.internal.StringUtils;
 import com.android.tools.r8.utils.internal.collections.Pair;
 import com.android.tools.r8.utils.internal.exceptions.Unreachable;
@@ -1145,9 +1145,7 @@ public class TestBase {
 
   protected static DexProto buildProto(
       TypeReference returnType, List<TypeReference> formalTypes, DexItemFactory factory) {
-    return factory.createProto(
-        returnType == null ? factory.voidType : buildType(returnType, factory),
-        ListUtils.map(formalTypes, type -> buildType(type, factory)));
+    return TypeReferenceUtils.toDexProto(formalTypes, returnType, factory);
   }
 
   protected static List<ProguardConfigurationRule> buildKeepRuleForClass(

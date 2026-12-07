@@ -478,7 +478,7 @@ public class VarHandleDesugaring implements CfInstructionDesugaring, CfClassSynt
 
     // Convert the arguments by boxing except for primitive int and long.
     ImmutableList.Builder<CfInstruction> builder = ImmutableList.builder();
-    List<DexType> newParameters = new ArrayList<>(proto.parameters.size());
+    ArrayList<DexType> newParameters = new ArrayList<>(proto.parameters.size());
     DexType argumentType = null;
     boolean hasWideArgument = false;
     if (nonCoordinateArguments > 0) {

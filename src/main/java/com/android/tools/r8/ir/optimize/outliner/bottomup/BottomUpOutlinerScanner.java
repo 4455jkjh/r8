@@ -714,7 +714,11 @@ public class BottomUpOutlinerScanner {
 
     DexProto getProto(AppView<?> appView, DexType returnType) {
       DexItemFactory factory = appView.dexItemFactory();
-      List<DexType> parameters = new ArrayList<>(outlinedArguments.size());
+      if (outlinedArguments.isEmpty()) {
+        return factory.createProto(returnType);
+      }
+      DexType[] parameters = new DexType[outlinedArguments.size()];
+      int i = 0;
       for (Argument outlinedArgument : outlinedArguments) {
         TypeElement useType =
             TypeUtils.computeUseType(appView, factory.voidType, outlinedArgument.outValue());
@@ -726,7 +730,7 @@ public class BottomUpOutlinerScanner {
           assert appView.options().canHaveDalvikIntUsedAsNonIntPrimitiveTypeBug();
           return null;
         }
-        parameters.add(DexTypeUtils.toDexType(factory, useType));
+        parameters[i++] = DexTypeUtils.toDexType(factory, useType);
       }
       return factory.createProto(returnType, parameters);
     }

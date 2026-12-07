@@ -11,7 +11,6 @@ import com.android.tools.r8.graph.DexString;
 import com.android.tools.r8.graph.DexType;
 import com.android.tools.r8.graph.MethodAccessFlags;
 import java.util.ArrayList;
-import java.util.List;
 
 public class HumanMethodParser extends AbstractMethodParser {
 
@@ -20,7 +19,7 @@ public class HumanMethodParser extends AbstractMethodParser {
   private DexType returnType;
   private DexType holder;
   private DexString methodName;
-  private List<DexType> argTypes;
+  private ArrayList<DexType> argTypes;
   // Resulting values.
   private DexMethod method;
   private MethodAccessFlags flags;
