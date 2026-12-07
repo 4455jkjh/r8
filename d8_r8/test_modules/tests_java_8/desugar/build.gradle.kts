@@ -23,15 +23,17 @@ tasks {
   }
 }
 
-val testngScope by configurations.dependencyScope("testngScope")
-val testngConfig by configurations.resolvable("testngConfig") { extendsFrom(testngScope) }
-val javaBasePatchSourcesScope by configurations.dependencyScope("javaBasePatchSourcesScope")
-val javaBasePatchSourcesConfig by
-  configurations.resolvable("javaBasePatchSourcesConfig") { extendsFrom(javaBasePatchSourcesScope) }
-val jdkTestLibrarySourcesScope by configurations.dependencyScope("jdkTestLibrarySourcesScope")
-val jdkTestLibrarySourcesConfig by
+val testngScope = configurations.dependencyScope("testngScope")
+val testngConfig = configurations.resolvable("testngConfig") { extendsFrom(testngScope.get()) }
+val javaBasePatchSourcesScope = configurations.dependencyScope("javaBasePatchSourcesScope")
+val javaBasePatchSourcesConfig =
+  configurations.resolvable("javaBasePatchSourcesConfig") {
+    extendsFrom(javaBasePatchSourcesScope.get())
+  }
+val jdkTestLibrarySourcesScope = configurations.dependencyScope("jdkTestLibrarySourcesScope")
+val jdkTestLibrarySourcesConfig =
   configurations.resolvable("jdkTestLibrarySourcesConfig") {
-    extendsFrom(jdkTestLibrarySourcesScope)
+    extendsFrom(jdkTestLibrarySourcesScope.get())
   }
 
 dependencies {
@@ -67,9 +69,9 @@ val compileJavaBaseExtension =
     targetCompatibility = JavaVersion.VERSION_11.toString()
     source(javaBasePatchSourcesConfig, jdkTestLibrarySourcesConfig)
     include("**/*.java")
-    classpath = testngConfig
+    classpath = testngConfig.get()
     destinationDirectory.set(layout.buildDirectory.dir("classes/javaBaseExtension"))
-    val javaBasePatchFiles: FileCollection = javaBasePatchSourcesConfig
+    val javaBasePatchFiles: FileCollection = javaBasePatchSourcesConfig.get()
     options.compilerArgumentProviders.add(
       CommandLineArgumentProvider {
         listOf(

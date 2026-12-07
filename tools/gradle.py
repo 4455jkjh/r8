@@ -107,18 +107,18 @@ def run_gradle_in(gradle_cmd,
         # Make sure to run offline for release and archive builds
         args.extend(['--offline'])
     if not any(
-            arg.startswith('-Porg.gradle.java.installations.paths=')
+            arg.startswith('-Dorg.gradle.java.installations.paths=')
             for arg in args):
-        args.append('-Porg.gradle.java.installations.paths=' +
+        args.append('-Dorg.gradle.java.installations.paths=' +
                     get_java_installations_paths())
     if not any(
-            arg.startswith('-Porg.gradle.java.installations.auto-detect=')
+            arg.startswith('-Dorg.gradle.java.installations.auto-detect=')
             for arg in args):
-        args.append('-Porg.gradle.java.installations.auto-detect=false')
+        args.append('-Dorg.gradle.java.installations.auto-detect=false')
     if not any(
-            arg.startswith('-Porg.gradle.java.installations.auto-download=')
+            arg.startswith('-Dorg.gradle.java.installations.auto-download=')
             for arg in args):
-        args.append('-Porg.gradle.java.installations.auto-download=false')
+        args.append('-Dorg.gradle.java.installations.auto-download=false')
     if quiet:
         args.append('--quiet')
     cmd.extend(args)
