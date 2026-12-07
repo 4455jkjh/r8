@@ -39,15 +39,17 @@ public abstract class R8SettingsPlugin : Plugin<Settings> {
 
     // Set up task tracing to write perfetto traces to root/build/tracing
     getFlowScope().always(TracingServiceCloseAction::class.java) {}
-    settings.gradle.beforeProject {
+    val traceDir = File(settings.rootDir, "build/tracing")
+    settings.gradle.lifecycle.beforeProject {
+      val tracingService =
+        gradle.sharedServices.registerIfAbsent(
+          "tracingBuildService",
+          TracingBuildService::class.java,
+        ) {
+          parameters.traceDir.set(traceDir)
+        }
       tasks.configureEach {
-        val tracingService =
-          settings.gradle.sharedServices.registerIfAbsent(
-            "tracingBuildService",
-            TracingBuildService::class.java,
-          ) {
-            parameters.traceDir.set(File(settings.rootDir, "build/tracing"))
-          }
+        usesService(tracingService)
         doFirst { tracingService.get().beginSection(path) }
         doLast { tracingService.get().endSection() }
       }
