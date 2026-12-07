@@ -121,6 +121,12 @@ tools/test.py -q --no-internal --no-r8lib *ProguardConfigurationParserTest*
 tools/test.py -q --no-internal --no-r8lib *ProguardConfigurationParserTest* *ClassInlinerTest*
 ```
 
+When using `--no-r8lib`, you can pass `--test-module` (repeatable) to run only specific test module(s) under `d8_r8/test_modules/` instead of all test modules:
+
+```bash
+tools/test.py -q --no-internal --no-r8lib --test-module tests_java_8 *ProguardConfigurationParserTest*
+```
+
 Only run without `-q` if more information is needed about the build details.
 
 ### Updating code for tests extending `com.android.tools.r8.cfmethodgeneration.CodeGenerationBase`
