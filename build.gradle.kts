@@ -6,9 +6,8 @@ plugins { id("dependencies-plugin") }
 
 tasks {
   register<Delete>("clean") {
-    delete(rootProject.layout.buildDirectory)
+    delete(layout.buildDirectory)
     gradle.includedBuilds.forEach { dependsOn(it.task(":clean")) }
-    subprojects.forEach { dependsOn(it.tasks.named("clean")) }
   }
   register("r8") { dependsOn(":dist:r8WithRelocatedDeps") }
   register("swissArmyKnife") { dependsOn(":swissarmyknife:jar") }
