@@ -21,7 +21,6 @@ import org.junit.runners.Parameterized.Parameters;
 public class InstanceOfMissingTypeTest extends TestBase {
 
   private static final List<String> EXPECTED = ImmutableList.of("false", "true");
-  private static final List<String> UNEXPECTED = ImmutableList.of("false", "false");
 
   @Parameter(0)
   public TestParameters parameters;
@@ -62,11 +61,7 @@ public class InstanceOfMissingTypeTest extends TestBase {
         .compile()
         .addRunClasspathClasses(MissingInterface.class)
         .run(parameters.getRuntime(), Main.class)
-        // TODO(b/557273808): Sub should evaluate to "true" on DEX instead of "false".
-        .applyIf(
-            parameters.isDexRuntime(),
-            r -> r.assertSuccessWithOutputLines(UNEXPECTED),
-            r -> r.assertSuccessWithOutputLines(EXPECTED));
+        .assertSuccessWithOutputLines(EXPECTED);
   }
 
   public interface MissingInterface {}

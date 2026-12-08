@@ -117,7 +117,8 @@ public class RuntimeWorkaroundCodeRewriter {
             if (instanceOfType.isClassType(t -> t.getClassType().isNotIdenticalTo(objectType))
                 && !instanceOfType.lessThanOrEqual(valueType, appView)
                 && !valueType.lessThanOrEqual(instanceOfType, appView)
-                && !valueType.isBasedOnMissingClass(appView.withClassHierarchy())) {
+                && !valueType.isBasedOnMissingClass(appView.withClassHierarchy())
+                && !instanceOfType.isBasedOnMissingClass(appView.withClassHierarchy())) {
               instructionIterator.replaceCurrentInstructionWithConstBooleanFalse(code);
               changed = true;
             }
