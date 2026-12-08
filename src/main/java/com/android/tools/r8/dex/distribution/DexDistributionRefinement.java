@@ -17,19 +17,20 @@ import com.android.tools.r8.graph.DexType;
 import com.android.tools.r8.ir.conversion.LensCodeRewriterUtils;
 import com.android.tools.r8.threading.TaskCollection;
 import com.android.tools.r8.utils.InternalOptions;
-import com.android.tools.r8.utils.internal.ArrayUtils;
 import com.android.tools.r8.utils.internal.ListUtils;
 import com.android.tools.r8.utils.timing.Timing;
 import com.google.common.base.Predicate;
-import it.unimi.dsi.fastutil.ints.IntArrayList;
-import it.unimi.dsi.fastutil.ints.IntArrays;
+import com.google.common.collect.Iterables;
 import it.unimi.dsi.fastutil.objects.Reference2IntMap;
 import it.unimi.dsi.fastutil.objects.Reference2IntOpenHashMap;
 import it.unimi.dsi.fastutil.objects.ReferenceOpenHashSet;
 import java.util.ArrayList;
-import java.util.Arrays;
 import java.util.Comparator;
+import java.util.IdentityHashMap;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
+import java.util.Set;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.ExecutorService;
 import java.util.function.Function;
@@ -70,11 +71,6 @@ public class DexDistributionRefinement {
   // Number of primary candidates processed per wave on large multi-file passes.
   private static final int WAVE_SIZE = 512;
 
-  @FunctionalInterface
-  private interface IntRangeConsumer {
-    void accept(int start, int end);
-  }
-
   private final AppView<?> appView;
   private final InternalOptions options;
   private final VirtualFileCycler cycler;
@@ -82,13 +78,11 @@ public class DexDistributionRefinement {
 
   // Per-file state across refinement passes for each VirtualFile in the partition: cached 64K
   // section limits and whether the file remains non-empty (active).
-  private final FileRefinementState[] fileStates;
-  // Flat array of expanded items across all files in deterministic (file, DexType) order.
-  private ExpandedClassItems[] allClassItems;
-  // Current owning FileRefinementState for each class in allClassItems.
-  private FileRefinementState[] classFile;
-  // Maps each program DexType in the partition to its index in allClassItems (-1 if absent).
-  private Reference2IntOpenHashMap<DexType> typeToClassIndex;
+  private final List<FileRefinementState> fileStates;
+  // Expanded classes across all files in deterministic (file, DexType) order.
+  private List<ClassRefinementState> classes;
+  // Maps each program DexType in the partition to its ClassRefinementState.
+  private Map<DexType, ClassRefinementState> typeToClass;
 
   private DexDistributionRefinement(
       AppView<?> appView,
@@ -102,10 +96,7 @@ public class DexDistributionRefinement {
     this.options = appView.options();
     this.cycler = cycler;
     this.enableContainerDex = options.enableContainerDex();
-    this.fileStates =
-        ArrayUtils.initialize(
-            new FileRefinementState[filesSubjectToRefinement.size()],
-            i -> new FileRefinementState(filesSubjectToRefinement.get(i)));
+    this.fileStates = ListUtils.map(filesSubjectToRefinement, FileRefinementState::new);
     initialize(executorService, timing);
   }
 
@@ -147,76 +138,78 @@ public class DexDistributionRefinement {
       throws ExecutionException {
     timing.begin("Initialize");
 
-    int numClasses = 0;
-    for (FileRefinementState state : fileStates) {
-      numClasses += state.file.classes().size();
-    }
-
     // Sort classes in each virtual file by DexType for deterministic candidate evaluation and
-    // moves, and populate the flat global arrays directly.
-    allClassItems = new ExpandedClassItems[numClasses];
-    classFile = new FileRefinementState[numClasses];
-    typeToClassIndex = new Reference2IntOpenHashMap<>(numClasses);
-    typeToClassIndex.defaultReturnValue(-1);
-    DexProgramClass[] allClasses = new DexProgramClass[numClasses];
-    int[] fileOffsets = new int[fileStates.length + 1];
-    int offset = 0;
-    for (int i = 0; i < fileStates.length; i++) {
-      FileRefinementState state = fileStates[i];
-      DexProgramClass[] sorted = state.file.classes().toArray(DexProgramClass.EMPTY_ARRAY);
-      Arrays.sort(sorted, Comparator.comparing(DexClass::getType));
-      System.arraycopy(sorted, 0, allClasses, offset, sorted.length);
-      Arrays.fill(classFile, offset, offset + sorted.length, state);
-      for (int j = 0; j < sorted.length; j++) {
-        typeToClassIndex.put(sorted[j].getType(), offset + j);
-      }
-      offset += sorted.length;
-      fileOffsets[i + 1] = offset;
+    // moves.
+    List<DexProgramClass> allClasses = new ArrayList<>();
+    for (FileRefinementState state : fileStates) {
+      allClasses.addAll(
+          ListUtils.sort(state.file.classes(), Comparator.comparing(DexClass::getType)));
     }
 
     // Expand each class's transitive DEX references into compact ExpandedClassItems.
-    expandItemsConcurrently(allClasses, executorService);
+    List<ExpandedClassItems> expanded = expandItemsConcurrently(allClasses, executorService);
+
+    classes = new ArrayList<>(expanded.size());
+    typeToClass = new IdentityHashMap<>(expanded.size());
+    Map<FileRefinementState, List<ClassRefinementState>> classesByFile = new LinkedHashMap<>();
+    int offset = 0;
+    for (FileRefinementState state : fileStates) {
+      int size = state.file.classes().size();
+      List<ClassRefinementState> fileClasses = new ArrayList<>(size);
+      for (int j = 0; j < size; j++) {
+        ClassRefinementState clazz =
+            new ClassRefinementState(offset + j, expanded.get(offset + j), state);
+        fileClasses.add(clazz);
+        typeToClass.put(clazz.getType(), clazz);
+      }
+      classes.addAll(fileClasses);
+      classesByFile.put(state, fileClasses);
+      offset += size;
+    }
 
     // Concurrently compute initial reference counters for each virtual file. Each (file, item-kind)
     // pair owns a separate Reference2IntOpenHashMap, so all tasks update disjoint maps without
     // synchronization.
-    computeReferenceCountersConcurrently(fileOffsets, executorService);
+    computeReferenceCountersConcurrently(classesByFile, executorService);
 
     timing.end();
   }
 
-  private void expandItemsConcurrently(
-      DexProgramClass[] allClasses, ExecutorService executorService) throws ExecutionException {
+  private List<ExpandedClassItems> expandItemsConcurrently(
+      List<DexProgramClass> allClasses, ExecutorService executorService) throws ExecutionException {
     LensCodeRewriterUtils rewriter = new LensCodeRewriterUtils(appView, true);
-    processIndexBuckets(
-        0,
-        allClasses.length,
+    return processListBucketsConcurrently(
+        allClasses,
         EXPAND_BUCKET_SIZE,
         executorService,
-        (bucketStart, bucketEnd) -> {
+        bucket -> {
           ExpandedItemCollector collector = new ExpandedItemCollector(appView);
-          for (int classId = bucketStart; classId < bucketEnd; classId++) {
-            allClassItems[classId] = collector.expand(allClasses[classId], rewriter);
+          List<ExpandedClassItems> result = new ArrayList<>(bucket.size());
+          for (DexProgramClass clazz : bucket) {
+            result.add(collector.expand(clazz, rewriter));
           }
+          return result;
         });
   }
 
   private void computeReferenceCountersConcurrently(
-      int[] fileOffsets, ExecutorService executorService) throws ExecutionException {
+      Map<FileRefinementState, List<ClassRefinementState>> classesByFile,
+      ExecutorService executorService)
+      throws ExecutionException {
     TaskCollection<Void> taskCollection =
-        new TaskCollection<>(options, executorService, fileStates.length * 7);
-    for (int i = 0; i < fileStates.length; i++) {
-      int start = fileOffsets[i];
-      int end = fileOffsets[i + 1];
-      VirtualFileIndexedItemCollection items = fileStates[i].file.indexedItems;
-      submitCountReferencesTask(taskCollection, items.callSites, start, end, e -> e.callSites);
-      submitCountReferencesTask(taskCollection, items.fields, start, end, e -> e.fields);
-      submitCountReferencesTask(taskCollection, items.methods, start, end, e -> e.methods);
+        new TaskCollection<>(options, executorService, fileStates.size() * 7);
+    for (Map.Entry<FileRefinementState, List<ClassRefinementState>> entry :
+        classesByFile.entrySet()) {
+      List<ClassRefinementState> fileClasses = entry.getValue();
+      VirtualFileIndexedItemCollection items = entry.getKey().file.indexedItems;
+      submitCountReferencesTask(taskCollection, items.callSites, fileClasses, e -> e.callSites);
+      submitCountReferencesTask(taskCollection, items.fields, fileClasses, e -> e.fields);
+      submitCountReferencesTask(taskCollection, items.methods, fileClasses, e -> e.methods);
       submitCountReferencesTask(
-          taskCollection, items.methodHandles, start, end, e -> e.methodHandles);
-      submitCountReferencesTask(taskCollection, items.protos, start, end, e -> e.protos);
-      submitCountReferencesTask(taskCollection, items.strings, start, end, e -> e.strings);
-      submitCountReferencesTask(taskCollection, items.types, start, end, e -> e.types);
+          taskCollection, items.methodHandles, fileClasses, e -> e.methodHandles);
+      submitCountReferencesTask(taskCollection, items.protos, fileClasses, e -> e.protos);
+      submitCountReferencesTask(taskCollection, items.strings, fileClasses, e -> e.strings);
+      submitCountReferencesTask(taskCollection, items.types, fileClasses, e -> e.types);
     }
     taskCollection.await();
   }
@@ -224,14 +217,13 @@ public class DexDistributionRefinement {
   private <T> void submitCountReferencesTask(
       TaskCollection<Void> tasks,
       Reference2IntOpenHashMap<T> map,
-      int start,
-      int end,
+      List<ClassRefinementState> fileClasses,
       Function<ExpandedClassItems, T[]> itemsGetter)
       throws ExecutionException {
     tasks.submit(
         () -> {
-          for (int classId = start; classId < end; classId++) {
-            incrementReferenceCounters(map, itemsGetter.apply(allClassItems[classId]));
+          for (ClassRefinementState clazz : fileClasses) {
+            incrementReferenceCounters(map, itemsGetter.apply(clazz.items));
           }
         });
   }
@@ -259,7 +251,7 @@ public class DexDistributionRefinement {
     runPasses(passes, executorService, timing);
 
     // Fixup empty files.
-    if (ArrayUtils.any(fileStates, FileRefinementState::isEmpty)) {
+    if (Iterables.any(fileStates, FileRefinementState::isEmpty)) {
       cycler.removeEmptyFilesAndRenumber();
     }
   }
@@ -269,11 +261,10 @@ public class DexDistributionRefinement {
   // with live reference-count updates and immediate neighbor/type cascade.
   private void runPasses(int passes, ExecutorService executorService, Timing timing)
       throws ExecutionException {
-    PassScratch scratch = new PassScratch(allClassItems.length);
     for (int pass = 0; pass < passes; pass++) {
       boolean changed;
       try (Timing t = timing.begin(pass, p -> "Pass " + p)) {
-        changed = runPass(scratch, executorService, timing);
+        changed = runPass(executorService, timing);
       }
       if (!changed) {
         break;
@@ -281,51 +272,41 @@ public class DexDistributionRefinement {
     }
   }
 
-  private boolean runPass(PassScratch scratch, ExecutorService executorService, Timing timing)
+  private boolean runPass(ExecutorService executorService, Timing timing)
       throws ExecutionException {
-    int numClasses = allClassItems.length;
-
     // Phase 1: Concurrently screen active classes for those with at least one beneficial target
     // file against the initial pass snapshot.
+    List<ClassMoveCandidate> candidates;
     try (Timing t1 = timing.begin("Compute target files")) {
-      processIndexBuckets(
-          0,
-          numClasses,
-          TARGET_FILE_BUCKET_SIZE,
-          executorService,
-          (bucketStart, bucketEnd) -> {
-            Timing threadTiming = timing.createThreadTiming("Compute target files", options);
-            for (int classId = bucketStart; classId < bucketEnd; classId++) {
-              FileRefinementState sourceState = classFile[classId];
-              ExpandedClassItems items = allClassItems[classId];
-              int savings = countItemsWithReferenceCountOne(items, sourceState);
-              if (hasBeneficialTargetForClass(items, sourceState, savings)) {
-                scratch.classSavings[classId] = savings;
-                scratch.candidateSources[classId] = sourceState;
-              } else {
-                scratch.classSavings[classId] = -1;
-              }
-            }
-            threadTiming.end().notifyThreadTimingFinished();
-          });
+      candidates =
+          processListBucketsConcurrently(
+              classes,
+              TARGET_FILE_BUCKET_SIZE,
+              executorService,
+              bucket -> {
+                Timing threadTiming = timing.createThreadTiming("Compute target files", options);
+                List<ClassMoveCandidate> bucketCandidates = new ArrayList<>();
+                for (ClassRefinementState clazz : bucket) {
+                  FileRefinementState sourceState = clazz.file;
+                  int savings = countItemsWithReferenceCountOne(clazz.items, sourceState);
+                  if (hasBeneficialTargetForClass(clazz.items, sourceState, savings)) {
+                    bucketCandidates.add(new ClassMoveCandidate(clazz, sourceState, savings));
+                  }
+                }
+                threadTiming.end().notifyThreadTimingFinished();
+                return bucketCandidates;
+              });
     }
 
     // Phase 2: Order candidates by descending exclusive savings and apply moves with live
     // reference-count updates and immediate neighbor/type cascade.
     boolean changed;
     try (Timing t2 = timing.begin("Move classes to target files")) {
-      int numCandidates = 0;
-      for (int classId = 0; classId < numClasses; classId++) {
-        if (scratch.classSavings[classId] != -1) {
-          scratch.classMoveOrder[numCandidates++] = classId;
-        }
-      }
-      sortDescendingByScore(scratch.classMoveOrder, numCandidates, scratch.classSavings);
-      if (numCandidates <= SEQUENTIAL_CANDIDATE_THRESHOLD || fileStates.length == 2) {
-        changed = applyMovesSequentially(scratch.classMoveOrder, numCandidates);
+      candidates.sort(Comparator.comparingInt((ClassMoveCandidate c) -> c.savings).reversed());
+      if (candidates.size() <= SEQUENTIAL_CANDIDATE_THRESHOLD || fileStates.size() == 2) {
+        changed = applyMovesSequentially(candidates);
       } else {
-        scratch.ensureWaveBuffers(numClasses);
-        changed = applyMovesInWaves(numCandidates, scratch, executorService);
+        changed = applyMovesInWaves(candidates, executorService);
       }
     }
 
@@ -337,39 +318,36 @@ public class DexDistributionRefinement {
     return changed;
   }
 
-  private void processIndexBuckets(
-      int start,
-      int end,
+  private <T, R> List<R> processListBucketsConcurrently(
+      List<T> items,
       int bucketSize,
       ExecutorService executorService,
-      IntRangeConsumer consumer)
+      Function<List<T>, List<R>> bucketProcessor)
       throws ExecutionException {
-    if (start >= end) {
-      return;
+    if (items.isEmpty()) {
+      return new ArrayList<>();
     }
-    int total = end - start;
-    if (total <= bucketSize || options.getThreadingModule().isSingleThreaded()) {
-      consumer.accept(start, end);
-      return;
+    if (items.size() <= bucketSize || options.getThreadingModule().isSingleThreaded()) {
+      return bucketProcessor.apply(items);
     }
-    int numBuckets = (total + bucketSize - 1) / bucketSize;
-    TaskCollection<Void> tasks = new TaskCollection<>(options, executorService, numBuckets);
-    for (int bucketStart = start; bucketStart < end; bucketStart += bucketSize) {
-      int from = bucketStart;
-      int to = Math.min(end, bucketStart + bucketSize);
-      tasks.submit(() -> consumer.accept(from, to));
+    int numBuckets = (items.size() + bucketSize - 1) / bucketSize;
+    TaskCollection<List<R>> tasks = new TaskCollection<>(options, executorService, numBuckets);
+    for (int start = 0; start < items.size(); start += bucketSize) {
+      List<T> bucket = items.subList(start, Math.min(items.size(), start + bucketSize));
+      tasks.submit(() -> bucketProcessor.apply(bucket));
     }
-    tasks.await();
+    List<R> results = new ArrayList<>();
+    tasks.await(results::addAll);
+    return results;
   }
 
-  private boolean applyMovesSequentially(int[] classMoveOrder, int numCandidates) {
+  private boolean applyMovesSequentially(List<ClassMoveCandidate> candidates) {
     boolean changed = false;
-    for (int idx = 0; idx < numCandidates; idx++) {
-      int classId = classMoveOrder[idx];
-      FileRefinementState sourceState = classFile[classId];
-      if (tryMoveSingleClass(classId)) {
+    for (ClassMoveCandidate candidate : candidates) {
+      FileRefinementState sourceState = candidate.clazz.file;
+      if (tryMoveSingleClass(candidate.clazz)) {
         changed = true;
-        cascadeFromMovedClass(classId, sourceState);
+        cascadeFromMovedClass(candidate.clazz, sourceState);
       }
     }
     return changed;
@@ -378,164 +356,157 @@ public class DexDistributionRefinement {
   // Processes large candidate sets in bounded waves so target evaluation, cascade evaluation, and
   // reference-counter map updates run concurrently while preserving 64K section limits.
   private boolean applyMovesInWaves(
-      int numCandidates, PassScratch scratch, ExecutorService executorService)
+      List<ClassMoveCandidate> candidates, ExecutorService executorService)
       throws ExecutionException {
     boolean changed = false;
-    for (int waveStart = 0; waveStart < numCandidates; waveStart += WAVE_SIZE) {
-      int waveEnd = Math.min(numCandidates, waveStart + WAVE_SIZE);
-      evaluateWaveConcurrently(waveStart, waveEnd, scratch, executorService);
-
-      if (commitAndApplyWave(
-          scratch.classMoveOrder, waveStart, waveEnd, scratch, executorService)) {
+    for (int waveStart = 0; waveStart < candidates.size(); waveStart += WAVE_SIZE) {
+      List<ClassMoveCandidate> wave =
+          candidates.subList(waveStart, Math.min(candidates.size(), waveStart + WAVE_SIZE));
+      List<ClassMove> waveMoves = evaluateWaveConcurrently(wave, executorService);
+      List<ClassMove> committedMoves = commitAndApplyWave(waveMoves, executorService);
+      if (!committedMoves.isEmpty()) {
         changed = true;
-        collectWaveCascadeCandidates(scratch.nextWaveId++, scratch);
-        if (!scratch.cascadeCandidates.isEmpty()) {
-          evaluateCascadeConcurrently(scratch, executorService);
-          commitAndApplyWave(
-              scratch.cascadeCandidates.elements(),
-              0,
-              scratch.cascadeCandidates.size(),
-              scratch,
-              executorService);
+        List<CascadeCandidate> cascadeCandidates = collectWaveCascadeCandidates(committedMoves);
+        if (!cascadeCandidates.isEmpty()) {
+          List<ClassMove> cascadeMoves =
+              evaluateCascadeConcurrently(cascadeCandidates, executorService);
+          commitAndApplyWave(cascadeMoves, executorService);
         }
       }
     }
     return changed;
   }
 
-  private void evaluateWaveConcurrently(
-      int waveStart, int waveEnd, PassScratch scratch, ExecutorService executorService)
-      throws ExecutionException {
-    processIndexBuckets(
-        waveStart,
-        waveEnd,
+  private List<ClassMove> evaluateWaveConcurrently(
+      List<ClassMoveCandidate> wave, ExecutorService executorService) throws ExecutionException {
+    return processListBucketsConcurrently(
+        wave,
         TARGET_FILE_BUCKET_SIZE,
         executorService,
-        (bucketStart, bucketEnd) -> {
-          for (int idx = bucketStart; idx < bucketEnd; idx++) {
-            int classId = scratch.classMoveOrder[idx];
-            FileRefinementState sourceState = classFile[classId];
-            // Skip classes that an earlier wave's cascade step already moved out of their Phase 1
-            // source file in this pass.
-            if (sourceState != scratch.candidateSources[classId]) {
-              scratch.waveTargets[classId] = null;
+        bucket -> {
+          List<ClassMove> moves = new ArrayList<>();
+          for (ClassMoveCandidate candidate : bucket) {
+            ClassRefinementState clazz = candidate.clazz;
+            FileRefinementState sourceState = clazz.file;
+            if (sourceState != candidate.initialFile) {
               continue;
             }
-            ExpandedClassItems items = allClassItems[classId];
-            int savings = countItemsWithReferenceCountOne(items, sourceState);
+            int savings = countItemsWithReferenceCountOne(clazz.items, sourceState);
             // Evaluate the best target against live reference counts and file capacities (Phase 1
             // only screened against the initial pass snapshot without retaining target files).
-            scratch.waveTargets[classId] =
-                savings >= 1 ? findBestTargetForClass(items, sourceState, savings) : null;
+            FileRefinementState targetState =
+                savings >= 1 ? findBestTargetForClass(clazz.items, sourceState, savings) : null;
+            if (targetState != null) {
+              moves.add(new ClassMove(clazz, sourceState, targetState));
+            }
           }
+          return moves;
         });
   }
 
-  // Sequentially reserves 64K section capacity and updates `classFile` / `classes` sets for valid
-  // moves in `ids[start..end)`, then updates item reference counts concurrently.
-  private boolean commitAndApplyWave(
-      int[] ids, int start, int end, PassScratch scratch, ExecutorService executorService)
-      throws ExecutionException {
-    scratch.movedClasses.clear();
+  // Sequentially reserves 64K section capacity and updates class owning files / `classes` sets for
+  // valid moves in `plannedMoves`, then updates item reference counts concurrently.
+  private List<ClassMove> commitAndApplyWave(
+      List<ClassMove> plannedMoves, ExecutorService executorService) throws ExecutionException {
+    if (plannedMoves.isEmpty()) {
+      return new ArrayList<>();
+    }
     for (FileRefinementState state : fileStates) {
       state.resetWaveBuffers();
     }
 
-    for (int idx = start; idx < end; idx++) {
-      int classId = ids[idx];
-      FileRefinementState targetState = scratch.waveTargets[classId];
-      if (targetState == null) {
+    List<ClassMove> committedMoves = new ArrayList<>(plannedMoves.size());
+    for (ClassMove move : plannedMoves) {
+      ClassRefinementState clazz = move.clazz;
+      assert clazz.file == move.sourceState;
+      assert move.sourceState != move.targetState;
+      if (!move.targetState.addItemsIfCanFit(clazz.items)) {
         continue;
       }
-      FileRefinementState sourceState = classFile[classId];
-      assert sourceState != targetState;
-      ExpandedClassItems items = allClassItems[classId];
-      if (!targetState.addItemsIfCanFit(items)) {
-        continue;
-      }
-      classFile[classId] = targetState;
-      boolean removed = sourceState.file.indexedItems.classes.remove(items.owner);
+      clazz.file = move.targetState;
+      boolean removed = move.sourceState.file.indexedItems.classes.remove(clazz.getOwner());
       assert removed;
-      boolean added = targetState.file.indexedItems.classes.add(items.owner);
+      boolean added = move.targetState.file.indexedItems.classes.add(clazz.getOwner());
       assert added;
 
-      sourceState.waveRemoved.add(items);
-      scratch.movedClasses.add(new MovedClass(classId, sourceState, targetState));
+      move.sourceState.waveRemoved.add(clazz.items);
+      committedMoves.add(move);
     }
 
-    if (scratch.movedClasses.isEmpty()) {
-      return false;
+    if (committedMoves.isEmpty()) {
+      return committedMoves;
     }
 
     applyWaveReferenceCounterUpdatesConcurrently(executorService);
-    return true;
+    return committedMoves;
   }
 
   // Collects deduplicated adjacent (+/-2) and referenced program classes in deterministic order for
   // all classes moved in the current wave, pairing each with the moved class's destination file.
-  private void collectWaveCascadeCandidates(int waveId, PassScratch scratch) {
-    scratch.cascadeCandidates.clear();
-    scratch.cascadeTargetHints.clear();
-    int numClasses = allClassItems.length;
-    for (MovedClass movedClass : scratch.movedClasses) {
-      int movedClassId = movedClass.classId;
+  private List<CascadeCandidate> collectWaveCascadeCandidates(List<ClassMove> movedClasses) {
+    List<CascadeCandidate> candidates = new ArrayList<>();
+    Set<ClassRefinementState> seen = new ReferenceOpenHashSet<>();
+    int numClasses = classes.size();
+    for (ClassMove movedClass : movedClasses) {
+      ClassRefinementState clazz = movedClass.clazz;
       FileRefinementState sourceState = movedClass.sourceState;
       FileRefinementState targetState = movedClass.targetState;
       assert sourceState != targetState;
       // See `cascadeFromMovedClass` for why +/-2 neighbors capture related peers cheaply.
-      int start = Math.max(0, movedClassId - 2);
-      int end = Math.min(numClasses - 1, movedClassId + 2);
-      for (int neighbor = start; neighbor <= end; neighbor++) {
-        if (neighbor != movedClassId
-            && classFile[neighbor] == sourceState
-            && scratch.lastSeenWaveId[neighbor] != waveId) {
-          scratch.lastSeenWaveId[neighbor] = waveId;
-          scratch.cascadeCandidates.add(neighbor);
-          scratch.cascadeTargetHints.add(targetState);
-        }
+      int start = Math.max(0, clazz.index - 2);
+      int end = Math.min(numClasses - 1, clazz.index + 2);
+      for (int neighborIndex = start; neighborIndex <= end; neighborIndex++) {
+        addCascadeCandidate(
+            classes.get(neighborIndex), clazz, sourceState, targetState, seen, candidates);
       }
-      // Also reconsider program classes referenced by `movedClassId` that remain in `sourceState`.
-      for (DexType type : allClassItems[movedClassId].getTypesWithDeterministicOrder()) {
-        int referencedClassId = typeToClassIndex.getInt(type);
-        if (referencedClassId >= 0
-            && referencedClassId != movedClassId
-            && classFile[referencedClassId] == sourceState
-            && scratch.lastSeenWaveId[referencedClassId] != waveId) {
-          scratch.lastSeenWaveId[referencedClassId] = waveId;
-          scratch.cascadeCandidates.add(referencedClassId);
-          scratch.cascadeTargetHints.add(targetState);
-        }
+      // Also reconsider program classes referenced by `clazz` that remain in `sourceState`.
+      for (DexType type : clazz.items.getTypesWithDeterministicOrder()) {
+        addCascadeCandidate(
+            typeToClass.get(type), clazz, sourceState, targetState, seen, candidates);
       }
+    }
+    return candidates;
+  }
+
+  private static void addCascadeCandidate(
+      ClassRefinementState candidate,
+      ClassRefinementState movedClass,
+      FileRefinementState sourceState,
+      FileRefinementState targetHint,
+      Set<ClassRefinementState> seen,
+      List<CascadeCandidate> candidates) {
+    if (candidate != null
+        && candidate != movedClass
+        && candidate.file == sourceState
+        && seen.add(candidate)) {
+      candidates.add(new CascadeCandidate(candidate, targetHint));
     }
   }
 
-  private void evaluateCascadeConcurrently(PassScratch scratch, ExecutorService executorService)
+  private List<ClassMove> evaluateCascadeConcurrently(
+      List<CascadeCandidate> candidates, ExecutorService executorService)
       throws ExecutionException {
-    processIndexBuckets(
-        0,
-        scratch.cascadeCandidates.size(),
+    return processListBucketsConcurrently(
+        candidates,
         TARGET_FILE_BUCKET_SIZE,
         executorService,
-        (bucketStart, bucketEnd) -> {
-          int[] cascadeIds = scratch.cascadeCandidates.elements();
-          for (int idx = bucketStart; idx < bucketEnd; idx++) {
-            int classId = cascadeIds[idx];
-            FileRefinementState sourceState = classFile[classId];
-            FileRefinementState targetState = scratch.cascadeTargetHints.get(idx);
+        bucket -> {
+          List<ClassMove> moves = new ArrayList<>();
+          for (CascadeCandidate candidate : bucket) {
+            ClassRefinementState clazz = candidate.clazz;
+            FileRefinementState sourceState = clazz.file;
+            FileRefinementState targetState = candidate.targetHint;
             assert targetState != sourceState;
             assert targetState.active;
-            ExpandedClassItems items = allClassItems[classId];
-            if (targetState.cannotFit(items)) {
-              scratch.waveTargets[classId] = null;
-            } else {
-              int savings = countItemsWithReferenceCountOne(items, sourceState);
-              scratch.waveTargets[classId] =
-                  savings >= 1
-                          && countNewItemsBounded(items, targetState.file, savings - 1) < savings
-                      ? targetState
-                      : null;
+            if (!targetState.cannotFit(clazz.items)) {
+              int savings = countItemsWithReferenceCountOne(clazz.items, sourceState);
+              if (savings >= 1
+                  && countNewItemsBounded(clazz.items, targetState.file, savings - 1) < savings) {
+                moves.add(new ClassMove(clazz, sourceState, targetState));
+              }
             }
           }
+          return moves;
         });
   }
 
@@ -544,7 +515,7 @@ public class DexDistributionRefinement {
   private void applyWaveReferenceCounterUpdatesConcurrently(ExecutorService executorService)
       throws ExecutionException {
     TaskCollection<Void> tasks =
-        new TaskCollection<>(options, executorService, fileStates.length * 7);
+        new TaskCollection<>(options, executorService, fileStates.size() * 7);
     for (FileRefinementState state : fileStates) {
       if (state.waveAdded.isEmpty() && state.waveRemoved.isEmpty()) {
         continue;
@@ -590,68 +561,64 @@ public class DexDistributionRefinement {
         });
   }
 
-  // Sorts `order[0..count)` in descending order of `scores[id]`. Because mergeSort is stable, ties
-  // preserve the input order (typically ascending class index) for determinism.
-  private static void sortDescendingByScore(int[] order, int count, int[] scores) {
-    IntArrays.mergeSort(order, 0, count, (a, b) -> Integer.compare(scores[b], scores[a]));
-  }
-
   // Immediately reconsiders nearby classes (+/-2 in DexType order) and program classes referenced
-  // by `movedClassId` that remain in `sourceState`. Dropping items from `movedClassId` may leave
+  // by `movedClass` that remain in `sourceState`. Dropping items from `movedClass` may leave
   // those peers as the sole remaining referrer (`refCount == 1`) so they can now move too.
   //
-  // Because `allClassItems` is sorted in DexType order and `getTypesWithDeterministicOrder()` only
-  // follows outgoing references, checking a small +/-2 neighbor window cheaply catches related
-  // peers without outgoing edges — reverse-direction referrers (e.g., `Outer$1` before `Outer` or
-  // `Foo` before `FooKt`) and non-mutually-referencing sibling classes (`R$*`, `Outer$A`/`Outer$B`,
+  // Because `classes` is sorted in DexType order and `getTypesWithDeterministicOrder()` only
+  // follows
+  // outgoing references, checking a small +/-2 neighbor window cheaply catches related peers
+  // without outgoing edges — reverse-direction referrers (e.g., `Outer$1` before `Outer` or `Foo`
+  // before `FooKt`) and non-mutually-referencing sibling classes (`R$*`, `Outer$A`/`Outer$B`,
   // co-named minifier peers) — without building a reverse-reference index.
-  private void cascadeFromMovedClass(int movedClassId, FileRefinementState sourceState) {
-    int start = Math.max(0, movedClassId - 2);
-    int end = Math.min(allClassItems.length - 1, movedClassId + 2);
-    for (int neighbor = start; neighbor <= end; neighbor++) {
-      if (neighbor != movedClassId && classFile[neighbor] == sourceState) {
+  private void cascadeFromMovedClass(
+      ClassRefinementState movedClass, FileRefinementState sourceState) {
+    int start = Math.max(0, movedClass.index - 2);
+    int end = Math.min(classes.size() - 1, movedClass.index + 2);
+    for (int neighborIndex = start; neighborIndex <= end; neighborIndex++) {
+      ClassRefinementState neighbor = classes.get(neighborIndex);
+      if (neighbor != movedClass && neighbor.file == sourceState) {
         tryMoveSingleClass(neighbor);
       }
     }
-    // Reconsider program classes referenced by `movedClassId` that remain in `sourceState` in
+    // Reconsider program classes referenced by `movedClass` that remain in `sourceState` in
     // deterministic DexType order.
-    for (DexType type : allClassItems[movedClassId].getTypesWithDeterministicOrder()) {
-      int referencedClassId = typeToClassIndex.getInt(type);
-      if (referencedClassId >= 0
-          && referencedClassId != movedClassId
-          && classFile[referencedClassId] == sourceState) {
-        tryMoveSingleClass(referencedClassId);
+    for (DexType type : movedClass.items.getTypesWithDeterministicOrder()) {
+      ClassRefinementState referenced = typeToClass.get(type);
+      if (referenced != null && referenced != movedClass && referenced.file == sourceState) {
+        tryMoveSingleClass(referenced);
       }
     }
   }
 
-  // Re-evaluates class `classId` against live reference counts and moves it if a strictly
-  // beneficial target file still exists.
-  private boolean tryMoveSingleClass(int classId) {
-    FileRefinementState sourceState = classFile[classId];
-    ExpandedClassItems items = allClassItems[classId];
-    int savings = countItemsWithReferenceCountOne(items, sourceState);
-    FileRefinementState bestTarget = findBestTargetForClass(items, sourceState, savings);
+  // Re-evaluates `clazz` against live reference counts and moves it if a strictly beneficial target
+  // file still exists.
+  private boolean tryMoveSingleClass(ClassRefinementState clazz) {
+    FileRefinementState sourceState = clazz.file;
+    int savings = countItemsWithReferenceCountOne(clazz.items, sourceState);
+    FileRefinementState bestTarget = findBestTargetForClass(clazz.items, sourceState, savings);
     if (bestTarget != null) {
-      executeMove(classId, sourceState, bestTarget);
+      executeMove(clazz, sourceState, bestTarget);
       return true;
     }
     return false;
   }
 
-  // Moves class `classId` from `sourceState` to `targetState` and updates all item reference counts
-  // in both files immediately so subsequent decisions observe the exact post-move state.
+  // Moves `clazz` from `sourceState` to `targetState` and updates all item reference counts in both
+  // files immediately so subsequent decisions observe the exact post-move state.
   private void executeMove(
-      int classId, FileRefinementState sourceState, FileRefinementState targetState) {
-    assert classFile[classId] == sourceState;
-    classFile[classId] = targetState;
-    ExpandedClassItems items = allClassItems[classId];
+      ClassRefinementState clazz,
+      FileRefinementState sourceState,
+      FileRefinementState targetState) {
+    assert clazz.file == sourceState;
+    clazz.file = targetState;
+    ExpandedClassItems items = clazz.items;
     VirtualFileIndexedItemCollection sourceItems = sourceState.file.indexedItems;
     VirtualFileIndexedItemCollection targetItems = targetState.file.indexedItems;
 
-    boolean removed = sourceItems.classes.remove(items.owner);
+    boolean removed = sourceItems.classes.remove(clazz.getOwner());
     assert removed;
-    boolean added = targetItems.classes.add(items.owner);
+    boolean added = targetItems.classes.add(clazz.getOwner());
     assert added;
 
     decrementReferenceCounters(sourceItems.callSites, items.callSites);
@@ -790,63 +757,70 @@ public class DexDistributionRefinement {
     return currentCost;
   }
 
-  // Records a single move applied during a wave to seed immediate cascade candidates.
-  private static final class MovedClass {
+  // Mutable refinement state for a single class in the partition, bundling its deterministic index,
+  // pre-expanded DEX references, and current owning file.
+  private static final class ClassRefinementState {
 
-    final int classId;
+    final int index;
+    final ExpandedClassItems items;
+    FileRefinementState file;
+
+    ClassRefinementState(int index, ExpandedClassItems items, FileRefinementState file) {
+      this.index = index;
+      this.items = items;
+      this.file = file;
+    }
+
+    DexProgramClass getOwner() {
+      return items.owner;
+    }
+
+    DexType getType() {
+      return items.owner.getType();
+    }
+  }
+
+  // Records a Phase 1 candidate class together with its initial owning file and exclusive savings.
+  private static final class ClassMoveCandidate {
+
+    final ClassRefinementState clazz;
+    final FileRefinementState initialFile;
+    final int savings;
+
+    ClassMoveCandidate(ClassRefinementState clazz, FileRefinementState initialFile, int savings) {
+      this.clazz = clazz;
+      this.initialFile = initialFile;
+      this.savings = savings;
+    }
+  }
+
+  // Records a planned or committed move of a class from `sourceState` to `targetState`.
+  private static final class ClassMove {
+
+    final ClassRefinementState clazz;
     final FileRefinementState sourceState;
     final FileRefinementState targetState;
 
-    MovedClass(int classId, FileRefinementState sourceState, FileRefinementState targetState) {
-      this.classId = classId;
+    ClassMove(
+        ClassRefinementState clazz,
+        FileRefinementState sourceState,
+        FileRefinementState targetState) {
+      this.clazz = clazz;
       this.sourceState = sourceState;
       this.targetState = targetState;
     }
   }
 
-  // Reusable per-pass scratch buffers, with wave/cascade buffers allocated lazily when needed.
-  private static final class PassScratch {
+  // Records a class queued for cascade re-evaluation paired with its triggering peer's destination
+  // file.
+  private static final class CascadeCandidate {
 
-    // Exclusive item savings in the source file for each class ID (-1 if not a candidate this
-    // pass).
-    final int[] classSavings;
-    // Phase 1 source file for each candidate class ID, used in wave mode to skip classes already
-    // moved by an earlier wave's cascade step within the same pass.
-    final FileRefinementState[] candidateSources;
-    // Candidate class IDs for the current pass, sorted by descending `classSavings`.
-    final int[] classMoveOrder;
+    final ClassRefinementState clazz;
+    final FileRefinementState targetHint;
 
-    // Target file selected for each class ID in the current wave (null if not moving); lazily
-    // allocated on the first wave-mode pass. Every class evaluated in a wave overwrites its own
-    // `classId` slot, so stale entries from earlier waves or passes are never read.
-    FileRefinementState[] waveTargets;
-    // Last wave ID in which each class ID was queued for cascade (0 if never queued), avoiding
-    // resetting the array across waves and passes.
-    int[] lastSeenWaveId;
-    // Monotonically increasing wave identifier shared across waves and passes (0 means unseen).
-    int nextWaveId = 1;
-    // Classes moved in the current wave commit step, used to seed cascade candidates.
-    List<MovedClass> movedClasses;
-    // Deduplicated class IDs queued for cascade evaluation after the current wave.
-    IntArrayList cascadeCandidates;
-    // Destination file of the triggering moved class for each entry in `cascadeCandidates`.
-    List<FileRefinementState> cascadeTargetHints;
-
-    PassScratch(int numClasses) {
-      this.classSavings = new int[numClasses];
-      this.candidateSources = new FileRefinementState[numClasses];
-      this.classMoveOrder = new int[numClasses];
-    }
-
-    void ensureWaveBuffers(int numClasses) {
-      if (waveTargets != null) {
-        return;
-      }
-      this.waveTargets = new FileRefinementState[numClasses];
-      this.lastSeenWaveId = new int[numClasses];
-      this.movedClasses = new ArrayList<>();
-      this.cascadeCandidates = new IntArrayList();
-      this.cascadeTargetHints = new ArrayList<>();
+    CascadeCandidate(ClassRefinementState clazz, FileRefinementState targetHint) {
+      this.clazz = clazz;
+      this.targetHint = targetHint;
     }
   }
 
