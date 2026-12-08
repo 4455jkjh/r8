@@ -134,6 +134,8 @@ public class JumboStringCodeRewriter {
       this.firstConstString20 = -1;
       this.firstConstStringJumbo = 0;
     } else if (options.enableConstString20()) {
+      // Strings in [U16BIT_SIZE - reserved, U16BIT_SIZE - 1] may stay below U16BIT_SIZE after lazy
+      // strings are inserted; DexConstString20.write emits const-string (same size) in that case.
       this.firstConstString20 = Constants.U16BIT_SIZE - reserved;
       this.firstConstStringJumbo = Constants.U16BIT_SIZE + Constants.U20BIT_SIZE - reserved;
     } else {

@@ -4,6 +4,7 @@
 package com.android.tools.r8.dex.code;
 
 import com.android.tools.r8.dex.Constants;
+import com.android.tools.r8.errors.InternalCompilerError;
 import com.android.tools.r8.graph.IndexedDexItem;
 import com.android.tools.r8.graph.ObjectToOffsetMapping;
 import com.android.tools.r8.graph.ProgramMethod;
@@ -78,7 +79,9 @@ abstract class DexFormat21c20<T extends IndexedDexItem> extends DexBase2Format {
       LensCodeRewriterUtils rewriter) {
     int index = BBBB.getOffset(mapping);
     int encodedIndex = encodeIndex(index);
-    assert encodedIndex == (encodedIndex & 0xfffff);
+    if (encodedIndex != (encodedIndex & 0xfffff)) {
+      throw new InternalCompilerError("Index overflow.");
+    }
     write4BitValueAnd20BitValue(A, encodedIndex, dest);
   }
 
