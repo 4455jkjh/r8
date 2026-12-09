@@ -3,6 +3,7 @@
 // BSD-style license that can be found in the LICENSE file.
 
 import org.gradle.api.JavaVersion
+import org.gradle.internal.os.OperatingSystem
 import org.jetbrains.kotlin.gradle.tasks.KotlinCompile
 
 plugins {
@@ -91,7 +92,8 @@ tasks {
       inputs.dir(getRoot().resolveAll("tests", "2017-10-04"))
       outputs.dir(outputDir)
       workingDir(getRoot())
-      commandLine("python3", createArtTestsScript)
+      val python = if (OperatingSystem.current().isWindows) "python" else "python3"
+      commandLine(python, createArtTestsScript)
     }
   "compileTestJava" {
     dependsOn(testbaseJavaCompileTask)
