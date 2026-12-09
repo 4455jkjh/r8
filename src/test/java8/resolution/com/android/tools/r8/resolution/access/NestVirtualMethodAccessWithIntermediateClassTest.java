@@ -4,7 +4,6 @@
 package com.android.tools.r8.resolution.access;
 
 import static com.android.tools.r8.TestRuntime.CfVm.JDK11;
-import static com.android.tools.r8.TestRuntime.CfVm.JDK17;
 import static org.junit.Assert.assertEquals;
 
 import com.android.tools.r8.TestBase;
@@ -85,8 +84,7 @@ public class NestVirtualMethodAccessWithIntermediateClassTest extends TestBase {
         .addProgramClassFileData(getTransformedClasses())
         .run(parameters.getRuntime(), Main.class)
         .applyIfCfRuntime(
-            // TODO(b/227160049): Incorrect nest-based access allowed on JDK17!?
-            vm -> inSameNest && vm.isNewerThanOrEqual(JDK17),
+            vm -> inSameNest,
             runResult -> runResult.assertSuccessWithOutputLines("A::bar"),
             runResult -> checkExpectedResult(runResult, false));
   }

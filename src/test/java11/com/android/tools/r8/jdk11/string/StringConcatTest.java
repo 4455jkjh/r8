@@ -4,7 +4,7 @@
 
 package com.android.tools.r8.jdk11.string;
 
-import static com.android.tools.r8.utils.codeinspector.Matchers.isPresent;
+import static com.android.tools.r8.utils.codeinspector.Matchers.isAbsentIf;
 import static org.hamcrest.MatcherAssert.assertThat;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertTrue;
@@ -192,10 +192,11 @@ public class StringConcatTest extends TestBase {
 
     method = mainClass.uniqueMethodWithOriginalName("mergeStringsWithSideEffects_sameOrder");
     assertTrue(method.isPresent());
-    assertEquals(3, countStringBuilderOrInvokeDynamic(method));
+    // javac is only generating a single invoksdynamic.
+    assertEquals(1, countStringBuilderOrInvokeDynamic(method));
 
     method = mainClass.uniqueMethodWithOriginalName("noOutValues_noSideEffects");
-    assertThat("Empty method should be removed.", method, isPresent());
+    assertThat("Empty method should be removed.", method, isAbsentIf(isR8));
 
     method = mainClass.uniqueMethodWithOriginalName("simplifyToStringAndValueOfTypes");
     assertTrue(method.isPresent());
