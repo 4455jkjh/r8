@@ -14,7 +14,7 @@ import utils
 
 def parse_options(argv=None):
     parser = argparse.ArgumentParser(
-        description='Run depot_tools PRESUBMIT.py checks.')
+        description='Run PRESUBMIT.py and :project_testing:check.')
     parser.add_argument(
         '--upstream',
         help=
@@ -87,18 +87,17 @@ def main(argv=None):
     rc = subprocess.call(cmd, cwd=utils.REPO_ROOT)
     if rc != 0:
         return rc
+    gradle_cmd = [
+        sys.executable,
+        os.path.join(utils.REPO_ROOT, 'tools', 'gradle.py'),
+    ]
     if utils.is_bot():
-        gradle_cmd = [
-            sys.executable,
-            os.path.join(utils.REPO_ROOT, 'tools', 'gradle.py'),
-            '--no-daemon',
-            ':project_testing:check',
-        ]
-        utils.print_cmd(gradle_cmd)
-        return subprocess.call(gradle_cmd,
-                               cwd=utils.REPO_ROOT,
-                               stdin=subprocess.DEVNULL)
-    return 0
+        gradle_cmd.append('--no-daemon')
+    gradle_cmd.append(':project_testing:check')
+    utils.print_cmd(gradle_cmd)
+    return subprocess.call(gradle_cmd,
+                           cwd=utils.REPO_ROOT,
+                           stdin=subprocess.DEVNULL)
 
 
 if __name__ == '__main__':
