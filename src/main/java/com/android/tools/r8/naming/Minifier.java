@@ -58,6 +58,7 @@ public class Minifier {
 
   public void run(ExecutorService executorService, Timing timing) throws ExecutionException {
     assert appView.options().isMinifying();
+    assert !appView.testing().disableMinification;
     ImmediateAppSubtypingInfo immediateSubtypingInfo = ImmediateAppSubtypingInfo.create(appView);
     timing.begin("ComputeInterfaces");
     List<DexClass> interfaces =

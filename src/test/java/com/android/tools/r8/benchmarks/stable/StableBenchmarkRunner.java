@@ -12,6 +12,7 @@ import com.google.gson.JsonObject;
 import java.nio.file.Path;
 import java.nio.file.Paths;
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.List;
 import java.util.Locale;
 
@@ -62,6 +63,7 @@ public final class StableBenchmarkRunner {
     // Inherits the pinned third_party JDK configured by RunBenchmarkTask's JavaToolchainService.
     String javaBin = Paths.get(System.getProperty("java.home"), "bin", "java").toString();
     List<String> forwardedProps = collectForwardedJvmProperties();
+    List<String> extraJavaOpts = parseJavaOptsProperty("STABLE_JAVA_OPTS");
 
     JsonArray results = new JsonArray();
     double sumLogRatio = 0.0;
@@ -95,6 +97,7 @@ public final class StableBenchmarkRunner {
         cmd.add("-ea");
       }
       cmd.addAll(forwardedProps);
+      cmd.addAll(extraJavaOpts);
       // Both classloaders share the JDK standard library, so whichever copy runs first trains
       // HotSpot's JIT type profiles in shared JDK collections and gets a ~1.5-3.5% speed advantage
       // for the rest of that JVM. Swapping the order on odd JVMs lets downstream analysis cancel
@@ -179,6 +182,21 @@ public final class StableBenchmarkRunner {
       }
     }
     return props;
+  }
+
+  private static List<String> parseJavaOptsProperty(String name) {
+    String raw = System.getProperty(name);
+    if (raw == null || raw.isEmpty()) {
+      return Collections.emptyList();
+    }
+    List<String> opts = new ArrayList<>();
+    for (String part : StringUtils.split(raw, ',')) {
+      String trimmed = part.trim();
+      if (!trimmed.isEmpty()) {
+        opts.add(trimmed);
+      }
+    }
+    return opts;
   }
 
   private static String requireStringProperty(String name) {

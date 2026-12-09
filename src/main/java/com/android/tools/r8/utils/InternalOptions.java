@@ -2127,7 +2127,9 @@ public class InternalOptions implements GlobalKeepInfoConfiguration {
 
     // Used in tests to enable horizontal class merging when compiling to class files.
     public void enableForTesting() {
-      disable = OptionalBool.FALSE;
+      if (disable.isUnknown()) {
+        disable = OptionalBool.FALSE;
+      }
     }
 
     public void disableForTesting() {
@@ -2748,6 +2750,10 @@ public class InternalOptions implements GlobalKeepInfoConfiguration {
         System.getProperty("com.android.tools.r8.disableMarkingMethodsFinal") != null;
     public boolean disableMarkingClassesFinal =
         System.getProperty("com.android.tools.r8.disableMarkingClassesFinal") != null;
+    public boolean disableMinification =
+        parseSystemPropertyOrDefault("com.android.tools.r8.disableMinification", false);
+    public boolean disableRepackaging =
+        parseSystemPropertyOrDefault("com.android.tools.r8.disableRepackaging", false);
     public boolean testEnableTestAssertions = false;
     public boolean keepMetadataInR8IfNotRewritten = true;
 

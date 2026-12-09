@@ -54,6 +54,7 @@ public abstract class RunBenchmarkTask : DefaultTask() {
   @get:Internal public abstract val quartets: Property<Int>
   @get:Internal public abstract val heapSize: Property<String>
   @get:Internal public abstract val extraJvmArgs: ListProperty<String>
+  @get:Internal public abstract val javaOpts: ListProperty<String>
   @get:Internal public abstract val output: Property<File>
   @get:Internal public abstract val outputDir: Property<File>
   @get:Internal public abstract val tempDir: Property<File>
@@ -89,6 +90,7 @@ public abstract class RunBenchmarkTask : DefaultTask() {
     headClasspath.set(providers.gradleProperty("head_classpath"))
     baselineClasspath.set(providers.gradleProperty("baseline_classpath"))
     configureExtraJvmArgs(extraJvmArgs, providers, rootDir)
+    javaOpts.set(createJavaOptsProvider(providers))
   }
 
   public fun configureCustomR8Jar() {
@@ -127,6 +129,7 @@ public abstract class RunBenchmarkTask : DefaultTask() {
         else -> throw GradleException("Unknown runner '$runnerName' in -Prunner")
       }
 
+    val userJavaOpts = javaOpts.get()
     val resolvedExtraJvmArgs = buildList {
       addAll(extraJvmArgs.get())
       if (isStable) {
@@ -146,6 +149,11 @@ public abstract class RunBenchmarkTask : DefaultTask() {
         if (verbose.get()) {
           add("-DBENCHMARK_VERBOSE=true")
         }
+        if (userJavaOpts.isNotEmpty()) {
+          add("-DSTABLE_JAVA_OPTS=${userJavaOpts.joinToString(",")}")
+        }
+      } else {
+        addAll(userJavaOpts)
       }
     }
 
@@ -312,6 +320,12 @@ public abstract class RunBenchmarkTask : DefaultTask() {
         }
       )
     }
+
+    private fun createJavaOptsProvider(providers: ProviderFactory): Provider<List<String>> =
+      providers.gradleProperty("java_opts").map { parseJavaOpts(it) }.orElse(emptyList())
+
+    public fun parseJavaOpts(raw: String): List<String> =
+      raw.split(",").map { it.trim() }.filter { it.isNotEmpty() }
 
     public fun parseJobs(
       defaultTarget: String,

@@ -13,6 +13,23 @@ import run_stable_benchmark
 import utils
 
 
+def _normalize_java_opts_args(argv):
+    normalized = []
+    i = 0
+    while i < len(argv):
+        arg = argv[i]
+        if arg == '--':
+            normalized.extend(argv[i:])
+            break
+        if arg in ('--java-opts', '--java_opts', '-J') and i + 1 < len(argv):
+            normalized.append(f'--java-opts={argv[i + 1]}')
+            i += 2
+        else:
+            normalized.append(arg)
+            i += 1
+    return normalized
+
+
 def parse_options(argv):
     result = argparse.ArgumentParser(description='Run test-based benchmarks.')
     result.add_argument('--benchmark',
@@ -96,6 +113,13 @@ def parse_options(argv):
                         help='Enable assertions when running',
                         default=False,
                         action='store_true')
+    result.add_argument('--java-opts',
+                        '--java_opts',
+                        '-J',
+                        metavar='<JVM argument(s)>',
+                        default=[],
+                        action='append',
+                        help='Additional options to pass to JVM invocation')
     result.add_argument('--heap-size',
                         '--heap_size',
                         help='Heap size to use for the JVM (e.g. 4g)')
@@ -131,7 +155,7 @@ def parse_options(argv):
                         '-w',
                         help='Number of warmup iterations to run',
                         type=int)
-    options, args = result.parse_known_args(argv)
+    options, args = result.parse_known_args(_normalize_java_opts_args(argv))
     options.quiet = not options.verbose
     if options.runner == 'stable':
         unsupported_stable_flags = (
@@ -227,6 +251,9 @@ def build_gradle_args(options, temp):
         val = getattr(options, path_opt)
         if val:
             gradle_args.append(f'-P{path_opt}={os.path.abspath(val)}')
+
+    if options.java_opts:
+        gradle_args.append(f'-Pjava_opts={",".join(options.java_opts)}')
 
     utils.append_gradle_user_home_for_worktree(False, False, gradle_args)
     return gradle_args

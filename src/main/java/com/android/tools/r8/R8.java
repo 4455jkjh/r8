@@ -822,7 +822,7 @@ public class R8 {
 
       // Perform repackaging.
       if (appView.hasLiveness()) {
-        if (options.getPackageObfuscationMode().isSome()) {
+        if (options.getPackageObfuscationMode().isSome() && !options.testing.disableRepackaging) {
           new Repackaging(appView.withLiveness()).run(executorService, timing);
         }
         assert Repackaging.verifyIdentityRepackaging(
@@ -901,7 +901,7 @@ public class R8 {
           timing.end();
           // Clear the applymapping data
           appView.clearApplyMappingSeedMapper();
-        } else if (options.isMinifying()) {
+        } else if (options.isMinifying() && !options.testing.disableMinification) {
           timing.begin("Minification");
           new Minifier(appView.withLiveness()).run(executorService, timing);
           timing.end();
