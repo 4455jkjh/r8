@@ -356,7 +356,7 @@ def run(options):
         timing.end()
 
         destination = get_version_destination('gs://', version, is_main)
-        if utils.cloud_storage_exists(destination) and not options.dry_run:
+        if not options.dry_run and utils.cloud_storage_exists(destination):
             raise Exception('Target archive directory %s already exists' %
                             destination)
 
