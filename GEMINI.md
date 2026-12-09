@@ -121,10 +121,10 @@ tools/test.py -q --no-internal --no-r8lib *ProguardConfigurationParserTest*
 tools/test.py -q --no-internal --no-r8lib *ProguardConfigurationParserTest* *ClassInlinerTest*
 ```
 
-When using `--no-r8lib`, you can pass `--test-module` (repeatable) to run only specific test module(s) under `d8_r8/test_modules/` instead of all test modules:
+When using `--no-r8lib`, you can pass `--test-module` (repeatable) to run only specific Gradle test module(s) under `d8_r8/test_modules/` (see `includeTestProject` in `settings.gradle.kts`) instead of all test modules. Note that `tests_java_8` only covers `src/test/java/`; tests under `src/test/java8/<submodule>/` live in nested modules named `tests_java_8:<submodule>` (e.g., `tests_java_8:shaking`, `tests_java_8:apimodel`, `tests_java_8:ir`):
 
 ```bash
-tools/test.py -q --no-internal --no-r8lib --test-module tests_java_8 *ProguardConfigurationParserTest*
+tools/test.py -q --no-internal --no-r8lib --test-module tests_java_8:shaking *ProguardConfigurationParserTest*
 ```
 
 Only run without `-q` if more information is needed about the build details.
