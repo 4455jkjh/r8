@@ -28,6 +28,7 @@ import org.gradle.api.provider.Property
 import org.gradle.api.provider.Provider
 import org.gradle.api.provider.ValueSource
 import org.gradle.api.provider.ValueSourceParameters
+import org.gradle.api.tasks.CacheableTask
 import org.gradle.api.tasks.Classpath
 import org.gradle.api.tasks.Input
 import org.gradle.api.tasks.InputFile
@@ -35,12 +36,15 @@ import org.gradle.api.tasks.InputFiles
 import org.gradle.api.tasks.Internal
 import org.gradle.api.tasks.Optional
 import org.gradle.api.tasks.OutputFile
+import org.gradle.api.tasks.PathSensitive
+import org.gradle.api.tasks.PathSensitivity
 import org.gradle.api.tasks.TaskAction
 import org.gradle.jvm.toolchain.JavaLanguageVersion
 import org.gradle.jvm.toolchain.JavaToolchainService
 import org.gradle.kotlin.dsl.getByName
 import org.gradle.process.ExecOperations
 
+@CacheableTask
 public abstract class CreateR8LibraryTask : DefaultTask() {
   @get:Inject public abstract val execOperations: ExecOperations
   @get:Classpath public abstract val r8compilerClasspath: ConfigurableFileCollection
@@ -49,11 +53,14 @@ public abstract class CreateR8LibraryTask : DefaultTask() {
   public abstract val inputClasspath: ConfigurableFileCollection
   @get:[Classpath Optional]
   public abstract val replaceInOutputJar: RegularFileProperty
-  @get:[InputFile Optional]
+  @get:[InputFile Optional PathSensitive(PathSensitivity.NONE)]
   public abstract val assistantRuntimeDex: RegularFileProperty
   @get:[Input Optional]
   public abstract val mainClass: Property<String>
-  @get:InputFiles public abstract val pgConfigs: ConfigurableFileCollection
+  @get:[InputFiles PathSensitive(PathSensitivity.NONE)]
+  public abstract val pgConfigs: ConfigurableFileCollection
+  @get:[InputFiles PathSensitive(PathSensitivity.NONE)]
+  public abstract val pgConfigIncludes: ConfigurableFileCollection
   @get:Input
   public val enableKeepAnnotations: Property<Boolean> =
     project.objects.property(Boolean::class.java).convention(false)
@@ -95,6 +102,7 @@ public abstract class CreateR8LibraryTask : DefaultTask() {
 
   @TaskAction
   public fun create() {
+    validatePgConfigIncludes()
     val versionLabel = getVersionLabel(r8compilerClasspath.single())
     val r8Version =
       if (versionLabel == "main")
@@ -156,7 +164,7 @@ public abstract class CreateR8LibraryTask : DefaultTask() {
       }
     }
     if (replaceInOutputJar.isPresent) {
-      val tempOutFile = File.createTempFile("replaced_", ".jar")
+      val tempOutFile = temporaryDir.resolve("replaced.jar")
       mergeReplacingContents(outputJarFile, replaceInOutputJar.get().asFile, tempOutFile)
       tempOutFile.toPath().moveTo(outputJarFile.toPath(), true)
     }
@@ -183,6 +191,37 @@ public abstract class CreateR8LibraryTask : DefaultTask() {
         }
       }
     }
+  }
+
+  private fun validatePgConfigIncludes() {
+    val trackedFiles = (pgConfigs.files + pgConfigIncludes.files).map { it.canonicalFile }.toSet()
+    val visited = mutableSetOf<File>()
+    val queue = ArrayDeque(pgConfigs.files.map { it.canonicalFile })
+    while (queue.isNotEmpty()) {
+      val configFile = queue.removeFirst()
+      if (!visited.add(configFile)) continue
+      for (rawLine in configFile.readLines(StandardCharsets.UTF_8)) {
+        val line = rawLine.substringBefore('#').trim()
+        val match = INCLUDE_DIRECTIVE.matchEntire(line) ?: continue
+        val includedPath =
+          match.groupValues[1].trim().removeSurrounding("\"").removeSurrounding("'")
+        val includedFile =
+          File(includedPath)
+            .let { if (it.isAbsolute) it else configFile.parentFile.resolve(it) }
+            .canonicalFile
+        if (includedFile !in trackedFiles) {
+          throw GradleException(
+            "ProGuard config ${configFile.path} includes ${includedFile.path}, " +
+              "which must be declared in pgConfigIncludes for build cache correctness."
+          )
+        }
+        queue.add(includedFile)
+      }
+    }
+  }
+
+  public companion object {
+    private val INCLUDE_DIRECTIVE = Regex("-include\\s+(.+)")
   }
 }
 

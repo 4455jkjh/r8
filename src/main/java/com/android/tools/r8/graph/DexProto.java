@@ -16,7 +16,7 @@ import com.google.common.collect.Iterables;
 import java.util.Collections;
 import java.util.function.Consumer;
 
-public class DexProto extends CachedHashValueIndexedDexItem
+public class DexProto extends IndexedDexItem
     implements NamingLensComparable<DexProto>, LirConstant {
 
   @SuppressWarnings("ReferenceEquality")
@@ -33,12 +33,13 @@ public class DexProto extends CachedHashValueIndexedDexItem
   }
 
   public static final DexProto[] EMPTY_ARRAY = {};
-  public static final DexProto SENTINEL = new DexProto(null, null);
 
   public final DexType returnType;
   public final DexTypeList parameters;
 
   DexProto(DexType returnType, DexTypeList parameters) {
+    assert returnType != null;
+    assert parameters != null;
     this.returnType = returnType;
     this.parameters = parameters;
   }
@@ -58,17 +59,13 @@ public class DexProto extends CachedHashValueIndexedDexItem
   }
 
   @Override
-  public boolean computeEquals(Object other) {
-    if (other instanceof DexProto) {
-      DexProto o = (DexProto) other;
-      return returnType.equals(o.returnType) && parameters.equals(o.parameters);
-    }
-    return false;
+  public final int hashCode() {
+    return System.identityHashCode(this);
   }
 
   @Override
-  public int computeHashCode() {
-    return returnType.hashCode() * 7 + parameters.hashCode() * 13;
+  public final boolean equals(Object other) {
+    return this == other;
   }
 
   public DexType getReturnType() {

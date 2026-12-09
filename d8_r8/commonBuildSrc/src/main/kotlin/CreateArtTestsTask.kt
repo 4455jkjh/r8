@@ -3,11 +3,11 @@
 // BSD-style license that can be found in the LICENSE file.
 
 import java.io.File
-import kotlin.io.path.listDirectoryEntries
 import org.gradle.api.DefaultTask
 import org.gradle.api.file.DirectoryProperty
+import org.gradle.api.file.RegularFileProperty
 import org.gradle.api.tasks.CacheableTask
-import org.gradle.api.tasks.InputFiles
+import org.gradle.api.tasks.InputFile
 import org.gradle.api.tasks.OutputDirectory
 import org.gradle.api.tasks.PathSensitive
 import org.gradle.api.tasks.PathSensitivity
@@ -15,8 +15,8 @@ import org.gradle.api.tasks.TaskAction
 
 @CacheableTask
 public abstract class CreateArtTestsTask : DefaultTask() {
-  @get:[InputFiles PathSensitive(PathSensitivity.RELATIVE)]
-  public abstract val artTestCaseDirectory: DirectoryProperty
+  @get:[InputFile PathSensitive(PathSensitivity.NONE)]
+  public abstract val testCaseNamesFile: RegularFileProperty
 
   @get:OutputDirectory public abstract val outputDir: DirectoryProperty
 
@@ -24,10 +24,8 @@ public abstract class CreateArtTestsTask : DefaultTask() {
   public fun createTests() {
     val outputDirectory = outputDir.get().asFile
     outputDirectory.deleteRecursively()
-    val artTestCaseSubdirectory = File(artTestCaseDirectory.get().asFile, "dx")
-    check(artTestCaseSubdirectory.exists())
-    val subDirectories = artTestCaseSubdirectory.toPath().listDirectoryEntries()
-    val testCases = subDirectories.map { it.fileName.toString() }
+    val testCases =
+      testCaseNamesFile.get().asFile.readLines().map { it.trim() }.filter { it.isNotEmpty() }
     for ((tool, toolEnum) in
       listOf("r8" to "R8", "d8" to "R8_AFTER_D8", "r8cf" to "D8_AFTER_R8CF")) {
       val packageDirectory = File(outputDirectory, "com/android/tools/r8/art/none/$tool")

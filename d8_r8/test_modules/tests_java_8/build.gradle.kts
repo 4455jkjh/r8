@@ -31,6 +31,9 @@ java {
   toolchain { languageVersion = JavaLanguageVersion.of(11) }
 }
 
+val artTestCaseNamesScope = configurations.dependencyScope("artTestCaseNamesScope")
+val artTestCaseNames =
+  configurations.resolvable("artTestCaseNames") { extendsFrom(artTestCaseNamesScope.get()) }
 val distDepsFilesScope = configurations.dependencyScope("distDepsFilesScope")
 val distDepsFiles =
   configurations.resolvable("distDepsFiles") { extendsFrom(distDepsFilesScope.get()) }
@@ -46,6 +49,7 @@ val mainResources =
 val internalClassesConfig = configurations.named("internalClassesConfig")
 
 dependencies {
+  artTestCaseNamesScope(project(":third_party", "artTestCaseNames"))
   distDepsFilesScope(project(":dist", "depsFiles"))
   distProtoJarScope(project(":dist", "protoJar"))
   assistantRuntimeDexScope(project(":dist", "assistantRuntimeDex"))
@@ -148,10 +152,9 @@ dependencies {
 tasks {
   val createArtTests =
     register<CreateArtTestsTask>("createArtTests") {
-      artTestCaseDirectory =
-        project(":third_party").tasks.named<DownloadDependency>("download_art-tests").flatMap {
-          it.outputDir
-        }
+      testCaseNamesFile.fileProvider(
+        artTestCaseNames.flatMap { it.elements }.map { it.single().asFile }
+      )
       outputDir = layout.buildDirectory.dir("generated/test/java")
     }
   java.sourceSets.test.configure { java.srcDir(createArtTests) }

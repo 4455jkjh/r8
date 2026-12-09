@@ -4,10 +4,12 @@
 
 package com.android.tools.r8.naming;
 
+import com.android.tools.r8.BaseCompilerCommandUtils;
 import com.android.tools.r8.DiagnosticsHandler;
 import com.android.tools.r8.MapConsumer;
 import com.android.tools.r8.utils.internal.ChainableStringConsumer;
 import com.android.tools.r8.utils.internal.StringUtils;
+import java.nio.file.Path;
 
 /***
  * Default implementation of an {@link InternalMapConsumer} that wraps around a {@link
@@ -33,6 +35,11 @@ public class InternalMapConsumerImpl implements InternalMapConsumer, ChainableSt
   @Override
   public void acceptMapId(String mapId) {
     mapConsumer.acceptMapId(mapId);
+  }
+
+  @Override
+  public Path getSingleUtf8OutputPath() {
+    return BaseCompilerCommandUtils.getSingleUtf8OutputPath(mapConsumer);
   }
 
   @Override

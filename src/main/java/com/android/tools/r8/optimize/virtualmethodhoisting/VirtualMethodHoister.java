@@ -92,9 +92,9 @@ import com.android.tools.r8.utils.internal.TriConsumer;
 import com.android.tools.r8.utils.timing.Timing;
 import it.unimi.dsi.fastutil.objects.ReferenceOpenHashSet;
 import java.util.ArrayList;
+import java.util.Collection;
 import java.util.Collections;
 import java.util.Comparator;
-import java.util.HashSet;
 import java.util.IdentityHashMap;
 import java.util.List;
 import java.util.Map;
@@ -143,8 +143,8 @@ public class VirtualMethodHoister {
 
   private void setupTestingInspection() {
     if (appView.options().getTestingOptions().virtualMethodHoisterConsumer != null) {
-      hoisted = new HashSet<>();
-      candidatesNotHoisted = new HashSet<>();
+      hoisted = new ReferenceOpenHashSet<>();
+      candidatesNotHoisted = ConcurrentHashMap.newKeySet();
       inspectionConsumer =
           (candidate, target, result) -> (result ? hoisted : candidatesNotHoisted).add(candidate);
     }
@@ -162,10 +162,15 @@ public class VirtualMethodHoister {
 
   private void internalRun(ExecutorService executorService, Timing timing)
       throws ExecutionException {
-    Set<DexMethod> hoistedMethods = hoistMethodsConcurrently(executorService);
-    if (hoistedMethods.isEmpty()) {
+    Collection<List<HoistAction>> hoistActionsPerComponent =
+        findMethodsToHoistConcurrently(executorService);
+    if (hoistActionsPerComponent.isEmpty()) {
       return;
     }
+
+    // Apply hoisted methods after all concurrent traversals complete so that MethodCollection
+    // mutations and setObsolete() cannot race with concurrent method resolution in isSafeToHoist().
+    Set<DexMethod> hoistedMethods = applyHoists(hoistActionsPerComponent);
 
     // Prune the methods that have been removed due to hoisting.
     pruneApp(hoistedMethods, executorService, timing);
@@ -177,27 +182,100 @@ public class VirtualMethodHoister {
     appView.clearCodeRewritings(executorService, timing);
   }
 
-  private Set<DexMethod> hoistMethodsConcurrently(ExecutorService executorService)
-      throws ExecutionException {
+  private Collection<List<HoistAction>> findMethodsToHoistConcurrently(
+      ExecutorService executorService) throws ExecutionException {
     // Process the strongly connected program components concurrently.
     ImmediateProgramSubtypingInfo immediateSubtypingInfo =
         ImmediateProgramSubtypingInfo.createWithDeterministicOrder(appView);
-    Set<DexMethod> hoistedMethods = ConcurrentHashMap.newKeySet();
     List<Set<DexProgramClass>> stronglyConnectedComponents =
         new ProgramClassesBidirectedGraph(appView, immediateSubtypingInfo)
             .computeStronglyConnectedComponents();
-    ThreadUtils.processItems(
+    return ThreadUtils.processItemsWithResultsThatMatches(
         stronglyConnectedComponents,
         stronglyConnectedComponent -> {
           VirtualMethodHoisterTraversal traversal =
               new VirtualMethodHoisterTraversal(appView, immediateSubtypingInfo);
           traversal.run(
               ListUtils.sort(stronglyConnectedComponent, Comparator.comparing(DexClass::getType)));
-          hoistedMethods.addAll(traversal.removeAndGetHoistedMethods());
+          return traversal.getHoistActions();
         },
+        actions -> !actions.isEmpty(),
         appView.options().getThreadingModule(),
         executorService);
-    return hoistedMethods;
+  }
+
+  private Set<DexMethod> applyHoists(Collection<List<HoistAction>> hoistActionsPerComponent) {
+    Set<DexMethod> hoistedMethodReferences = new ReferenceOpenHashSet<>();
+    Map<DexProgramClass, Set<DexEncodedMethod>> methodsToRemoveByClass = new IdentityHashMap<>();
+    for (List<HoistAction> actions : hoistActionsPerComponent) {
+      for (HoistAction action : actions) {
+        ProgramMethod sourceMethod = action.sourceMethod;
+        ProgramMethod targetMethod = action.targetMethod;
+        applyHoist(sourceMethod, targetMethod);
+        hoistedMethodReferences.add(sourceMethod.getReference());
+        methodsToRemoveByClass
+            .computeIfAbsent(sourceMethod.getHolder(), ignoreKey(ReferenceOpenHashSet::new))
+            .add(sourceMethod.getDefinition());
+      }
+    }
+    methodsToRemoveByClass.forEach(
+        (sourceClass, sourceMethods) ->
+            sourceClass.getMethodCollection().removeMethods(sourceMethods));
+    return hoistedMethodReferences;
+  }
+
+  private void applyHoist(ProgramMethod sourceMethod, ProgramMethod targetMethod) {
+    // Replace the target method with the source method.
+    DexProgramClass targetClass = targetMethod.getHolder();
+    targetClass
+        .getMethodCollection()
+        .replaceVirtualMethod(
+            targetMethod.getReference(),
+            t -> {
+              DexEncodedMethod replacement =
+                  sourceMethod
+                      .getDefinition()
+                      .toTypeSubstitutedMethodAsInlining(
+                          t.getReference(),
+                          factory,
+                          builder ->
+                              builder.modifyAccessFlags(
+                                  f -> f.demoteFromFinal().setAbstract().demoteFromAbstract()));
+              t.setObsolete();
+              return replacement;
+            });
+
+    // Record for lens and pruning.
+    if (canRetargetInvokesToTargetMethod(sourceMethod, targetMethod)) {
+      lensBuilder.map(sourceMethod, targetMethod);
+    }
+
+    inspectionConsumer.accept(
+        sourceMethod.getReference(), targetMethod.getReference(), Boolean.TRUE);
+  }
+
+  private boolean canRetargetInvokesToTargetMethod(
+      ProgramMethod sourceMethod, ProgramMethod targetMethod) {
+    DexProgramClass sourceHolder = sourceMethod.getHolder();
+    DexClass targetHolder = targetMethod.getHolder();
+    if (!targetHolder.getAccessFlags().isPublic()) {
+      if (sourceHolder.getAccessFlags().isPublic() || !sourceMethod.isSamePackage(targetMethod)) {
+        return false;
+      }
+    }
+    if (targetMethod.getAccessFlags().isPublic()) {
+      return true;
+    }
+    MethodAccessFlags sourceAccessFlags = sourceMethod.getAccessFlags();
+    MethodAccessFlags targetAccessFlags = targetMethod.getAccessFlags();
+    if (sourceAccessFlags.isPackagePrivate()
+        && !targetAccessFlags.isPrivate()
+        && sourceMethod.isSamePackage(targetMethod)) {
+      return true;
+    }
+    return sourceAccessFlags.isProtected()
+        && targetAccessFlags.isProtected()
+        && sourceMethod.isSamePackage(targetMethod);
   }
 
   private void pruneApp(
@@ -208,10 +286,20 @@ public class VirtualMethodHoister {
     appView.pruneItems(prunedItems, executorService, timing);
   }
 
+  private static class HoistAction {
+
+    private final ProgramMethod sourceMethod;
+    private final ProgramMethod targetMethod;
+
+    HoistAction(ProgramMethod sourceMethod, ProgramMethod targetMethod) {
+      this.sourceMethod = sourceMethod;
+      this.targetMethod = targetMethod;
+    }
+  }
+
   private class VirtualMethodHoisterTraversal extends DepthFirstTopDownClassHierarchyTraversal {
 
-    private final Map<DexProgramClass, Set<DexEncodedMethod>> hoistedMethods =
-        new IdentityHashMap<>();
+    private final List<HoistAction> hoistActions = new ArrayList<>();
 
     private final Map<DexProgramClass, TraversalState> states = new IdentityHashMap<>();
 
@@ -225,16 +313,8 @@ public class VirtualMethodHoister {
       return states.computeIfAbsent(clazz, ignoreKey(TraversalState::new));
     }
 
-    Set<DexMethod> removeAndGetHoistedMethods() {
-      Set<DexMethod> hoistedMethodReferences = new ReferenceOpenHashSet<>();
-      hoistedMethods.forEach(
-          (sourceClass, sourceMethods) -> {
-            sourceClass.getMethodCollection().removeMethods(sourceMethods);
-            for (DexEncodedMethod sourceMethod : sourceMethods) {
-              hoistedMethodReferences.add(sourceMethod.getReference());
-            }
-          });
-      return hoistedMethodReferences;
+    List<HoistAction> getHoistActions() {
+      return hoistActions;
     }
 
     @Override
@@ -281,10 +361,10 @@ public class VirtualMethodHoister {
             state.clearCandidates(method);
 
             if (sourceMethod != null) {
-              // Replace the abstract target method by the source method. In principle the
-              // replacement may be subject to further hoisting if we add it to the state, but
+              // Record hoisting of the source method into the abstract target method. In principle
+              // the replacement may be subject to further hoisting if we add it to the state, but
               // we don't expect abstract overrides of abstract methods.
-              applyHoist(sourceMethod, method);
+              hoistActions.add(new HoistAction(sourceMethod, method));
             } else if (!method.getAccessFlags().isAbstract()) {
               // Add method as a candidate for hoisting.
               if (isHoistable(method, clazz)) {
@@ -558,64 +638,6 @@ public class VirtualMethodHoister {
             || AccessControl.isClassAccessible(clazz, targetMethod, appView).isPossiblyFalse();
       }
       return false;
-    }
-
-    private void applyHoist(ProgramMethod sourceMethod, ProgramMethod targetMethod) {
-      // Replace the target method with the source method.
-      DexProgramClass targetClass = targetMethod.getHolder();
-      targetClass
-          .getMethodCollection()
-          .replaceVirtualMethod(
-              targetMethod.getReference(),
-              t -> {
-                DexEncodedMethod replacement =
-                    sourceMethod
-                        .getDefinition()
-                        .toTypeSubstitutedMethodAsInlining(
-                            t.getReference(),
-                            factory,
-                            builder ->
-                                builder.modifyAccessFlags(
-                                    f -> f.demoteFromFinal().setAbstract().demoteFromAbstract()));
-                t.setObsolete();
-                return replacement;
-              });
-
-      // Record for lens and pruning.
-      if (canRetargetInvokesToTargetMethod(sourceMethod, targetMethod)) {
-        lensBuilder.map(sourceMethod, targetMethod);
-      }
-
-      inspectionConsumer.accept(
-          sourceMethod.getReference(), targetMethod.getReference(), Boolean.TRUE);
-
-      hoistedMethods
-          .computeIfAbsent(sourceMethod.getHolder(), ignoreKey(ReferenceOpenHashSet::new))
-          .add(sourceMethod.getDefinition());
-    }
-
-    private boolean canRetargetInvokesToTargetMethod(
-        ProgramMethod sourceMethod, ProgramMethod targetMethod) {
-      DexProgramClass sourceHolder = sourceMethod.getHolder();
-      DexClass targetHolder = targetMethod.getHolder();
-      if (!targetHolder.getAccessFlags().isPublic()) {
-        if (sourceHolder.getAccessFlags().isPublic() || !sourceMethod.isSamePackage(targetMethod)) {
-          return false;
-        }
-      }
-      if (targetMethod.getAccessFlags().isPublic()) {
-        return true;
-      }
-      MethodAccessFlags sourceAccessFlags = sourceMethod.getAccessFlags();
-      MethodAccessFlags targetAccessFlags = targetMethod.getAccessFlags();
-      if (sourceAccessFlags.isPackagePrivate()
-          && !targetAccessFlags.isPrivate()
-          && sourceMethod.isSamePackage(targetMethod)) {
-        return true;
-      }
-      return sourceAccessFlags.isProtected()
-          && targetAccessFlags.isProtected()
-          && sourceMethod.isSamePackage(targetMethod);
     }
   }
 

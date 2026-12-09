@@ -223,35 +223,40 @@ public class PostMethodProcessor extends MethodProcessorWithWave {
       Timing timing)
       throws ExecutionException {
     int waveIndex = 0;
-    while (!waves.isEmpty()) {
-      wave = waves.removeFirst();
-      assert !wave.isEmpty();
-      wave.removeIf(method -> !methodsToProcess.contains(method));
-      if (wave.isEmpty()) {
-        continue;
-      }
-      assert waveExtension.isEmpty();
-      do {
-        assert feedback.noUpdatesLeft();
-        converter.waveStart(wave, ++waveIndex);
-        processWave(
-            method -> {
-              Timing time =
-                  consumer.apply(method, processorContext.createMethodProcessingContext(method));
-              time.end().notifyThreadTimingFinished();
-            },
-            threadingModule,
-            executorService);
-        converter.waveDone(wave, executorService);
-        processed.addAll(wave);
+    assert waveExtension.isEmpty();
+    while (true) {
+      if (!waves.isEmpty()) {
+        wave = waves.removeFirst();
+        assert !wave.isEmpty();
+        wave.removeIf(method -> !methodsToProcess.contains(method));
+        if (wave.isEmpty()) {
+          continue;
+        }
+      } else {
         prepareForWaveExtensionProcessing();
-      } while (!wave.isEmpty());
+        if (wave.isEmpty()) {
+          break;
+        }
+      }
+      assert feedback.noUpdatesLeft();
+      converter.waveStart(wave, ++waveIndex);
+      processWave(
+          method -> {
+            Timing time =
+                consumer.apply(method, processorContext.createMethodProcessingContext(method));
+            time.end().notifyThreadTimingFinished();
+          },
+          threadingModule,
+          executorService);
+      converter.waveDone(wave, executorService);
+      processed.addAll(wave);
     }
     clear();
   }
 
   private void clear() {
     assert waves.isEmpty();
+    assert waveExtension.isEmpty();
     callers.clear();
     methodsToProcess.clear();
     processed.clear();

@@ -4,8 +4,19 @@
 
 import java.io.File
 import java.nio.file.Paths
+import kotlin.io.path.listDirectoryEntries
+import org.gradle.api.DefaultTask
+import org.gradle.api.file.DirectoryProperty
+import org.gradle.api.file.RegularFileProperty
 import org.gradle.api.services.BuildService
 import org.gradle.api.services.BuildServiceParameters
+import org.gradle.api.tasks.CacheableTask
+import org.gradle.api.tasks.InputFile
+import org.gradle.api.tasks.Internal
+import org.gradle.api.tasks.OutputFile
+import org.gradle.api.tasks.PathSensitive
+import org.gradle.api.tasks.PathSensitivity
+import org.gradle.api.tasks.TaskAction
 import org.gradle.nativeplatform.platform.internal.DefaultNativePlatform
 
 plugins {
@@ -241,7 +252,8 @@ registerAndroidVm("art17_2_0", "host", "art-17.2.0")
 
 registerAndroidVm("artMain", "host", "art-main")
 
-registerThirdParty("artTests", path("tests", "2017-10-04", "art"), packageName = "art-tests")
+val artTests =
+  registerThirdParty("artTests", path("tests", "2017-10-04", "art"), packageName = "art-tests")
 
 registerThirdParty(
   "artTestsLegacy",
@@ -754,6 +766,42 @@ registerThirdParty(
   type = DependencyType.X20,
 )
 
+@CacheableTask
+abstract class ListArtTestCasesTask : DefaultTask() {
+  /**
+   * Key on the downloaded archive's .sha1 file rather than snapshotting the entire ~790 MB
+   * art-tests directory just to list subdirectory names under dx/.
+   */
+  @get:[InputFile PathSensitive(PathSensitivity.NONE)]
+  abstract val archiveSha1File: RegularFileProperty
+
+  @get:Internal abstract val dxDirectory: DirectoryProperty
+
+  @get:OutputFile abstract val outputFile: RegularFileProperty
+
+  @TaskAction
+  fun list() {
+    val dxDir = dxDirectory.get().asFile
+    check(dxDir.isDirectory) { "Missing art-tests dx directory: ${dxDir.absolutePath}" }
+    val names = dxDir.toPath().listDirectoryEntries().map { it.fileName.toString() }.sorted()
+    val out = outputFile.get().asFile
+    out.parentFile.mkdirs()
+    out.writeText(names.joinToString("\n", postfix = "\n"))
+  }
+}
+
+val listArtTestCases =
+  tasks.register<ListArtTestCasesTask>("listArtTestCases") {
+    dependsOn(artTests)
+    archiveSha1File.set(artTests.flatMap { it.sha1File })
+    dxDirectory.set(artTests.flatMap { it.outputDir.dir("dx") })
+    outputFile.set(layout.buildDirectory.file("art-test-cases.txt"))
+  }
+
+configurations.consumable("artTestCaseNames") {
+  outgoing.artifact(listArtTestCases.flatMap { it.outputFile })
+}
+
 configurations.consumable("examplesClasses") {
   outgoing.artifact(examples.flatMap { it.outputDir.dir("classes") })
 }
@@ -772,13 +820,6 @@ configurations.consumable("jdk11TestLibrarySources") {
 
 configurations.consumable("jdwpTestsJar") {
   outgoing.artifact(jdwpTests.flatMap { it.outputDir.file("apache-harmony-jdwp-tests-host.jar") })
-}
-
-configurations.consumable("jdk25Home") {
-  val isMac = DefaultNativePlatform.getCurrentOperatingSystem().isMacOsX
-  outgoing.artifact(
-    jdk25.flatMap { if (isMac) it.outputDir.dir("Contents/Home") else it.outputDir }
-  )
 }
 
 tasks.register("downloadDeps") { dependsOn(publicTasks) }

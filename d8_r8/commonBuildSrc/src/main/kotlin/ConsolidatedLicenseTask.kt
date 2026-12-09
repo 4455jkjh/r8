@@ -10,8 +10,8 @@ import org.gradle.api.file.RegularFileProperty
 import org.gradle.api.provider.ListProperty
 import org.gradle.api.tasks.CacheableTask
 import org.gradle.api.tasks.Input
+import org.gradle.api.tasks.InputDirectory
 import org.gradle.api.tasks.InputFile
-import org.gradle.api.tasks.InputFiles
 import org.gradle.api.tasks.OutputFile
 import org.gradle.api.tasks.PathSensitive
 import org.gradle.api.tasks.PathSensitivity
@@ -27,7 +27,7 @@ public abstract class ConsolidatedLicenseTask : DefaultTask() {
   @get:[InputFile PathSensitive(PathSensitivity.NONE)]
   public abstract val libraryLicenseMap: RegularFileProperty
 
-  @get:[InputFiles PathSensitive(PathSensitivity.RELATIVE)]
+  @get:[InputDirectory PathSensitive(PathSensitivity.RELATIVE)]
   public abstract val libraryLicenses: DirectoryProperty
 
   @get:OutputFile public abstract val consolidatedOutputFile: RegularFileProperty

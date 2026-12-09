@@ -120,24 +120,29 @@ public class PrimaryMethodProcessor extends MethodProcessorWithWave {
       ExecutorService executorService)
       throws ExecutionException {
     int waveIndex = 0;
-    while (!waves.isEmpty()) {
-      wave = waves.removeFirst();
-      assert !wave.isEmpty();
-      assert waveExtension.isEmpty();
-      do {
-        processorContext = appView.createProcessorContext();
-        waveStartAction.notifyWaveStart(wave, ++waveIndex);
-        processWave(
-            method -> {
-              Timing time =
-                  consumer.apply(method, processorContext.createMethodProcessingContext(method));
-              time.end().notifyThreadTimingFinished();
-            },
-            appView.options().getThreadingModule(),
-            executorService);
-        waveDoneAction.notifyWaveDone(wave, executorService);
+    assert waveExtension.isEmpty();
+    while (true) {
+      if (!waves.isEmpty()) {
+        wave = waves.removeFirst();
+        assert !wave.isEmpty();
+      } else {
         prepareForWaveExtensionProcessing();
-      } while (!wave.isEmpty());
+        if (wave.isEmpty()) {
+          break;
+        }
+      }
+      processorContext = appView.createProcessorContext();
+      waveStartAction.notifyWaveStart(wave, ++waveIndex);
+      processWave(
+          method -> {
+            Timing time =
+                consumer.apply(method, processorContext.createMethodProcessingContext(method));
+            time.end().notifyThreadTimingFinished();
+          },
+          appView.options().getThreadingModule(),
+          executorService);
+      waveDoneAction.notifyWaveDone(wave, executorService);
     }
+    assert waveExtension.isEmpty();
   }
 }

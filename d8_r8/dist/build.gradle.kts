@@ -230,12 +230,14 @@ tasks {
       dependencies =
         externalDepsConfig.flatMap { config ->
           config.incoming.artifacts.resolvedArtifacts.map { artifacts ->
-            artifacts.mapNotNull {
-              val compId = it.id.componentIdentifier
-              if (compId is ModuleComponentIdentifier) {
-                "${compId.group}:${compId.module}"
-              } else null
-            }
+            artifacts
+              .mapNotNull {
+                val compId = it.id.componentIdentifier
+                if (compId is ModuleComponentIdentifier) {
+                  "${compId.group}:${compId.module}"
+                } else null
+              }
+              .sorted()
           }
         }
       consolidatedOutputFile = File(getRootDir(), "build/generatedLicense/LICENSE")
@@ -334,6 +336,7 @@ tasks {
       assistantRuntimeDex = compileAssistantRuntimeDex.flatMap { it.runtimeDex }
       mainClass = "com.android.tools.r8.R8Assistant"
       pgConfigs.from(File(rootDir, "src/main/keep_assistant.txt"))
+      pgConfigIncludes.from(File(rootDir, "src/main/dontwarn.txt"))
       enableKeepAnnotations = false
 
       setOutputJarFile(File(rootDir, "build/libs/r8-assistantlib.jar"))
@@ -372,6 +375,7 @@ tasks {
     r8compilerClasspath.from(r8WithRelocatedDeps.flatMap { it.outputFile })
     inputJar = r8WithRelocatedDeps.flatMap { it.outputFile }
     pgConfigs.from(File(rootDir, "src/main/keep_processkeeprules.txt"))
+    pgConfigIncludes.from(File(rootDir, "src/main/dontwarn.txt"))
     enableKeepAnnotations = false
 
     setOutputJarFile(File(rootDir, "build/libs/processkeepruleslib.jar"))

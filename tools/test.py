@@ -158,6 +158,13 @@ def parse_options():
         default=False,
         action='store_true',
         help='Run the tests on R8 full with relocated dependencies.')
+    result.add_argument(
+        '--test-module',
+        '--test_module',
+        action='append',
+        default=[],
+        help='Only run tests in the given Gradle test module (repeatable, '
+        'requires --no-r8lib), e.g., tests_java_8:ir or :tests_java_11.')
     result.add_argument('--no-arttests',
                         '--no_arttests',
                         default=False,
@@ -363,6 +370,17 @@ def clean_temp():
                 print(f"Failed to delete {p}: {e}")
 
 
+def resolve_test_module_tasks(test_modules):
+    tasks = []
+    seen = set()
+    for module in test_modules:
+        normalized = ':' + module.strip(':')
+        if normalized not in seen:
+            seen.add(normalized)
+            tasks.append(normalized + ':test')
+    return tasks
+
+
 def test(options, args):
     if options.command_cache_dir:
         options.command_cache_dir = os.path.abspath(options.command_cache_dir)
@@ -498,6 +516,15 @@ def test(options, args):
     if options.with_code_coverage and not options.no_r8lib:
         print('Can not run code coverage on r8lib, please specify --no-r8lib.')
         exit(1)
+    if options.test_module and not options.no_r8lib:
+        print('Unsupported arguments: --test-module requires --no-r8lib.')
+        exit(1)
+    if options.test_module and (options.with_code_coverage or
+                                options.compile_only or
+                                options.use_prebuilt_lib):
+        print('Unsupported arguments: --test-module cannot be combined with '
+              '--with-code-coverage, --compile-only, or --use-prebuilt-lib.')
+        exit(1)
     if options.r8lib_no_deps:
         gradle_args.append('-Pr8lib_no_deps')
     elif not options.no_r8lib:
@@ -532,17 +559,22 @@ def test(options, args):
         return_code = gradle.run_gradle(gradle_args, throw_on_failure=False)
         return archive_and_return(return_code, options)
 
-    if options.with_code_coverage:
-        gradle_args.append(':test:jacocoTestReport')
-    else:
-        gradle_args.append(utils.GRADLE_TASK_TEST)
     gradle_args.append('--stacktrace')
     gradle_args.append('-Pprint_full_stacktraces')
 
-    if options.debug_agent:
-        gradle_args.append('--debug-jvm')
-    if options.fail_fast:
-        gradle_args.append('--fail-fast')
+    if options.with_code_coverage:
+        test_tasks = [':test:jacocoTestReport']
+    elif options.test_module:
+        test_tasks = resolve_test_module_tasks(options.test_module)
+    else:
+        test_tasks = [utils.GRADLE_TASK_TEST]
+
+    for task in test_tasks:
+        gradle_args.append(task)
+        if options.debug_agent:
+            gradle_args.append('--debug-jvm')
+        if options.fail_fast:
+            gradle_args.append('--fail-fast')
     if options.failed:
         args = compute_failed_tests(args)
         if args is None:

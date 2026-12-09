@@ -12,7 +12,6 @@ import com.android.tools.r8.graph.lens.GraphLens;
 import com.android.tools.r8.graph.lens.MethodLookupResult;
 import java.util.IdentityHashMap;
 import java.util.Map;
-import java.util.concurrent.ConcurrentHashMap;
 
 public class VirtualMethodHoisterLens extends DefaultNonIdentityGraphLens {
 
@@ -47,7 +46,7 @@ public class VirtualMethodHoisterLens extends DefaultNonIdentityGraphLens {
 
   public static class Builder {
 
-    private final Map<DexMethod, DexMethod> methodMap = new ConcurrentHashMap<>();
+    private final Map<DexMethod, DexMethod> methodMap = new IdentityHashMap<>();
 
     public void map(ProgramMethod from, ProgramMethod to) {
       methodMap.put(from.getReference(), to.getReference());
@@ -58,7 +57,7 @@ public class VirtualMethodHoisterLens extends DefaultNonIdentityGraphLens {
     }
 
     public VirtualMethodHoisterLens build(AppView<?> appView) {
-      return new VirtualMethodHoisterLens(appView, new IdentityHashMap<>(methodMap));
+      return new VirtualMethodHoisterLens(appView, methodMap);
     }
   }
 }

@@ -24,4 +24,12 @@ public interface MapIdProvider {
    * @return A non-null string that will be used as the map id.
    */
   String get(MapIdEnvironment environment);
+
+  /**
+   * Returns the exact UTF-8 byte length of the string returned by {@link #get(MapIdEnvironment)},
+   * or a negative value if the length is not known ahead of time.
+   */
+  default int length() {
+    return -1;
+  }
 }

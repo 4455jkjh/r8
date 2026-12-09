@@ -7,6 +7,7 @@ import com.android.tools.r8.dex.Constants;
 import com.android.tools.r8.dex.IndexedItemCollection;
 import com.android.tools.r8.graph.AppView;
 import com.android.tools.r8.graph.DexString;
+import com.android.tools.r8.graph.ObjectToOffsetMapping;
 import com.android.tools.r8.graph.OffsetToObjectMapping;
 import com.android.tools.r8.graph.ProgramMethod;
 import com.android.tools.r8.graph.StringOffsetProvider;
@@ -16,6 +17,7 @@ import com.android.tools.r8.ir.conversion.LensCodeRewriterUtils;
 import com.android.tools.r8.utils.InternalOptions;
 import com.android.tools.r8.utils.RetracerForCodePrinting;
 import com.android.tools.r8.utils.structural.StructuralSpecification;
+import java.nio.ShortBuffer;
 
 public class DexConstString20 extends DexFormat21c20<DexString> {
 
@@ -47,6 +49,28 @@ public class DexConstString20 extends DexFormat21c20<DexString> {
     }
     // Otherwise check if we are above the max reference (need to use const-string/jumbo).
     return offset > MAX_REFERENCE_INCLUSIVE - lazyStringsCount;
+  }
+
+  @Override
+  public void write(
+      ShortBuffer dest,
+      ProgramMethod context,
+      GraphLens graphLens,
+      GraphLens codeLens,
+      ObjectToOffsetMapping mapping,
+      LensCodeRewriterUtils rewriter) {
+    int index = BBBB.getOffset(mapping);
+    if (index >= 0
+        && index < MIN_REFERENCE_INCLUSIVE
+        && index >= MIN_REFERENCE_INCLUSIVE - mapping.getLazyDexStringsCount()) {
+      // JumboStringCodeRewriter conservatively reserves space for lazy DEX strings before 2^16.
+      // If fewer lazy strings sort before this string, its final index stays in [0, 2^16 - 1],
+      // which const-string/20 cannot encode. Emit const-string instead (same 2-code-unit size).
+      writeFirst(A, dest, DexConstString.OPCODE);
+      write16BitValue(index, dest);
+      return;
+    }
+    super.write(dest, context, graphLens, codeLens, mapping, rewriter);
   }
 
   @Override
