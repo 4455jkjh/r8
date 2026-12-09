@@ -33,6 +33,7 @@ import com.android.tools.r8.utils.RetracerForCodePrinting;
 import com.android.tools.r8.utils.internal.ListUtils;
 import com.android.tools.r8.utils.internal.exceptions.Unreachable;
 import com.google.common.collect.ImmutableList;
+import com.google.common.collect.Iterables;
 import it.unimi.dsi.fastutil.objects.ReferenceOpenHashSet;
 import java.util.ListIterator;
 import java.util.Set;
@@ -62,6 +63,18 @@ public class ClassInitializerMerger {
 
   public boolean isEmpty() {
     return classInitializers.isEmpty();
+  }
+
+  public boolean allClassInitializersMayBePostponed() {
+    assert !classInitializers.isEmpty();
+    return Iterables.all(
+        classInitializers, method -> method.getOptimizationInfo().classInitializerMayBePostponed());
+  }
+
+  public boolean allClassInitializersMayNotHaveSideEffects() {
+    assert !classInitializers.isEmpty();
+    return Iterables.all(
+        classInitializers, method -> !method.getOptimizationInfo().mayHaveSideEffects());
   }
 
   public Code getCode() {

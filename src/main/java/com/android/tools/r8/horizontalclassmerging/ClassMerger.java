@@ -147,6 +147,12 @@ public class ClassMerger {
             .setApiLevelForDefinition(apiReferenceLevel)
             .setApiLevelForCode(apiReferenceLevel)
             .build();
+    if (classInitializerMerger.allClassInitializersMayBePostponed()) {
+      feedback.classInitializerMayBePostponed(definition);
+    }
+    if (classInitializerMerger.allClassInitializersMayNotHaveSideEffects()) {
+      feedback.methodMayNotHaveSideEffects(definition);
+    }
     classMethodsBuilder.addDirectMethod(definition);
 
     // Convert the synthetic code object to LIR before exiting class merging.
