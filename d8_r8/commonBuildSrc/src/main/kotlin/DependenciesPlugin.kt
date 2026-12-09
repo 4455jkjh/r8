@@ -310,7 +310,7 @@ public fun Project.createR8LibCommandLine(
   enableKeepAnnotations: Boolean = true,
 ): List<String> {
   return buildList {
-    add("python3")
+    add(if (DefaultNativePlatform.getCurrentOperatingSystem().isWindows) "python" else "python3")
     add("${getRoot().resolve("tools").resolve("create_r8lib.py")}")
     add("--r8compiler")
     add("$r8Compiler")
