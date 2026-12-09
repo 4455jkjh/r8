@@ -7,7 +7,7 @@ This project contains the source code for D8 and R8, two critical tools for Andr
 *   **D8:** A dexer that converts Java bytecode to DEX format.
 *   **R8:** A shrinker and minifier that optimizes Java bytecode and converts it to DEX format.
 
-The Git project is written in Java and Kotlin and uses Gradle for building. It is a multi-module project with several components, including `main`, `library_desugar`, and `test`.
+The Git project is written in Java and Kotlin and uses Gradle. See [BUILD.md](BUILD.md) for details on the build.
 
 ## Building and Running
 
@@ -82,16 +82,6 @@ java -cp build/libs/r8.jar com.android.tools.r8.R8 \
        input.jar
 ```
 
-### Updating third party dependencies
-
-The R8 project is configured as a hermetic build with all third party dependencies in a local Maven repositorry under `third_party/dependencies`
-and `third_party/dependencies_plugin`.
-
-The versions of these dependencies are in both `tools/create_local_maven_with_dependencies.py` and `d8_r8/commonBuildSrc/src/main/kotlin/DependenciesPlugin.kt`.
-
-To update the local Maven repository run `tools/create_local_maven_with_dependencies.py --studio <path>`, where `<path>` is the path to an Android Studio
-checkout. This is typically in `$HOME/studio` or `$HOME/studio-main`.
-
 ### Testing
 
 Tests are run using the `tools/test.py` script:
@@ -152,19 +142,18 @@ To run tests with this downloaded compiler pass `--kotlin-compiler-dev` to
 
 ## Development Conventions
 
-### Code Formatting
+### Presubmit
 
-The project enforces a strict code style.
-
-*   **Java:** `google-java-format` is used for formatting Java files.
-*   **Kotlin:** `ktfmt` is used for formatting Kotlin files.
-
-The `PRESUBMIT.py` script checks that the code has been correctly formatted and contains the exact commands to format the code.
-
-It is also possible to format the code using the `tools/fmt_diff.py` script:
+Format the modified files with this command:
 
 ```bash
 tools/fmt_diff.py
+```
+
+Run the presubmit checks ([`PRESUBMIT.py`](PRESUBMIT.py)) locally with this command:
+
+```bash
+tools/run_presubmit.py
 ```
 
 ### Copyright Headers

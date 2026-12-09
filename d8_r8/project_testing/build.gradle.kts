@@ -31,6 +31,7 @@ val checkDocReferences =
     testSourceDirs.from(testSourceDirsConfig)
     rootGuideFiles.from(root.resolve("AGENTS.md"), root.resolve("GEMINI.md"))
     docFiles.from(
+      root.resolve("BUILD.md"),
       fileTree(root.resolve("doc")) {
         include("*.md")
         exclude("*.template.md")

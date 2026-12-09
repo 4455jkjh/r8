@@ -78,6 +78,9 @@ The `tools/gradle.py` script will bootstrap using depot_tools to download
 a version of gradle and the required JDKs to use for building on the first run.
 This will produce a jar file: `build/libs/r8.jar` which contains both R8 and D8.
 
+For the high-level design, entry points, and invariants of the Gradle build,
+see [BUILD.md](BUILD.md).
+
 ## Setting up IntelliJ
 
 Follow the instructions in the above section.
@@ -234,7 +237,7 @@ pluginManagement {
 
 Typical steps to run tests:
 
-    $ tools/test.py --no_internal
+    $ tools/test.py --no-internal
 
 The `tools/test.py` script will use depot_tools to download a lot of tests
 and test dependencies on the first run. This includes prebuilt version of the
