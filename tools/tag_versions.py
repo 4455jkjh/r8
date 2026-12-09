@@ -96,8 +96,8 @@ def gerrit_tag(args, tag, hash, description):
         'gob-curl', '--header',
         '"Content-Type: application/json; charset=UTF-8"', '--request', 'PUT',
         '--data', "'{data}'".format(data=data),
-        'https://r8-review.git.corp.google.com/a/projects/r8/tags/{tag}'.format(
-            tag=tag)
+        '{review_url}/a/projects/r8/tags/{tag}'.format(
+            review_url=utils.get_gerrit_review_url(), tag=tag)
     ])
     result = subprocess.check_output(cmd, stderr=subprocess.STDOUT, shell=True)
     print(result)

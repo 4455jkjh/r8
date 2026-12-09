@@ -49,8 +49,8 @@ def parse_options():
     args = options.commit
     if options.cl and not options.cl.startswith('http'):
         [cl_number, patch_number] = [int(x) for x in options.cl.split('/')]
-        options.cl = 'https://r8-review.googlesource.com/c/r8/+/%s/%s' % (
-            cl_number, patch_number)
+        options.cl = '%s/c/r8/+/%s/%s' % (utils.get_gerrit_review_url(),
+                                          cl_number, patch_number)
     return (options, args)
 
 
@@ -88,8 +88,10 @@ def sanity_check_url(url):
 
 
 def trigger_builders(builders, commit):
-    commit_url = 'https://r8.googlesource.com/r8/+/%s' % commit
-    sanity_check_url(commit_url)
+    repo_source = utils.get_repo_source()
+    commit_url = '%s/+/%s' % (repo_source, commit)
+    if repo_source == utils.REPO_SOURCE:
+        sanity_check_url(commit_url)
     for builder in builders:
         cmd = ['bb', 'add', 'r8/ci/%s' % builder, '-commit', commit_url]
         subprocess.check_call(cmd)
@@ -122,8 +124,7 @@ def trigger_smali_builder(version):
 
 def trigger_cl(builders, cl_url):
     # Fixup internal urls to make bb happy.
-    fixed_url = cl_url.replace('r8-review.git.corp.google.com',
-                               'r8-review.googlesource.com')
+    fixed_url = cl_url.replace('.git.corp.google.com', '.googlesource.com')
     for builder in builders:
         cmd = ['bb', 'add', 'r8/ci/%s' % builder, '-cl', fixed_url]
         subprocess.check_call(cmd)

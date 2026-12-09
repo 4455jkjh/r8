@@ -51,7 +51,7 @@ def install_gerrit_change_id_hook(checkout_dir):
 
 
 def checkout_r8(temp, branch):
-    subprocess.check_call(['git', 'clone', utils.REPO_SOURCE, temp])
+    subprocess.check_call(['git', 'clone', utils.get_origin_remote_url(), temp])
     with utils.ChangedWorkingDirectory(temp):
         subprocess.check_call([
             'git', 'new-branch', '--upstream',
@@ -614,7 +614,9 @@ def prepare_google3(args):
                 sys.exit(1)
             print(f'Previous version was: {previous_version}')
             with utils.TempDir() as temp:
-                subprocess.check_call(['git', 'clone', utils.REPO_SOURCE, temp])
+                subprocess.check_call(
+                    ['git', 'clone',
+                     utils.get_origin_remote_url(), temp])
                 with utils.ChangedWorkingDirectory(temp):
                     current_version_hash = find_r8_version_hash(
                         'origin/' + branch_from_version(previous_version),
@@ -638,7 +640,7 @@ def prepare_google3(args):
                     commit_info = (
                         f'Commits merged (since {previous_version}):\n' +
                         f'{commits_merged}\n' +
-                        f'See https://r8.googlesource.com/r8/+log/{new_version_hash}'
+                        f'See {utils.get_repo_source()}/+log/{new_version_hash}'
                     )
 
         with utils.ChangedWorkingDirectory(google3_base):
@@ -1009,8 +1011,9 @@ def prepare_branch(args):
             'gob-curl', '--header',
             '"Content-Type: application/json; charset=UTF-8"', '--request',
             'PUT', '--data', "'{data}'".format(data=data),
-            'https://r8-review.git.corp.google.com/a/projects/r8/branches/{branch_name}'
-            .format(branch_name=branch_name)
+            '{review_url}/a/projects/r8/branches/{branch_name}'.format(
+                review_url=utils.get_gerrit_review_url(),
+                branch_name=branch_name)
         ])
         print(cmd)
         result = subprocess.check_output(cmd,
@@ -1020,7 +1023,9 @@ def prepare_branch(args):
 
     def make_branch(options):
         with utils.TempDir() as temp:
-            subprocess.check_call(['git', 'clone', utils.REPO_SOURCE, temp])
+            subprocess.check_call(
+                ['git', 'clone',
+                 utils.get_origin_remote_url(), temp])
             with utils.ChangedWorkingDirectory(temp):
                 if len(options.new_dev_branch) == 1:
                     # Calculate the usual branch hash.

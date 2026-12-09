@@ -42,6 +42,58 @@ GENERATED_LICENSE_DIR = os.path.join(BUILD, 'generatedLicense')
 SRC_ROOT = os.path.join(REPO_ROOT, 'src', 'main', 'java')
 REPO_SOURCE = 'https://r8.googlesource.com/r8'
 
+
+def get_origin_remote_url():
+    try:
+        url = subprocess.check_output(
+            ['git', '-C', REPO_ROOT, 'remote', 'get-url', 'origin'],
+            stderr=subprocess.DEVNULL).decode('utf-8').strip()
+        if url:
+            return url
+    except Exception:
+        pass
+    return REPO_SOURCE
+
+
+def get_repo_source():
+    url = get_origin_remote_url().rstrip('/')
+    if url.endswith('.git'):
+        url = url[:-len('.git')]
+    sso_prefix = 'sso://'
+    if url.startswith(sso_prefix):
+        rest = url[len(sso_prefix):]
+        host, sep, path = rest.partition('/')
+        if host and sep and path:
+            if '.' not in host:
+                host += '.googlesource.com'
+            url = f'https://{host}/{path}'
+    persistent_https_prefix = 'persistent-https://'
+    if url.startswith(persistent_https_prefix):
+        url = 'https://' + url[len(persistent_https_prefix):]
+    url = url.replace('.git.corp.google.com/', '.googlesource.com/')
+    if url.startswith('https://'):
+        match = re.match(
+            r'^https://(?:[^/@]+@)?([^/]+?)(?:-review)?(\.googlesource\.com)(?:/a(?=/))?(/.*)?$',
+            url)
+        if match:
+            host, domain, path = match.groups()
+            return f'https://{host}{domain}{path or ""}'
+        return url
+    return REPO_SOURCE
+
+
+def get_gerrit_review_url():
+    repo_url = get_repo_source()
+    match = re.match(r'^https://([^./]+)\.googlesource\.com(?:/|$)', repo_url)
+    if match:
+        host = match.group(1)
+        if not host.endswith('-review'):
+            host += '-review'
+        return f'https://{host}.googlesource.com'
+    raise ValueError(
+        f'Unable to derive Gerrit review URL from repository URL: {repo_url}')
+
+
 GRADLE_TASK_CLEAN_TEST = ':test:cleanTest'
 GRADLE_TASK_CONSOLIDATED_LICENSE = ':dist:consolidatedLicense'
 GRADLE_TASK_DOWNLOAD_DEPS = ':third_party:downloadDeps'
