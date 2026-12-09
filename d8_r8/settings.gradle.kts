@@ -11,7 +11,6 @@ import org.gradle.internal.os.OperatingSystem
 rootProject.name = "d8-r8"
 
 // Bootstrap building by downloading dependencies.
-val dependencies_bucket = "r8-deps"
 val root = rootProject.projectDir
 
 fun getRepoRoot() : File {
@@ -33,21 +32,12 @@ fun downloadFromGoogleStorage(outputDir : File) {
       return
   }
 
-  var downloadScript = "download_from_google_storage.py"
-  if (OperatingSystem.current().isWindows()) {
-    downloadScript = "download_from_google_storage.bat"
-  }
-  val cmd = listOf(
-    downloadScript,
-    "--extract",
-    "--bucket",
-    dependencies_bucket,
-    "--sha1_file",
-    "${sha1File}"
-  )
+  val python = if (OperatingSystem.current().isWindows()) "python" else "python3"
+  val downloadScript = getRepoRoot().resolve("tools").resolve("download_from_gcs.py")
+  val cmd = listOf(python, downloadScript.toString(), sha1File.toString())
 
   println("Executing command: ${cmd.joinToString(" ")}")
-  val process = ProcessBuilder().command(cmd).start()
+  val process = ProcessBuilder().command(cmd).directory(getRepoRoot()).start()
   process.waitFor()
   if (process.exitValue() != 0) {
     throw GradleException(

@@ -8,11 +8,13 @@ import java.io.PrintStream
 import java.nio.charset.StandardCharsets
 import java.util.Date
 import java.util.concurrent.TimeUnit
+import org.gradle.api.GradleException
 import org.gradle.api.Project
 import org.gradle.api.tasks.testing.Test
 import org.gradle.api.tasks.testing.TestDescriptor
 import org.gradle.api.tasks.testing.TestListener
 import org.gradle.api.tasks.testing.TestResult
+import org.gradle.internal.os.OperatingSystem
 
 class TestConfigurationHelper {
 
@@ -25,9 +27,10 @@ class TestConfigurationHelper {
       out.append("${header}\n")
       out.append("--------------------------------------\n")
       val retracePath = project.getRoot().resolveAll("tools", "retrace.py")
+      val python = if (OperatingSystem.current().isWindows) "python" else "python3"
       val command =
         mutableListOf(
-          "python3",
+          python,
           retracePath.toString(),
           "--quiet",
           "--map",
@@ -62,6 +65,26 @@ class TestConfigurationHelper {
         val testFilter = project.property("testfilter").toString()
         test.filter.setFailOnNoMatchingTests(false)
         test.filter.setIncludePatterns(*(testFilter.split("|").toTypedArray()))
+      }
+      if (project.hasProperty("shard_count") && project.hasProperty("shard_number")) {
+        val shardCount = project.property("shard_count").toString().toInt()
+        val shardNumber = project.property("shard_number").toString().toInt()
+        if (shardNumber < 0 || shardNumber >= shardCount) {
+          throw GradleException(
+            "Invalid shard_number $shardNumber for shard_count $shardCount. " +
+              "shard_number must be non-negative and less than shard_count."
+          )
+        }
+        println("NOTE: Running shard $shardNumber of $shardCount")
+        test.exclude { element ->
+          if (element.isDirectory) return@exclude false
+          val path = element.path
+          if (!path.endsWith(".class")) return@exclude false
+          // We use the class name (path) to determine the shard.
+          // Inner classes (e.g., MyTest$1.class) must fall into the same shard as the main class.
+          val baseName = path.substringBefore("$").substringBefore(".class")
+          Math.floorMod(baseName.hashCode(), shardCount) != shardNumber
+        }
       }
       if (project.hasProperty("kotlin_compiler_dev")) {
         test.systemProperty("com.android.tools.r8.kotlincompilerdev", "1")
@@ -193,19 +216,22 @@ class TestConfigurationHelper {
         )
       }
 
+      val isCiServer =
+        System.getenv().containsKey("SWARMING_BOT_ID") ||
+          System.getenv().containsKey("KOKORO_BUILD_ID")
       val userDefinedCoresPerFork = System.getenv("R8_GRADLE_CORES_PER_FORK")
       val processors = Runtime.getRuntime().availableProcessors()
       // See https://docs.gradle.org/current/dsl/org.gradle.api.tasks.testing.Test.html.
       if (!userDefinedCoresPerFork.isNullOrEmpty()) {
-        test.maxParallelForks = processors.div(userDefinedCoresPerFork.toInt())
+        test.maxParallelForks = maxOf(processors.div(userDefinedCoresPerFork.toInt()), 1)
+      } else if (isCiServer || processors <= 48) {
+        test.maxParallelForks = maxOf(processors.div(2), 1)
       } else {
         // On work machines this seems to give the best test execution time (without freezing).
         test.maxParallelForks = maxOf(processors.div(8), 1)
-        // On low cpu count machines (bots) we under subscribe, so increase the count.
-        if (processors == 32) {
-          test.maxParallelForks = 15
-        }
       }
+      val activeProcessorsPerFork = maxOf(processors.div(test.maxParallelForks), 4)
+      test.jvmArgs("-XX:ActiveProcessorCount=$activeProcessorsPerFork")
     }
   }
 }

@@ -7,7 +7,6 @@ import java.io.File
 import java.io.IOException
 import java.io.InputStreamReader
 import java.nio.charset.StandardCharsets
-import java.util.Arrays
 import java.util.stream.Collectors
 import javax.inject.Inject
 import org.gradle.api.DefaultTask
@@ -106,23 +105,11 @@ abstract class DownloadAllDependenciesTask : DefaultTask() {
 
     @Throws(IOException::class, InterruptedException::class)
     private fun downloadFromGoogleStorage(parameters: RunDownloadParameters, sha1File: File) {
-      val args = Arrays.asList("-n", "-b", "r8-deps", "-s", "-u", sha1File.toString())
-      if (OperatingSystem.current().isWindows) {
-        val command: MutableList<String> = ArrayList()
-        command.add("download_from_google_storage.bat")
-        command.addAll(args)
-        runProcess(parameters, ProcessBuilder().command(command))
-      } else {
-        runProcess(
-          parameters,
-          ProcessBuilder()
-            .command(
-              "bash",
-              "-c",
-              "download_from_google_storage " + java.lang.String.join(" ", args),
-            ),
-        )
-      }
+      val python = if (OperatingSystem.current().isWindows) "python" else "python3"
+      runProcess(
+        parameters,
+        ProcessBuilder().command(python, "tools/download_from_gcs.py", sha1File.toString()),
+      )
     }
 
     @Throws(IOException::class, InterruptedException::class)
@@ -132,7 +119,7 @@ abstract class DownloadAllDependenciesTask : DefaultTask() {
       }
       runProcess(
         parameters,
-        ProcessBuilder().command("bash", "-c", "tools/download_from_x20.py $sha1File"),
+        ProcessBuilder().command("python3", "tools/download_from_x20.py", sha1File.toString()),
       )
     }
 
