@@ -40,9 +40,6 @@ dependencies {
   apiExternal(libs.fastUtil)
   apiExternal(libs.gson)
   apiExternal(libs.guava)
-  // Compile-only dependency of Guava 32.1.2-jre whose CLASS-retained annotations are referenced in
-  // Guava bytecode.
-  implementationExternal(libs.j2objcAnnotations)
   implementationExternal(libs.kotlinMetadata)
   implementationExternal(libs.protobuf)
   implementationExternal(libs.protobufUtil)

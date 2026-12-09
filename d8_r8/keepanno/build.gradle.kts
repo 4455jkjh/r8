@@ -24,9 +24,6 @@ java {
 dependencies {
   apiExternal(libs.asm)
   implementationExternal(libs.guava)
-  // Compile-only dependency of Guava 32.1.2-jre whose CLASS-retained annotations are referenced in
-  // Guava bytecode.
-  implementationExternal(libs.j2objcAnnotations)
   implementationExternal(libs.protobuf)
 }
 
@@ -71,6 +68,7 @@ tasks {
     exclude("META-INF/maven/**")
     exclude("META-INF/proguard/**")
     exclude("META-INF/versions/**")
+    exclude("**/module-info.class")
     exclude("META-INF/services/kotlin.reflect.**")
     exclude("javax/annotation/**")
     exclude("google/protobuf/**")
