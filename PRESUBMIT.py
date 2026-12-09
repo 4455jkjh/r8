@@ -252,6 +252,51 @@ def check_copyright_in_contents(f,
     return output_api.PresubmitError('No copyright found in file: %s' % f)
 
 
+GRADLE_PROPERTIES_FILES = (
+    'gradle.properties',
+    'd8_r8/commonBuildSrc/gradle.properties',
+    'd8_r8/settingsBuildSrc/gradle.properties',
+)
+
+
+def check_gradle_properties_sync(input_api, output_api):
+    unknown = []
+    for f in input_api.AffectedFiles(include_deletes=False):
+        path = f.LocalPath().replace('\\', '/')
+        if (os.path.basename(path) == 'gradle.properties' and
+                path not in GRADLE_PROPERTIES_FILES):
+            unknown.append(path)
+    if unknown:
+        return [
+            output_api.PresubmitError(
+                'Update GRADLE_PROPERTIES_FILES in PRESUBMIT.py to include:\n' +
+                '\n'.join(f'  {p}' for p in unknown))
+        ]
+
+    # Include PRESUBMIT.py so edits to GRADLE_PROPERTIES_FILES are validated.
+    relevant = {'PRESUBMIT.py', *GRADLE_PROPERTIES_FILES}
+    if not any(f.LocalPath().replace('\\', '/') in relevant
+               for f in input_api.AffectedFiles(include_deletes=True)):
+        return []
+
+    root_dir = input_api.PresubmitLocalPath()
+    contents = set()
+    for path in GRADLE_PROPERTIES_FILES:
+        abs_path = os.path.join(root_dir, path)
+        if not os.path.isfile(abs_path):
+            contents.add(None)
+        else:
+            with open(abs_path, 'rb') as f:
+                contents.add(f.read())
+    if len(contents) == 1 and None not in contents:
+        return []
+    return [
+        output_api.PresubmitError(
+            'All gradle.properties files must exist and be identical:\n' +
+            '\n'.join(f'  {p}' for p in GRADLE_PROPERTIES_FILES))
+    ]
+
+
 def check_lucicfg(input_api, output_api):
     for f in input_api.AffectedFiles():
         if f.LocalPath() == 'infra/config/global/main.star':
@@ -299,6 +344,7 @@ def check_change(input_api, output_api):
     results.extend(check_for_added_headful(input_api, output_api))
     results.extend(check_for_added_new_identity_hash_set(input_api, output_api))
     results.extend(check_for_copyright(input_api, output_api))
+    results.extend(check_gradle_properties_sync(input_api, output_api))
     results.extend(check_lucicfg(input_api, output_api))
     return results
 
