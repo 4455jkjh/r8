@@ -3,16 +3,19 @@
 // BSD-style license that can be found in the LICENSE file.
 package com.android.tools.r8.ir.optimize.checkcast;
 
-import static org.hamcrest.CoreMatchers.containsString;
+import static com.android.tools.r8.utils.codeinspector.Matchers.isPresent;
+import static org.hamcrest.MatcherAssert.assertThat;
+import static org.junit.Assert.assertEquals;
 
-import com.android.tools.r8.SingleTestRunResult;
 import com.android.tools.r8.TestBase;
 import com.android.tools.r8.TestParameters;
 import com.android.tools.r8.TestParametersCollection;
-import com.android.tools.r8.TestRunResult;
-import com.android.tools.r8.TestRuntime.CfVm;
 import com.android.tools.r8.ir.optimize.checkcast.testclasses.SafeCheckCastBeforeProtectedAccessTestClasses.GrandParent;
 import com.android.tools.r8.ir.optimize.checkcast.testclasses.SafeCheckCastBeforeProtectedAccessTestClasses.Parent;
+import com.android.tools.r8.utils.codeinspector.ClassSubject;
+import com.android.tools.r8.utils.codeinspector.CodeInspector;
+import com.android.tools.r8.utils.codeinspector.InstructionSubject;
+import com.android.tools.r8.utils.codeinspector.MethodSubject;
 import com.android.tools.r8.utils.internal.StringUtils;
 import org.junit.Test;
 import org.junit.runner.RunWith;
@@ -30,6 +33,7 @@ public class SafeCheckCastBeforeProtectedAccessTest extends TestBase {
       StringUtils.lines("directProtectedMethod", "publicMethod");
   private static final String EXPECTED_FIELD_GET = StringUtils.lines("42", "-1");
   private static final String EXPECTED_FIELD_PUT = StringUtils.lines("99", "42");
+  private static final String EXPECTED_OBJECT_CLONE = StringUtils.lines("cloned", "other");
 
   @Parameter(0)
   public TestParameters parameters;
@@ -64,85 +68,99 @@ public class SafeCheckCastBeforeProtectedAccessTest extends TestBase {
         .addProgramClasses(GrandParent.class, Parent.class, SubFieldPut.class)
         .run(parameters.getRuntime(), SubFieldPut.class)
         .assertSuccessWithOutput(EXPECTED_FIELD_PUT);
+    testForJvm(parameters)
+        .addProgramClasses(SubObjectClone.class)
+        .run(parameters.getRuntime(), SubObjectClone.class)
+        .assertSuccessWithOutput(EXPECTED_OBJECT_CLONE);
   }
 
   @Test
   public void testR8LibraryInheritedProtectedMethod() throws Exception {
-    runR8LibrarySuperclassTest(SubInheritedMethod.class, EXPECTED_INHERITED_METHOD, false);
+    runR8LibrarySuperclassTest(SubInheritedMethod.class, "call", EXPECTED_INHERITED_METHOD);
   }
 
   @Test
   public void testR8LibraryDirectProtectedMethod() throws Exception {
-    runR8LibrarySuperclassTest(SubDirectMethod.class, EXPECTED_DIRECT_METHOD, false);
+    runR8LibrarySuperclassTest(SubDirectMethod.class, "call", EXPECTED_DIRECT_METHOD);
   }
 
   @Test
   public void testR8LibraryProtectedFieldGet() throws Exception {
-    runR8LibrarySuperclassTest(SubFieldGet.class, EXPECTED_FIELD_GET, true);
+    runR8LibrarySuperclassTest(SubFieldGet.class, "read", EXPECTED_FIELD_GET);
   }
 
   @Test
   public void testR8LibraryProtectedFieldPut() throws Exception {
-    runR8LibrarySuperclassTest(SubFieldPut.class, EXPECTED_FIELD_PUT, true);
+    runR8LibrarySuperclassTest(SubFieldPut.class, "write", EXPECTED_FIELD_PUT);
+  }
+
+  @Test
+  public void testR8ObjectClone() throws Exception {
+    testForR8(parameters)
+        .addProgramClasses(SubObjectClone.class)
+        .addKeepClassAndMembersRules(SubObjectClone.class)
+        .allowAccessModification()
+        .addKeepRules("-repackageclasses")
+        .compile()
+        .inspect(inspector -> assertCheckCast(inspector, SubObjectClone.class, "cloneIfSub"))
+        .run(parameters.getRuntime(), SubObjectClone.class)
+        .assertSuccessWithOutput(EXPECTED_OBJECT_CLONE);
   }
 
   @Test
   public void testR8ProgramInheritedProtectedMethod() throws Exception {
-    runR8ProgramSuperclassTest(SubInheritedMethod.class, EXPECTED_INHERITED_METHOD, false);
+    runR8ProgramSuperclassTest(SubInheritedMethod.class, "call", EXPECTED_INHERITED_METHOD);
   }
 
   @Test
   public void testR8ProgramDirectProtectedMethod() throws Exception {
-    runR8ProgramSuperclassTest(SubDirectMethod.class, EXPECTED_DIRECT_METHOD, false);
+    runR8ProgramSuperclassTest(SubDirectMethod.class, "call", EXPECTED_DIRECT_METHOD);
   }
 
   @Test
   public void testR8ProgramProtectedFieldGet() throws Exception {
-    runR8ProgramSuperclassTest(SubFieldGet.class, EXPECTED_FIELD_GET, true);
+    runR8ProgramSuperclassTest(SubFieldGet.class, "read", EXPECTED_FIELD_GET);
   }
 
   @Test
   public void testR8ProgramProtectedFieldPut() throws Exception {
-    runR8ProgramSuperclassTest(SubFieldPut.class, EXPECTED_FIELD_PUT, true);
+    runR8ProgramSuperclassTest(SubFieldPut.class, "write", EXPECTED_FIELD_PUT);
   }
 
   private void runR8LibrarySuperclassTest(
-      Class<?> subClass, String expectedOutput, boolean isFieldAccess) throws Exception {
+      Class<?> subClass, String methodName, String expectedOutput) throws Exception {
     testForR8(parameters)
         .addLibraryClasses(GrandParent.class, Parent.class)
         .addDefaultRuntimeLibrary(parameters)
         .addProgramClasses(subClass)
         .addKeepClassAndMembersRules(subClass)
         .compile()
+        .inspect(inspector -> assertCheckCast(inspector, subClass, methodName))
         .addRunClasspathClasses(GrandParent.class, Parent.class)
         .run(parameters.getRuntime(), subClass)
-        .apply(r -> assertBuggyRunResult(r, expectedOutput, isFieldAccess));
+        .assertSuccessWithOutput(expectedOutput);
   }
 
   private void runR8ProgramSuperclassTest(
-      Class<?> subClass, String expectedOutput, boolean isFieldAccess) throws Exception {
+      Class<?> subClass, String methodName, String expectedOutput) throws Exception {
     testForR8(parameters)
         .addProgramClasses(GrandParent.class, Parent.class, subClass)
         .addKeepClassAndMembersRules(GrandParent.class, Parent.class, subClass)
         .compile()
+        .inspect(inspector -> assertCheckCast(inspector, subClass, methodName))
         .run(parameters.getRuntime(), subClass)
-        .apply(r -> assertBuggyRunResult(r, expectedOutput, isFieldAccess));
+        .assertSuccessWithOutput(expectedOutput);
   }
 
-  private void assertBuggyRunResult(
-      TestRunResult<?> result, String expectedOutput, boolean isFieldAccess) {
-    // TODO(b/594831896): TrivialCheckCastAndInstanceOfRemover drops the check-cast needed for
-    //  JVM verification of cross-package protected member access (JVMS 4.10.1.8).
-    result.applyIfCfRuntime(
-        vm -> isFieldAccess && vm.isOlderThan(CfVm.JDK21),
-        // Older HotSpot versions may SIGSEGV while formatting VerifyError for protected fields.
-        SingleTestRunResult::assertFailure,
-        vm -> true,
-        r ->
-            r.assertFailureWithErrorThatThrows(VerifyError.class)
-                .assertFailureWithErrorThatMatches(containsString("Bad access to protected data")),
-        // Succeeds on all DEX VMs.
-        r -> r.assertSuccessWithOutput(expectedOutput));
+  private void assertCheckCast(CodeInspector inspector, Class<?> clazz, String methodName) {
+    ClassSubject classSubject = inspector.clazz(clazz);
+    assertThat(classSubject, isPresent());
+    MethodSubject methodSubject = classSubject.uniqueMethodWithOriginalName(methodName);
+    assertThat(methodSubject, isPresent());
+    assertEquals(
+        "Unexpected check-cast presence in " + clazz.getSimpleName() + "." + methodName,
+        parameters.isCfRuntime(),
+        methodSubject.streamInstructions().anyMatch(InstructionSubject::isCheckCast));
   }
 
   public static class SubInheritedMethod extends Parent {
@@ -205,6 +223,21 @@ public class SafeCheckCastBeforeProtectedAccessTest extends TestBase {
       Parent parent = new Parent();
       write(parent, 100);
       System.out.println(parent.getField());
+    }
+  }
+
+  public static class SubObjectClone implements Cloneable {
+
+    static String cloneIfSub(Object o) throws CloneNotSupportedException {
+      if (o instanceof SubObjectClone) {
+        return ((SubObjectClone) o).clone() != null ? "cloned" : "null";
+      }
+      return "other";
+    }
+
+    public static void main(String[] args) throws CloneNotSupportedException {
+      System.out.println(cloneIfSub(new SubObjectClone()));
+      System.out.println(cloneIfSub(new Object()));
     }
   }
 }
