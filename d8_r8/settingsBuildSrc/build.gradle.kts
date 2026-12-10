@@ -2,6 +2,8 @@
 // for details. All rights reserved. Use of this source code is governed by a
 // BSD-style license that can be found in the LICENSE file.
 
+import org.gradle.plugin.devel.tasks.ValidatePlugins
+
 // Written in Java (without kotlin-dsl) for fast cold plugin compilation, since this included
 // build configures the remote build cache and therefore cannot itself use it.
 plugins { `java-gradle-plugin` }
@@ -26,4 +28,9 @@ gradlePlugin {
     id = "r8-build-cache"
     implementationClass = "R8BuildCacheSettingsPlugin"
   }
+}
+
+tasks.withType<ValidatePlugins>().configureEach {
+  enableStricterValidation.set(true)
+  failOnWarning.set(true)
 }

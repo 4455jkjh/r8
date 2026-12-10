@@ -18,8 +18,11 @@ import org.gradle.api.tasks.InputFile
 import org.gradle.api.tasks.Internal
 import org.gradle.api.tasks.OutputDirectory
 import org.gradle.api.tasks.OutputFile
+import org.gradle.api.tasks.PathSensitive
+import org.gradle.api.tasks.PathSensitivity
 import org.gradle.api.tasks.TaskAction
 import org.gradle.internal.os.OperatingSystem
+import org.gradle.work.DisableCachingByDefault
 import org.gradle.workers.WorkAction
 import org.gradle.workers.WorkParameters
 import org.gradle.workers.WorkerExecutor
@@ -100,9 +103,11 @@ public abstract class DownloadWorkAction : WorkAction<DownloadWorkParameters> {
   }
 }
 
+@DisableCachingByDefault(because = "Downloads from GCS/X20 with its own sha1/success-file caching")
 public abstract class DownloadDependency : DefaultTask() {
 
-  @get:InputFile public abstract val sha1File: RegularFileProperty
+  @get:[InputFile PathSensitive(PathSensitivity.NONE)]
+  public abstract val sha1File: RegularFileProperty
 
   @get:OutputDirectory public abstract val outputDir: DirectoryProperty
 

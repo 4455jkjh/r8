@@ -39,6 +39,7 @@ import org.gradle.api.tasks.TaskProvider
 import org.gradle.api.tasks.UntrackedTask
 import org.gradle.kotlin.dsl.register
 import org.gradle.process.ExecOperations
+import org.gradle.work.DisableCachingByDefault
 
 private const val GIT_HEAD_SHA_LENGTH: Int = 40
 private const val EXCLDEPS_SUFFIX: String = "+excldeps"
@@ -115,9 +116,8 @@ public abstract class WriteR8MapIdTask : DefaultTask() {
 /**
  * Stamps the final map ID from [mapIdFile] into the unstamped outputs produced by
  * [CreateR8LibraryTask].
- *
- * Intentionally uncached because inputs and outputs are large and stamping is fast (~1-2s).
  */
+@DisableCachingByDefault(because = "Large inputs/outputs and stamping is fast (~1-2s)")
 public abstract class StampR8LibraryTask : DefaultTask() {
   @get:[InputFile PathSensitive(PathSensitivity.NONE)]
   public abstract val inputJar: RegularFileProperty

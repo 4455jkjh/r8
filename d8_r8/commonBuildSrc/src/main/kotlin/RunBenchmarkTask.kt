@@ -19,10 +19,12 @@ import org.gradle.api.provider.ListProperty
 import org.gradle.api.provider.Property
 import org.gradle.api.provider.Provider
 import org.gradle.api.provider.ProviderFactory
-import org.gradle.api.tasks.InputFile
+import org.gradle.api.tasks.Classpath
 import org.gradle.api.tasks.InputFiles
 import org.gradle.api.tasks.Internal
 import org.gradle.api.tasks.Optional
+import org.gradle.api.tasks.PathSensitive
+import org.gradle.api.tasks.PathSensitivity
 import org.gradle.api.tasks.TaskAction
 import org.gradle.api.tasks.UntrackedTask
 import org.gradle.jvm.toolchain.JavaLanguageVersion
@@ -39,10 +41,13 @@ public data class BenchmarkJobSpec(
 public abstract class RunBenchmarkTask : DefaultTask() {
   @get:Inject public abstract val execOperations: ExecOperations
 
-  @get:InputFiles public abstract val benchmarkClasspath: ConfigurableFileCollection
-  @get:InputFiles public abstract val testDataLocation: DirectoryProperty
-  @get:InputFiles public abstract val testBaseDataLocation: DirectoryProperty
-  @get:InputFile @get:Optional public abstract val stableDriverJar: RegularFileProperty
+  @get:Classpath public abstract val benchmarkClasspath: ConfigurableFileCollection
+  @get:[InputFiles PathSensitive(PathSensitivity.RELATIVE)]
+  public abstract val testDataLocation: DirectoryProperty
+  @get:[InputFiles PathSensitive(PathSensitivity.RELATIVE)]
+  public abstract val testBaseDataLocation: DirectoryProperty
+  @get:[Classpath Optional]
+  public abstract val stableDriverJar: RegularFileProperty
 
   @get:Internal public abstract val javaLauncher: Property<JavaLauncher>
   @get:Internal public abstract val testDepsEntries: ListProperty<TestDepEntry>
