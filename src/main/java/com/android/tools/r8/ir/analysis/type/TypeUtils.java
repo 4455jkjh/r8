@@ -39,7 +39,6 @@ import com.android.tools.r8.ir.code.StaticPut;
 import com.android.tools.r8.ir.code.Value;
 import com.android.tools.r8.utils.internal.ObjectUtils;
 import com.android.tools.r8.utils.internal.collections.WorkList;
-import java.util.function.BiFunction;
 
 public class TypeUtils {
 
@@ -91,7 +90,6 @@ public class TypeUtils {
   private static TypeElement internalComputeUseType(
       AppView<?> appView, DexType contextHolder, DexType returnType, Value value) {
     AppInfoWithClassHierarchy appInfo = appView.appInfoForDesugaring();
-    BiFunction<TypeElement, TypeElement, TypeElement> meet = (s, t) -> meet(s, t, appView, appInfo);
     TypeElement staticType = value.getType();
     TypeElement useType = TypeElement.getBottom();
     WorkList<UserAndValuePair> users = WorkList.newEqualityWorkList();
@@ -105,8 +103,8 @@ public class TypeUtils {
         Instruction instruction = user.asInstruction();
         TypeElement instructionUseType =
             computeUseTypeForInstruction(
-                appView, appInfo, contextHolder, returnType, instruction, item.value, meet, users);
-        useType = meet.apply(useType, instructionUseType);
+                appView, appInfo, contextHolder, returnType, instruction, item.value, users);
+        useType = meet(useType, instructionUseType, appView, appInfo);
         if (useType.isTop()) {
           // Bail-out.
           if (staticType.isInt()
@@ -146,7 +144,6 @@ public class TypeUtils {
       DexType returnType,
       Instruction instruction,
       Value value,
-      BiFunction<TypeElement, TypeElement, TypeElement> meet,
       WorkList<UserAndValuePair> users) {
     switch (instruction.opcode()) {
       case ASSUME:
@@ -156,19 +153,19 @@ public class TypeUtils {
         return TypeElement.getBottom();
       case INSTANCE_GET:
         return computeUseTypeForInstanceGet(
-            appView, appInfo, contextHolder, instruction.asInstanceGet(), meet);
+            appView, appInfo, contextHolder, instruction.asInstanceGet());
       case INSTANCE_PUT:
         return computeUseTypeForInstancePut(
-            appView, appInfo, contextHolder, instruction.asInstancePut(), value, meet);
+            appView, appInfo, contextHolder, instruction.asInstancePut(), value);
       case INVOKE_DIRECT:
       case INVOKE_INTERFACE:
       case INVOKE_STATIC:
       case INVOKE_VIRTUAL:
         return computeUseTypeForInvoke(
-            appView, appInfo, contextHolder, instruction.asInvokeMethod(), value, meet);
+            appView, appInfo, contextHolder, instruction.asInvokeMethod(), value);
       case INVOKE_SUPER:
         return computeUseTypeForInvokeSuper(
-            appView, appInfo, contextHolder, instruction.asInvokeSuper(), value, meet);
+            appView, appInfo, contextHolder, instruction.asInvokeSuper(), value);
       case RETURN:
         return computeUseTypeForReturn(appView, returnType);
       case STATIC_PUT:
@@ -189,10 +186,8 @@ public class TypeUtils {
       AppView<?> appView,
       AppInfoWithClassHierarchy appInfo,
       DexType contextHolder,
-      InstanceGet instanceGet,
-      BiFunction<TypeElement, TypeElement, TypeElement> meet) {
-    return computeFieldReceiverUseType(
-        appView, appInfo, contextHolder, instanceGet.getField(), meet);
+      InstanceGet instanceGet) {
+    return computeFieldReceiverUseType(appView, appInfo, contextHolder, instanceGet.getField());
   }
 
   @SuppressWarnings("ReferenceEquality")
@@ -201,17 +196,19 @@ public class TypeUtils {
       AppInfoWithClassHierarchy appInfo,
       DexType contextHolder,
       InstancePut instancePut,
-      Value value,
-      BiFunction<TypeElement, TypeElement, TypeElement> meet) {
+      Value value) {
     DexField field = instancePut.getField();
     TypeElement useType = TypeElement.getBottom();
     if (instancePut.object() == value) {
       useType =
-          meet.apply(
-              useType, computeFieldReceiverUseType(appView, appInfo, contextHolder, field, meet));
+          meet(
+              useType,
+              computeFieldReceiverUseType(appView, appInfo, contextHolder, field),
+              appView,
+              appInfo);
     }
     if (instancePut.value() == value) {
-      useType = meet.apply(useType, toTypeElementOrTop(field.getType(), appView));
+      useType = meet(useType, toTypeElementOrTop(field.getType(), appView), appView, appInfo);
     }
     return useType;
   }
@@ -220,15 +217,14 @@ public class TypeUtils {
       AppView<?> appView,
       AppInfoWithClassHierarchy appInfo,
       DexType contextHolder,
-      DexField field,
-      BiFunction<TypeElement, TypeElement, TypeElement> meet) {
+      DexField field) {
     DexType holderType = field.getHolderType();
     if (!needsProtectedReceiverCheck(appView, appInfo, contextHolder, holderType)) {
       return toReferenceTypeElement(holderType, appView);
     }
     FieldResolutionResult resolutionResult = appInfo.resolveField(field);
     return computeMemberReceiverUseType(
-        appView, appInfo, contextHolder, holderType, resolutionResult, meet);
+        appView, appInfo, contextHolder, holderType, resolutionResult);
   }
 
   @SuppressWarnings("ReferenceEquality")
@@ -237,15 +233,14 @@ public class TypeUtils {
       AppInfoWithClassHierarchy appInfo,
       DexType contextHolder,
       InvokeSuper invoke,
-      Value value,
-      BiFunction<TypeElement, TypeElement, TypeElement> meet) {
+      Value value) {
     // Verification dictates that the receiver of an invoke-super call must be a subtype of the
     // declaring class, i.e., it is not sufficient that the receiver is a subtype of the
     // symbolic holder type.
     if (invoke.getReceiver() == value) {
       return TypeElement.getTop();
     }
-    return computeUseTypeForInvoke(appView, appInfo, contextHolder, invoke, value, meet);
+    return computeUseTypeForInvoke(appView, appInfo, contextHolder, invoke, value);
   }
 
   @SuppressWarnings("ReferenceEquality")
@@ -254,8 +249,7 @@ public class TypeUtils {
       AppInfoWithClassHierarchy appInfo,
       DexType contextHolder,
       InvokeMethod invoke,
-      Value value,
-      BiFunction<TypeElement, TypeElement, TypeElement> meet) {
+      Value value) {
     TypeElement useType = TypeElement.getBottom();
     for (int argumentIndex = 0; argumentIndex < invoke.arguments().size(); argumentIndex++) {
       Value argument = invoke.getArgument(argumentIndex);
@@ -266,14 +260,14 @@ public class TypeUtils {
       if (argumentIndex == 0 && invoke.isInvokeVirtual()) {
         useTypeForArgument =
             computeVirtualInvokeReceiverUseType(
-                appView, appInfo, contextHolder, invoke.getInvokedMethod(), meet);
+                appView, appInfo, contextHolder, invoke.getInvokedMethod());
       } else {
         useTypeForArgument =
             toTypeElementOrTop(
                 invoke.getInvokedMethod().getArgumentType(argumentIndex, invoke.isInvokeStatic()),
                 appView);
       }
-      useType = meet.apply(useType, useTypeForArgument);
+      useType = meet(useType, useTypeForArgument, appView, appInfo);
     }
     assert !useType.isBottom();
     return useType;
@@ -283,15 +277,14 @@ public class TypeUtils {
       AppView<?> appView,
       AppInfoWithClassHierarchy appInfo,
       DexType contextHolder,
-      DexMethod method,
-      BiFunction<TypeElement, TypeElement, TypeElement> meet) {
+      DexMethod method) {
     DexType holderType = method.getHolderType();
     if (!needsProtectedReceiverCheck(appView, appInfo, contextHolder, holderType)) {
       return toReferenceTypeElement(holderType, appView);
     }
     MethodResolutionResult resolutionResult = appInfo.resolveMethodOnClassHolder(method);
     return computeMemberReceiverUseType(
-        appView, appInfo, contextHolder, holderType, resolutionResult, meet);
+        appView, appInfo, contextHolder, holderType, resolutionResult);
   }
 
   private static boolean needsProtectedReceiverCheck(
@@ -313,8 +306,7 @@ public class TypeUtils {
       DexType contextHolder,
       DexType holderType,
       // SuccessfulMemberResolutionResult<?, ?> resolutionResult,
-      MemberResolutionResult<?, ?> resolutionResult,
-      BiFunction<TypeElement, TypeElement, TypeElement> meet) {
+      MemberResolutionResult<?, ?> resolutionResult) {
     DexClassAndMember<?, ?> resolvedMember = resolutionResult.getResolutionPair();
     if (resolvedMember == null) {
       // Bail out conservatively if the member cannot be resolved.
@@ -329,7 +321,7 @@ public class TypeUtils {
     // receiver to be assignable to the current class. Preserve this constraint regardless of
     // whether the classes are currently in the same package, as repackaging or class merging may
     // later place them in different packages.
-    return meet.apply(holderUseType, toReferenceTypeElement(contextHolder, appView));
+    return meet(holderUseType, toReferenceTypeElement(contextHolder, appView), appView, appInfo);
   }
 
   private static TypeElement computeUseTypeForReturn(AppView<?> appView, DexType returnType) {
