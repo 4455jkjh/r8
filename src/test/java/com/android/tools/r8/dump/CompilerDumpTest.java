@@ -91,8 +91,7 @@ public class CompilerDumpTest extends CompilationTestBase {
             .allowDiagnosticInfoMessages()
             .setMinApi(parameters)
             .addR8PartialOptionsModification(options -> options.setDumpInputFlags(dumpInputFlags))
-            .addR8PartialD8OptionsModification(options -> options.setDumpInputFlags(dumpInputFlags))
-            .addR8PartialR8OptionsModification(options -> options.setDumpInputFlags(dumpInputFlags))
+            .addGlobalOptionsModification(options -> options.setDumpInputFlags(dumpInputFlags))
             .compileWithExpectedDiagnostics(
                 diagnostics ->
                     diagnostics

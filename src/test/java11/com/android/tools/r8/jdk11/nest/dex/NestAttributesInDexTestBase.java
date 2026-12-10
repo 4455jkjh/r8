@@ -28,13 +28,9 @@ public abstract class NestAttributesInDexTestBase extends TestBase {
 
   protected void assertEmitNestAnnotationsInDexIsFalse(
       TestCompilerBuilder<?, ?, ?, ? extends TestRunResult<?>, ?> builder) {
-    builder.applyIf(
-        parameters.getPartialCompilationTestParameters().isSome(),
-        b ->
-            b.addR8PartialOptionsModification(o -> assertFalse(o.emitNestAnnotationsInDex))
-                .addR8PartialD8OptionsModification(o -> assertFalse(o.emitNestAnnotationsInDex))
-                .addR8PartialR8OptionsModification(o -> assertFalse(o.emitNestAnnotationsInDex)),
-        b -> b.addOptionsModification(o -> assertFalse(o.emitNestAnnotationsInDex)));
+    builder
+        .addR8PartialOptionsModification(o -> assertFalse(o.emitNestAnnotationsInDex))
+        .addGlobalOptionsModification(o -> assertFalse(o.emitNestAnnotationsInDex));
   }
 
   protected void configureEmitNestAnnotationsInDex(

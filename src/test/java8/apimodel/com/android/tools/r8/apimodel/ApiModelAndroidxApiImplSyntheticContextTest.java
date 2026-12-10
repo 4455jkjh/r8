@@ -5,6 +5,7 @@
 package com.android.tools.r8.apimodel;
 
 import static com.android.tools.r8.apimodel.ApiModelingTestHelper.setMockApiLevelForClass;
+import static com.android.tools.r8.apimodel.ApiModelingTestHelper.setMockApiLevelForMethod;
 import static com.android.tools.r8.utils.codeinspector.CodeMatchers.invokesMethod;
 import static com.android.tools.r8.utils.codeinspector.CodeMatchers.invokesMethodWithHolderAndName;
 import static com.android.tools.r8.utils.codeinspector.Matchers.isAbsent;
@@ -20,16 +21,11 @@ import com.android.tools.r8.TestParametersCollection;
 import com.android.tools.r8.ToolHelper;
 import com.android.tools.r8.partial.R8PartialCompilationConfiguration;
 import com.android.tools.r8.references.ClassReference;
-import com.android.tools.r8.references.MethodReference;
 import com.android.tools.r8.references.Reference;
 import com.android.tools.r8.utils.AndroidApiLevel;
-import com.android.tools.r8.utils.InternalOptions;
 import com.android.tools.r8.utils.codeinspector.ClassSubject;
 import com.android.tools.r8.utils.codeinspector.MethodSubject;
-import com.google.common.collect.ImmutableList;
 import java.io.IOException;
-import java.util.List;
-import java.util.function.Consumer;
 import org.junit.Test;
 import org.junit.runner.RunWith;
 import org.junit.runners.Parameterized;
@@ -170,27 +166,20 @@ public class ApiModelAndroidxApiImplSyntheticContextTest extends TestBase {
 
   private void configureApi26Library(TestCompilerBuilder<?, ?, ?, ?, ?> builder)
       throws NoSuchMethodException {
-    List<MethodReference> api26Methods =
-        ImmutableList.of(
-            Reference.methodFromMethod(LibraryClass26.class.getDeclaredMethod("foo")),
-            Reference.methodFromMethod(LibraryClass26.class.getDeclaredMethod("bar")),
-            Reference.methodFromMethod(LibraryClass26.class.getDeclaredMethod("baz")));
-    Consumer<InternalOptions> optionsModifier =
-        options -> {
-          for (MethodReference method : api26Methods) {
-            options.apiModelingOptions().methodApiMapping.put(method, AndroidApiLevel.O);
-          }
-        };
     builder
         .addLibraryClasses(LibraryClass26.class)
         .addLibraryFiles(ToolHelper.getMostRecentAndroidJar())
         .setMinApi(AndroidApiLevel.L)
-        .apply(setMockApiLevelForClass(LibraryClass26.class, AndroidApiLevel.O));
-    if (builder.isR8PartialTestBuilder()) {
-      builder.asR8PartialTestBuilder().addGlobalOptionsModification(optionsModifier);
-    } else {
-      builder.addOptionsModification(optionsModifier);
-    }
+        .apply(setMockApiLevelForClass(LibraryClass26.class, AndroidApiLevel.O))
+        .apply(
+            setMockApiLevelForMethod(
+                LibraryClass26.class.getDeclaredMethod("foo"), AndroidApiLevel.O))
+        .apply(
+            setMockApiLevelForMethod(
+                LibraryClass26.class.getDeclaredMethod("bar"), AndroidApiLevel.O))
+        .apply(
+            setMockApiLevelForMethod(
+                LibraryClass26.class.getDeclaredMethod("baz"), AndroidApiLevel.O));
   }
 
   public static class LibraryClass26 {

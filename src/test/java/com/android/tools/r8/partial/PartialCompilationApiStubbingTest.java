@@ -3,7 +3,7 @@
 // BSD-style license that can be found in the LICENSE file.
 package com.android.tools.r8.partial;
 
-import static com.android.tools.r8.apimodel.ApiModelingTestHelper.getMockApiLevelForClassModification;
+import static com.android.tools.r8.apimodel.ApiModelingTestHelper.setMockApiLevelForClass;
 import static com.android.tools.r8.utils.codeinspector.Matchers.isPresentIf;
 import static org.hamcrest.MatcherAssert.assertThat;
 
@@ -60,10 +60,7 @@ public class PartialCompilationApiStubbingTest extends TestBase {
         .apply(configuration)
         .addLibraryClasses(ExceptionPresentSinceS.class)
         .addDefaultRuntimeLibrary(parameters)
-        .addR8PartialD8OptionsModification(
-            getMockApiLevelForClassModification(ExceptionPresentSinceS.class, AndroidApiLevel.S))
-        .addR8PartialR8OptionsModification(
-            getMockApiLevelForClassModification(ExceptionPresentSinceS.class, AndroidApiLevel.S))
+        .apply(setMockApiLevelForClass(ExceptionPresentSinceS.class, AndroidApiLevel.S))
         .compile()
         .inspect(
             inspector -> {

@@ -166,7 +166,8 @@ public class R8PartialTestBuilder
   public R8PartialTestBuilder addOptionsModification(Consumer<InternalOptions> optionsConsumer) {
     throw new Unreachable(
         "Unexpected use of R8PartialTestBuilder#addOptionsModification. "
-            + "Did you mean addD8PartialOptionsModification or addR8PartialOptionsModification?");
+            + "Did you mean addR8PartialD8OptionsModification, addR8PartialR8OptionsModification, "
+            + "addR8PartialOptionsModification, or addGlobalOptionsModification?");
   }
 
   @Override
@@ -192,6 +193,7 @@ public class R8PartialTestBuilder
                 options.partialCompilationConfiguration.r8OptionsConsumer.andThen(consumer));
   }
 
+  @Override
   public R8PartialTestBuilder addGlobalOptionsModification(Consumer<InternalOptions> consumer) {
     return addR8PartialD8OptionsModification(consumer).addR8PartialR8OptionsModification(consumer);
   }
