@@ -9,6 +9,7 @@ tasks {
     delete(layout.buildDirectory)
     gradle.includedBuilds.forEach { dependsOn(it.task(":clean")) }
   }
+  register("check") { gradle.includedBuilds.forEach { dependsOn(it.task(":check")) } }
   register("r8") { dependsOn(":dist:r8WithRelocatedDeps") }
   register("swissArmyKnife") { dependsOn(":swissarmyknife:jar") }
   register("r8lib") { dependsOn(":test:assembleR8LibWithRelocatedDeps") }

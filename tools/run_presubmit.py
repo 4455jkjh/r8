@@ -14,7 +14,7 @@ import utils
 
 def parse_options(argv=None):
     parser = argparse.ArgumentParser(
-        description='Run PRESUBMIT.py and :project_testing:check.')
+        description='Run PRESUBMIT.py and Gradle checks.')
     parser.add_argument(
         '--upstream',
         help=
@@ -93,7 +93,10 @@ def main(argv=None):
     ]
     if utils.is_bot():
         gradle_cmd.append('--no-daemon')
-    gradle_cmd.append(':project_testing:check')
+    # Skip main-build test tasks (run separately by test bots) while still
+    # running subproject checks (e.g., :project_testing:check) and
+    # included-build checks (e.g., validatePlugins and build-logic tests).
+    gradle_cmd.extend(['check', '-x', 'test'])
     utils.print_cmd(gradle_cmd)
     return subprocess.call(gradle_cmd,
                            cwd=utils.REPO_ROOT,
