@@ -44,8 +44,10 @@ plugin mechanics, read the respective build files.
   [`d8_r8/third_party/build.gradle.kts`](d8_r8/third_party/build.gradle.kts) and
   [`TestRuntimeDataDepPlugin.kt`](d8_r8/commonBuildSrc/src/main/kotlin/TestRuntimeDataDepPlugin.kt)
   (`com.android.tools.r8.TestDeps`)
-- **Repository checks for docs and skills:**
+- **Repository and build checks:**
   [`d8_r8/project_testing/build.gradle.kts`](d8_r8/project_testing/build.gradle.kts)
+  (`:project_testing:check` checks docs and skills;
+  `:project_testing:checkOutputs` runs all output tasks to verify none fail)
 - **CI bot definitions (LUCI):**
   [`infra/config/global/main.star`](infra/config/global/main.star)
 
