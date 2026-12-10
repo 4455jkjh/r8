@@ -162,7 +162,7 @@ dependencies {
 val mainDepsJarTask = project(":dist").tasks.named<Zip>("depsJar")
 val swissArmyKnifeTask = project(":swissarmyknife").tasks.named<Jar>("jar")
 val processKeepRulesLibWithRelocatedDepsTask =
-  project(":dist").tasks.named<CreateR8LibraryTask>("processKeepRulesLibWithRelocatedDeps")
+  project(":dist").tasks.named<StampR8LibraryTask>("processKeepRulesLibWithRelocatedDeps")
 val r8WithRelocatedDepsTask =
   project(":dist").tasks.named<SwissArmyKnifeTask>("r8WithRelocatedDeps")
 
@@ -264,13 +264,10 @@ tasks {
     inputJarProvider: Provider<RegularFile>,
     generatedKeepRulesProvider: TaskProvider<SwissArmyKnifeTask>,
     classpath: FileCollection?,
-    artifactName: String,
   ) {
-    r8compilerClasspath.from(r8WithRelocatedDepsTask.flatMap { it.outputFile })
     inputJar = inputJarProvider
     if (classpath != null) {
       inputClasspath.from(classpath)
-      excludingDepsVariant = true
     }
     replaceInOutputJar = assistantJarConfig.flatMap { it.elements }.map { it.single().asFile }
     pgConfigs.from(
@@ -283,29 +280,36 @@ tasks {
     pgConfigIncludes.from(File(rootDir, "src/main/dontwarn.txt"))
     enableKeepAnnotations = true
     enableHorizontalClassMerging = true
-
-    setOutputJarFile(File(rootDir, "build/libs/$artifactName"))
   }
 
-  val assembleR8LibNoDeps =
-    register<CreateR8LibraryTask>("assembleR8LibNoDeps") {
+  val assembleR8LibNoDepsLibrary =
+    project.registerStampedR8Library(
+      name = "assembleR8LibNoDeps",
+      outputJar = File(rootDir, "build/libs/$r8LibNoDepsArtifactName"),
+      r8compilerClasspath = r8WithRelocatedDepsTask.flatMap { it.outputFile },
+      excludingDepsVariant = true,
+    ) {
       assembleR8Lib(
         inputJarProvider = swissArmyKnifeTask.flatMap { it.archiveFile },
         generatedKeepRulesProvider = generateKeepRulesForR8LibNoDeps,
         classpath = files(mainDepsJarTask.flatMap { it.archiveFile }, mainProtoJarConfig),
-        artifactName = r8LibNoDepsArtifactName,
       )
     }
+  val assembleR8LibNoDeps = assembleR8LibNoDepsLibrary.task
 
-  val assembleR8LibWithRelocatedDeps =
-    register<CreateR8LibraryTask>("assembleR8LibWithRelocatedDeps") {
+  val assembleR8LibWithRelocatedDepsLibrary =
+    project.registerStampedR8Library(
+      name = "assembleR8LibWithRelocatedDeps",
+      outputJar = File(rootDir, "build/libs/$r8LibArtifactName"),
+      r8compilerClasspath = r8WithRelocatedDepsTask.flatMap { it.outputFile },
+    ) {
       assembleR8Lib(
         inputJarProvider = r8WithRelocatedDepsTask.flatMap { it.outputFile },
         generatedKeepRulesProvider = generateKeepRulesForR8LibWithRelocatedDeps,
         classpath = null,
-        artifactName = r8LibArtifactName,
       )
     }
+  val assembleR8LibWithRelocatedDeps = assembleR8LibWithRelocatedDepsLibrary.task
 
   fun SwissArmyKnifeTask.rewriteTestsForR8Lib(
     r8LibJarMapProvider: Provider<RegularFile>,
@@ -333,7 +337,7 @@ tasks {
   val rewriteTestsForR8LibWithRelocatedDeps =
     register<SwissArmyKnifeTask>("rewriteTestsForR8LibWithRelocatedDeps") {
       rewriteTestsForR8Lib(
-        assembleR8LibWithRelocatedDeps.flatMap { it.outputPgMap },
+        assembleR8LibWithRelocatedDepsLibrary.applyMappingFile,
         r8WithRelocatedDepsTask.flatMap { it.outputFile },
         relocateTestsForR8LibWithRelocatedDeps.flatMap { it.outputFile },
         files(r8LibTestDeps),
@@ -345,7 +349,7 @@ tasks {
   val rewriteTestBaseForR8LibWithRelocatedDeps =
     register<SwissArmyKnifeTask>("rewriteTestBaseForR8LibWithRelocatedDeps") {
       rewriteTestsForR8Lib(
-        assembleR8LibWithRelocatedDeps.flatMap { it.outputPgMap },
+        assembleR8LibWithRelocatedDepsLibrary.applyMappingFile,
         r8WithRelocatedDepsTask.flatMap { it.outputFile },
         relocateTestBaseForR8LibWithRelocatedDeps.flatMap { it.outputFile },
         files(r8LibTestDeps),
@@ -357,7 +361,7 @@ tasks {
   val rewriteTestsForR8LibNoDeps =
     register<SwissArmyKnifeTask>("rewriteTestsForR8LibNoDeps") {
       rewriteTestsForR8Lib(
-        assembleR8LibNoDeps.flatMap { it.outputPgMap },
+        assembleR8LibNoDepsLibrary.applyMappingFile,
         swissArmyKnifeTask.flatMap { it.archiveFile },
         packageTests.flatMap { it.archiveFile },
         files(r8LibNoDepsTestDeps),
@@ -369,7 +373,7 @@ tasks {
   val rewriteTestBaseForR8LibNoDeps =
     register<SwissArmyKnifeTask>("rewriteTestBaseForR8LibNoDeps") {
       rewriteTestsForR8Lib(
-        assembleR8LibNoDeps.flatMap { it.outputPgMap },
+        assembleR8LibNoDepsLibrary.applyMappingFile,
         swissArmyKnifeTask.flatMap { it.archiveFile },
         packageTestBase.flatMap { it.archiveFile },
         files(r8LibNoDepsTestDeps),
@@ -464,7 +468,7 @@ tasks {
   }
 
   fun Test.testR8Lib(
-    r8Lib: TaskProvider<CreateR8LibraryTask>,
+    r8Lib: TaskProvider<StampR8LibraryTask>,
     unzipRewrittenTests: TaskProvider<Sync>,
     rewriteTestBase: TaskProvider<SwissArmyKnifeTask>,
   ) {

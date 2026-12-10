@@ -330,17 +330,20 @@ tasks {
   }
 
   val r8AssistantLib =
-    register<CreateR8LibraryTask>("r8AssistantLib") {
-      r8compilerClasspath.from(r8WithRelocatedDeps.flatMap { it.outputFile })
-      inputJar = r8WithRelocatedDeps.flatMap { it.outputFile }
-      assistantRuntimeDex = compileAssistantRuntimeDex.flatMap { it.runtimeDex }
-      mainClass = "com.android.tools.r8.R8Assistant"
-      pgConfigs.from(File(rootDir, "src/main/keep_assistant.txt"))
-      pgConfigIncludes.from(File(rootDir, "src/main/dontwarn.txt"))
-      enableKeepAnnotations = false
-
-      setOutputJarFile(File(rootDir, "build/libs/r8-assistantlib.jar"))
-    }
+    project
+      .registerStampedR8Library(
+        name = "r8AssistantLib",
+        outputJar = File(rootDir, "build/libs/r8-assistantlib.jar"),
+        r8compilerClasspath = r8WithRelocatedDeps.flatMap { it.outputFile },
+      ) {
+        inputJar = r8WithRelocatedDeps.flatMap { it.outputFile }
+        assistantRuntimeDex = compileAssistantRuntimeDex.flatMap { it.runtimeDex }
+        mainClass = "com.android.tools.r8.R8Assistant"
+        pgConfigs.from(File(rootDir, "src/main/keep_assistant.txt"))
+        pgConfigIncludes.from(File(rootDir, "src/main/dontwarn.txt"))
+        enableKeepAnnotations = false
+      }
+      .task
 
   configurations.consumable("r8AssistantLib") {
     outgoing.artifact(r8AssistantLib.flatMap { it.outputJar })
@@ -361,23 +364,25 @@ tasks {
       outputFile = File(getRootDir(), "build/libs/keepanno-tools.jar")
     }
 
-  register<CreateR8LibraryTask>("keepAnnoToolsLib") {
-    r8compilerClasspath.from(r8WithRelocatedDeps.flatMap { it.outputFile })
+  project.registerStampedR8Library(
+    name = "keepAnnoToolsLib",
+    outputJar = File(rootDir, "build/libs/keepanno-toolslib.jar"),
+    r8compilerClasspath = r8WithRelocatedDeps.flatMap { it.outputFile },
+  ) {
     inputJar = keepAnnoToolsWithRelocatedDeps.flatMap { it.outputFile }
     pgConfigs.from(File(rootDir, "src/keepanno/keep.txt"))
     inputClasspath.from(keepAnnoApiExternalConfig)
     enableKeepAnnotations = true
-
-    setOutputJarFile(File(rootDir, "build/libs/keepanno-toolslib.jar"))
   }
 
-  register<CreateR8LibraryTask>("processKeepRulesLibWithRelocatedDeps") {
-    r8compilerClasspath.from(r8WithRelocatedDeps.flatMap { it.outputFile })
+  project.registerStampedR8Library(
+    name = "processKeepRulesLibWithRelocatedDeps",
+    outputJar = File(rootDir, "build/libs/processkeepruleslib.jar"),
+    r8compilerClasspath = r8WithRelocatedDeps.flatMap { it.outputFile },
+  ) {
     inputJar = r8WithRelocatedDeps.flatMap { it.outputFile }
     pgConfigs.from(File(rootDir, "src/main/keep_processkeeprules.txt"))
     pgConfigIncludes.from(File(rootDir, "src/main/dontwarn.txt"))
     enableKeepAnnotations = false
-
-    setOutputJarFile(File(rootDir, "build/libs/processkeepruleslib.jar"))
   }
 }

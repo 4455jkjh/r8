@@ -2,12 +2,9 @@
 // for details. All rights reserved. Use of this source code is governed by a
 // BSD-style license that can be found in the LICENSE file.
 
-import java.io.ByteArrayOutputStream
 import java.io.File
 import java.io.FileOutputStream
 import java.net.URI.create
-import java.net.URLClassLoader
-import java.nio.charset.Charset
 import java.nio.charset.StandardCharsets
 import java.nio.file.FileSystems.newFileSystem
 import java.nio.file.Files
@@ -22,12 +19,9 @@ import org.gradle.api.DefaultTask
 import org.gradle.api.GradleException
 import org.gradle.api.file.ConfigurableFileCollection
 import org.gradle.api.file.Directory
-import org.gradle.api.file.DirectoryProperty
 import org.gradle.api.file.RegularFileProperty
 import org.gradle.api.provider.Property
 import org.gradle.api.provider.Provider
-import org.gradle.api.provider.ValueSource
-import org.gradle.api.provider.ValueSourceParameters
 import org.gradle.api.tasks.CacheableTask
 import org.gradle.api.tasks.Classpath
 import org.gradle.api.tasks.Input
@@ -67,14 +61,10 @@ public abstract class CreateR8LibraryTask : DefaultTask() {
   @get:Input
   public val enableHorizontalClassMerging: Property<Boolean> =
     project.objects.property(Boolean::class.java).convention(false)
-  @get:Input
-  public val excludingDepsVariant: Property<Boolean> =
-    project.objects.property(Boolean::class.java).convention(false)
-  @get:Input
-  public val gitHeadSha: Provider<String> =
-    project.providers.of(GitHeadShaSource::class.java) {
-      parameters.workingDir.set(project.rootDir)
-    }
+  /**
+   * Length (in UTF-8 bytes) of the placeholder map ID replaced post-shrink by [StampR8LibraryTask].
+   */
+  @get:Input public abstract val mapIdLength: Property<Int>
   @get:Input public val javaVersion: Int = JvmCompatibility.release
   /** Represented by [javaVersion], we do not want to index entire java home */
   @get:Internal
@@ -94,20 +84,13 @@ public abstract class CreateR8LibraryTask : DefaultTask() {
    * as a name basis.
    */
   public fun setOutputJarFile(jarFile: File) {
-    outputJar.set(jarFile)
-    outputPgConfig.set(File(jarFile.absolutePath + ".config"))
-    outputPgMap.set(File(jarFile.absolutePath + ".map"))
-    outputPartitionMap.set(File(jarFile.absolutePath + "_map.zip"))
+    setR8LibraryOutputFiles(jarFile, outputJar, outputPgConfig, outputPgMap, outputPartitionMap)
   }
 
   @TaskAction
   public fun create() {
     validatePgConfigIncludes()
-    val versionLabel = getVersionLabel(r8compilerClasspath.single())
-    val r8Version =
-      if (versionLabel == "main")
-        gitHeadSha.get() + if (excludingDepsVariant.get()) "+excldeps" else ""
-      else versionLabel
+    val mapIdPlaceholder = makeMapIdPlaceholder(mapIdLength.get())
 
     val outputJarFile = outputJar.get().asFile
     execOperations.javaexec {
@@ -127,7 +110,7 @@ public abstract class CreateR8LibraryTask : DefaultTask() {
       myArgs.apply {
         add("--classfile")
         add("--map-id-template")
-        add(r8Version)
+        add(mapIdPlaceholder)
         add("--source-file-template")
         add("R8_%MAP_ID_%MAP_HASH")
         add("--output")
@@ -225,6 +208,19 @@ public abstract class CreateR8LibraryTask : DefaultTask() {
   }
 }
 
+internal fun setR8LibraryOutputFiles(
+  jarFile: File,
+  outputJar: RegularFileProperty,
+  outputPgConfig: RegularFileProperty,
+  outputPgMap: RegularFileProperty,
+  outputPartitionMap: RegularFileProperty,
+) {
+  outputJar.set(jarFile)
+  outputPgConfig.set(File(jarFile.absolutePath + ".config"))
+  outputPgMap.set(File(jarFile.absolutePath + ".map"))
+  outputPartitionMap.set(File(jarFile.absolutePath + "_map.zip"))
+}
+
 private fun mergeReplacingContents(inputJar: File, replaceJar: File, outputJar: File) {
   ZipFile(inputJar).use { input ->
     ZipFile(replaceJar).use { replace ->
@@ -250,49 +246,5 @@ private fun mergeReplacingContents(inputJar: File, replaceJar: File, outputJar: 
         }
       }
     }
-  }
-}
-
-private fun getVersionLabel(jarFile: File): String {
-  val classLoader =
-    URLClassLoader(
-      arrayOf(jarFile.toURI().toURL()),
-      // Pass null as the parent to prevent loading classes from the current Gradle/system classpath
-      null,
-    )
-
-  try {
-    val versionClass = classLoader.loadClass("com.android.tools.r8.Version")
-    val labelField = versionClass.getField("LABEL")
-    val labelValue = labelField.get(null) as String
-    return labelValue
-  } catch (e: ClassNotFoundException) {
-    throw GradleException(
-      "The class 'com.android.tools.r8.Version' was not found in the provided JAR.",
-      e,
-    )
-  } catch (e: NoSuchFieldException) {
-    throw GradleException("The field 'LABEL' does not exist in 'com.android.tools.r8.Version'.", e)
-  } finally {
-    classLoader.close()
-  }
-}
-
-/** Provides HEAD SHA by calling git in [Parameters.workingDir]. */
-public abstract class GitHeadShaSource : ValueSource<String, GitHeadShaSource.Parameters> {
-  public interface Parameters : ValueSourceParameters {
-    public val workingDir: DirectoryProperty
-  }
-
-  @get:Inject internal abstract val execOperations: ExecOperations
-
-  override fun obtain(): String {
-    val output = ByteArrayOutputStream()
-    execOperations.exec {
-      commandLine("git", "rev-parse", "HEAD")
-      standardOutput = output
-      workingDir = parameters.workingDir.get().asFile
-    }
-    return String(output.toByteArray(), Charset.defaultCharset()).trim()
   }
 }
