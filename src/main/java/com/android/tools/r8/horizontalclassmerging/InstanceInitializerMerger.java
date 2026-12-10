@@ -399,7 +399,6 @@ public class InstanceInitializerMerger {
                 classMethodsBuilder,
                 instanceInitializer,
                 newMethodReference);
-        lensBuilder.mapMethod(movedInstanceInitializer, movedInstanceInitializer);
         lensBuilder.recordNewMethodSignature(
             instanceInitializer.getReference(), movedInstanceInitializer);
 

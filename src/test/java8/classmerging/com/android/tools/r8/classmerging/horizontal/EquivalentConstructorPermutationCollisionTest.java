@@ -4,14 +4,11 @@
 
 package com.android.tools.r8.classmerging.horizontal;
 
-import static com.android.tools.r8.DiagnosticsMatcher.diagnosticException;
-
 import com.android.tools.r8.KeepConstantArguments;
 import com.android.tools.r8.NeverClassInline;
 import com.android.tools.r8.NeverInline;
 import com.android.tools.r8.NeverPropagateValue;
 import com.android.tools.r8.TestParameters;
-import com.android.tools.r8.utils.codeinspector.AssertUtils;
 import org.junit.Test;
 
 public class EquivalentConstructorPermutationCollisionTest extends HorizontalClassMergingTestBase {
@@ -31,35 +28,21 @@ public class EquivalentConstructorPermutationCollisionTest extends HorizontalCla
 
   @Test
   public void testR8() throws Exception {
-    AssertUtils.assertFailsCompilationIf(
-        parameters.isCfRuntime(),
-        () ->
-            testForR8(parameters)
-                .addInnerClasses(getClass())
-                .addKeepMainRule(Main.class)
-                .addHorizontallyMergedClassesInspector(
-                    inspector ->
-                        inspector
-                            .assertIsCompleteMergeGroup(A.class, B.class)
-                            .assertIsCompleteMergeGroup(C.class, D.class)
-                            .assertNoOtherClassesMerged())
-                .enableConstantArgumentAnnotations()
-                .enableInliningAnnotations()
-                .enableMemberValuePropagationAnnotations()
-                .enableNeverClassInliningAnnotations()
-                .compileWithExpectedDiagnostics(
-                    diagnostics -> {
-                      if (parameters.isCfRuntime()) {
-                        diagnostics.assertErrorThatMatches(
-                            diagnosticException(AssertionError.class));
-                      } else {
-                        diagnostics.assertNoMessages();
-                      }
-                    })
-                .run(parameters.getRuntime(), Main.class)
-                // TODO(b/595561286): Should succeed with output lines "A:D:false", "A:D:true",
-                //  "B:b1:true", "C".
-                .assertFailureWithErrorThatThrows(VerifyError.class));
+    testForR8(parameters)
+        .addInnerClasses(getClass())
+        .addKeepMainRule(Main.class)
+        .addHorizontallyMergedClassesInspector(
+            inspector ->
+                inspector
+                    .assertIsCompleteMergeGroup(A.class, B.class)
+                    .assertIsCompleteMergeGroup(C.class, D.class)
+                    .assertNoOtherClassesMerged())
+        .enableConstantArgumentAnnotations()
+        .enableInliningAnnotations()
+        .enableMemberValuePropagationAnnotations()
+        .enableNeverClassInliningAnnotations()
+        .run(parameters.getRuntime(), Main.class)
+        .assertSuccessWithOutputLines("A:D:false", "A:D:true", "B:b1:true", "C");
   }
 
   static class Main {

@@ -417,6 +417,8 @@ public class HorizontalClassMergerGraphLens extends ClassMergerGraphLens {
     }
 
     void mapMethod(DexMethod oldMethodSignature, DexMethod newMethodSignature) {
+      assert !methodMap.containsKey(oldMethodSignature)
+          || methodMap.get(oldMethodSignature).isIdenticalTo(newMethodSignature);
       methodMap.put(oldMethodSignature, newMethodSignature);
     }
 
@@ -466,7 +468,10 @@ public class HorizontalClassMergerGraphLens extends ClassMergerGraphLens {
     private void fixupMethodMap(DexMethod oldMethodSignature, DexMethod newMethodSignature) {
       Set<DexMethod> originalMethodSignatures = methodMap.getKeys(oldMethodSignature);
       if (originalMethodSignatures.isEmpty()) {
-        pendingMethodMapUpdates.put(oldMethodSignature, newMethodSignature);
+        if (!newMethodSignatures.containsValue(oldMethodSignature)) {
+          assert !methodMap.containsKey(oldMethodSignature);
+          pendingMethodMapUpdates.put(oldMethodSignature, newMethodSignature);
+        }
       } else {
         pendingMethodMapUpdates.put(originalMethodSignatures, newMethodSignature);
       }
