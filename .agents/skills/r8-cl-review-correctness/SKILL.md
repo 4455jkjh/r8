@@ -328,11 +328,10 @@ lifecycle, and D8/R8/R8-partial modes (`r8-cl-review-invariants`).
   no fallback branch names or filing benchmark results under `HEAD` instead of
   the tested hash.
 - **M.2 Configs, deps & Gradle**: check copy-pasted bot/dep entries (`linux-jdk22`
-  with `--runtimes=jdk21`) and regenerate `.cfg` after `.star` edits; keep
-  `DependenciesPlugin.kt`, `tools/create_local_maven_with_dependencies.py`, and
-  `.sha1` in sync; wire new test modules for `r8lib`; keep Gradle tasks
-  configuration-cache safe (no `providers.exec` at config time) with `@Input`
-  declarations; no hardcoded local home paths or writes outside temp dirs.
+  with `--runtimes=jdk21`) and regenerate `.cfg` after `.star` edits;
+  regenerate `third_party/dependencies*.tar.gz.sha1` after
+  `gradle/libs.versions.toml` edits; wire new test modules for `r8lib`; follow
+  `BUILD.md`; no hardcoded local home paths or writes outside temp dirs.
 
 ## 3. Writing Clean Review Comments
 

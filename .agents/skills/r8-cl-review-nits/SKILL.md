@@ -337,9 +337,8 @@ FQNs, or `@Override` in Error-Prone-enabled modules (`main`, `utils`, `tools`,
 - **Q.1 Generated code**: never hand-edit `BackportedMethods`,
   `VarHandleDesugaringMethods`, keepanno generated files, or LUCI `.cfg`
   outputs—fix the generator/template (`.star`) and commit regenerated output.
-- **Q.2 Build & deps**: keep `libs.versions.toml`, `DependenciesPlugin.kt`, and
-  `tools/create_local_maven_with_dependencies.py` in sync; remove dead
-  dependencies from `DependenciesPlugin.kt` too.
+- **Q.2 Build & deps**: remove unused entries from `gradle/libs.versions.toml`,
+  `d8_r8/third_party/build.gradle.kts`, and `TestRuntimeData`.
 
 ## 3. Writing Clean Review Comments
 
