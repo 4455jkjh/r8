@@ -25,7 +25,7 @@ luci.project(
                 acl.PROJECT_CONFIGS_READER,
                 acl.SCHEDULER_READER,
             ],
-            groups = ["all"],
+            groups = ["googlers"],
         ),
         acl.entry(
             [
@@ -51,6 +51,10 @@ luci.project(
         ),
     ],
     bindings = [
+        luci.binding(
+            roles = "role/configs.validator",
+            users = "r8-try-builder@chops-service-accounts.iam.gserviceaccount.com",
+        ),
         luci.binding(
             roles = "role/swarming.poolOwner",
             groups = "mdb/r8-team",
