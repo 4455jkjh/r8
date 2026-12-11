@@ -62,6 +62,7 @@ import com.android.tools.r8.utils.InternalOptions;
 import com.android.tools.r8.utils.OriginalSourceFiles;
 import com.android.tools.r8.utils.Reporter;
 import com.android.tools.r8.utils.ThreadUtils;
+import com.android.tools.r8.utils.ThreadUtils.WorkLoad;
 import com.android.tools.r8.utils.internal.ArrayUtils;
 import com.android.tools.r8.utils.internal.BooleanUtils;
 import com.android.tools.r8.utils.internal.IntBox;
@@ -275,14 +276,15 @@ public class ApplicationWriter {
         Suppliers.memoize(() -> appView.getStartupProfile().toStartupProfileForWriting(appView));
     ThreadUtils.processItems(
         virtualFiles,
-        virtualFile -> {
+        (virtualFile, unusedIndex) -> {
           Timing fileTiming =
               timing.createThreadTiming(virtualFile, f -> "VirtualFile " + f.getId(), options);
           writeVirtualFile(virtualFile, fileTiming, forcedStrings, startupProfileForWriting);
           fileTiming.end().notifyThreadTimingFinished();
         },
         appView.options().getThreadingModule(),
-        executorService);
+        executorService,
+        WorkLoad.HEAVY);
     if (globalsSyntheticsConsumer != null) {
       globalsSyntheticsConsumer.finished(appView);
     } else if (options.hasGlobalSyntheticsConsumer()) {
