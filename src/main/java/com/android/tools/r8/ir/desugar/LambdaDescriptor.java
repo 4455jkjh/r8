@@ -210,20 +210,25 @@ public final class LambdaDescriptor {
   }
 
   public boolean verifyTargetFoundInClass(DexType type) {
-    return targetHolder.isIdenticalTo(type);
+    return targetHolder != null && targetHolder.isIdenticalTo(type);
   }
 
   /** If the lambda delegates to lambda$ method. */
   public boolean delegatesToLambdaImplMethod(DexItemFactory factory) {
-    return delegatesToJavaLambdaImplMethod(factory) || delegatesToKotlinLambdaImplMethod(factory);
+    return isLambdaImplMethodName(implHandle.asMethod().getName(), factory);
   }
 
-  private boolean delegatesToJavaLambdaImplMethod(DexItemFactory factory) {
-    return implHandle.asMethod().getName().startsWith(factory.javacLambdaMethodPrefix);
+  public static boolean isLambdaImplMethodName(DexString methodName, DexItemFactory factory) {
+    return isJavaLambdaImplMethodName(methodName, factory)
+        || isKotlinLambdaImplMethodName(methodName, factory);
   }
 
-  private boolean delegatesToKotlinLambdaImplMethod(DexItemFactory factory) {
-    DexString methodName = implHandle.asMethod().getName();
+  private static boolean isJavaLambdaImplMethodName(DexString methodName, DexItemFactory factory) {
+    return methodName.startsWith(factory.javacLambdaMethodPrefix);
+  }
+
+  private static boolean isKotlinLambdaImplMethodName(
+      DexString methodName, DexItemFactory factory) {
     int numberSuffixStartIndex = methodName.getNumberSuffixStartIndex();
     if (numberSuffixStartIndex < 0) {
       return false;

@@ -4546,7 +4546,7 @@ public class Enqueuer {
     if (options.isOptimizing() && options.isShrinking()) {
       return;
     }
-    if (!lambdaClass.canAccessModifyLambdaImplMethodInD8()) {
+    if (!lambdaClass.canAccessModifyLambdaImplMethodInD8(accessor.getHolder())) {
       return;
     }
     ProgramMethod targetMethod = asProgramMethodOrNull(appView.definitionFor(target));

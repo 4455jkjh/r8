@@ -4,12 +4,9 @@
 
 package com.android.tools.r8.desugar.lambdas;
 
-import static com.android.tools.r8.DiagnosticsMatcher.diagnosticException;
-
 import com.android.tools.r8.TestBase;
 import com.android.tools.r8.TestParameters;
 import com.android.tools.r8.TestParametersCollection;
-import com.android.tools.r8.utils.codeinspector.AssertUtils;
 import java.nio.file.Path;
 import org.junit.Test;
 import org.junit.runner.RunWith;
@@ -40,36 +37,23 @@ public class StaticKotlinStyleLambdaMethodReferenceTest extends TestBase {
   @Test
   public void testD8Together() throws Exception {
     parameters.assumeDexRuntime();
-    AssertUtils.assertFailsCompilation(
-        () ->
-            testForD8(parameters)
-                .addProgramClasses(Main.class, Target.class)
-                .compileWithExpectedDiagnostics(
-                    diagnostics ->
-                        // TODO(b/595753117): Should not fail compilation.
-                        diagnostics.assertErrorThatMatches(
-                            diagnosticException(AssertionError.class)))
-                .run(parameters.getRuntime(), Main.class)
-                .assertSuccessWithOutputLines("OK"));
+    testForD8(parameters)
+        .addProgramClasses(Main.class, Target.class)
+        .run(parameters.getRuntime(), Main.class)
+        .assertSuccessWithOutputLines("OK");
   }
 
   @Test
   public void testD8Classpath() throws Exception {
     parameters.assumeDexRuntime();
     Path targetDex = testForD8(parameters).addProgramClasses(Target.class).compile().writeToZip();
-    AssertUtils.assertFailsCompilation(
-        () ->
-            testForD8(parameters)
-                .addProgramClasses(Main.class)
-                .addClasspathClasses(Target.class)
-                .compileWithExpectedDiagnostics(
-                    diagnostics ->
-                        // TODO(b/595753117): Should not fail compilation.
-                        diagnostics.assertErrorThatMatches(
-                            diagnosticException(AssertionError.class)))
-                .addRunClasspathFiles(targetDex)
-                .run(parameters.getRuntime(), Main.class)
-                .assertSuccessWithOutputLines("OK"));
+    testForD8(parameters)
+        .addProgramClasses(Main.class)
+        .addClasspathClasses(Target.class)
+        .compile()
+        .addRunClasspathFiles(targetDex)
+        .run(parameters.getRuntime(), Main.class)
+        .assertSuccessWithOutputLines("OK");
   }
 
   @Test
