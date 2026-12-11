@@ -186,6 +186,12 @@ public class PostMethodProcessor extends MethodProcessorWithWave {
       assert !appView.options().debug
           || methodsToReprocess.stream()
               .allMatch(methodToReprocess -> methodToReprocess.getDefinition().isD8R8Synthesized());
+      if (methodsToReprocess.isEmpty()
+          && (!appView.options().isOptimizing() || !appView.options().isShrinking())) {
+        // When both optimizing and shrinking are enabled, CallGraphBasedCallSiteInformation still
+        // discovers single-caller methods from the phase-2 call graph and enqueues their callers.
+        return null;
+      }
       CallGraph callGraph = CallGraph.builder(appView).build(executorService, timing);
       return new PostMethodProcessor(appView, callGraph, eventConsumer, methodsToReprocess);
     }
