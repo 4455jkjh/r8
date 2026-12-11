@@ -4,7 +4,7 @@
 
 // Run :test:test without actually running any tests.
 // This is achieved by filtering the tests with a non-existent name.
-allprojects {
+gradle.lifecycle.beforeProject {
   tasks.withType<Test>().configureEach {
     filter {
       setIncludePatterns("ThisTestNameDoesNotAndWillNotExistsProbably")
