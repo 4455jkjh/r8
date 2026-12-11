@@ -318,6 +318,10 @@ tasks {
       outputFile = File(getRootDir(), "build/libs/r8.jar")
     }
 
+  configurations.consumable("r8WithRelocatedDeps") {
+    outgoing.artifact(r8WithRelocatedDeps.flatMap { it.outputFile })
+  }
+
   val compileAssistantRuntimeDex =
     register<CompileAssistantRuntimeDexTask>("compileAssistantRuntimeDex") {
       d8Classpath.from(r8RuntimeConfig)
@@ -375,14 +379,21 @@ tasks {
     enableKeepAnnotations = true
   }
 
-  project.registerStampedR8Library(
-    name = "processKeepRulesLibWithRelocatedDeps",
-    outputJar = File(rootDir, "build/libs/processkeepruleslib.jar"),
-    r8compilerClasspath = r8WithRelocatedDeps.flatMap { it.outputFile },
-  ) {
-    inputJar = r8WithRelocatedDeps.flatMap { it.outputFile }
-    pgConfigs.from(File(rootDir, "src/main/keep_processkeeprules.txt"))
-    pgConfigIncludes.from(File(rootDir, "src/main/dontwarn.txt"))
-    enableKeepAnnotations = false
+  val processKeepRulesLibWithRelocatedDeps =
+    project
+      .registerStampedR8Library(
+        name = "processKeepRulesLibWithRelocatedDeps",
+        outputJar = File(rootDir, "build/libs/processkeepruleslib.jar"),
+        r8compilerClasspath = r8WithRelocatedDeps.flatMap { it.outputFile },
+      ) {
+        inputJar = r8WithRelocatedDeps.flatMap { it.outputFile }
+        pgConfigs.from(File(rootDir, "src/main/keep_processkeeprules.txt"))
+        pgConfigIncludes.from(File(rootDir, "src/main/dontwarn.txt"))
+        enableKeepAnnotations = false
+      }
+      .task
+
+  configurations.consumable("processKeepRulesLibWithRelocatedDeps") {
+    outgoing.artifact(processKeepRulesLibWithRelocatedDeps.flatMap { it.outputJar })
   }
 }
