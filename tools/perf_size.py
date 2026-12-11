@@ -27,35 +27,16 @@ MAX_SUMMARY_BYTES = 4000
 
 SIZE_BENCHMARKS = [
     'NowInAndroidAppWithResourceShrinking',
-    'NowInAndroidAppPartial',
     'JetNewsApp',
-    'ReplyApp',
     'TiviApp',
     'ChromeApp',
     'FeederApp',
-    'FeederAppPartial',
-    'BookStoryApp',
-    'BookStoryAppPartial',
-    'ReadYouApp',
-    'ReadYouAppPartial',
-    'FossifyFileManagerApp',
-    'FossifyFileManagerAppPartial',
     'NewPipeKotlinApp',
-    'NewPipeKotlinAppPartial',
-    'TuskyApp',
-    'TuskyAppPartial',
-    'KeePassDXApp',
-    'KeePassDXAppPartial',
-    'OmniNotesApp',
-    'OmniNotesAppPartial',
-    'OpenTracksApp',
-    'OpenTracksAppPartial',
 ]
 
 SIZE_COMPILEDUMPS = {
     'Tachiyomi': 'tachiyomi',
     'Signal': 'signal-android',
-    'NewPipe': 'newpipe',
 }
 
 # The internal benchmarks in perf.py with enable_perf_size are measured with
@@ -69,7 +50,7 @@ INTERNAL_SIZE_BENCHMARKS = [
     if info.get('enable_perf_size', False)
 ]
 
-COMPILEDUMP_COMPILERS = ('r8full', 'd8-debug', 'd8-release')
+COMPILEDUMP_COMPILERS = ('r8full', 'd8-release')
 
 
 def get_compiledump_key(dump_name, compiler):
