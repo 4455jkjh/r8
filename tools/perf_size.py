@@ -12,7 +12,6 @@ import sys
 import time
 import zipfile
 
-import archive
 import compiledump
 import dex2oat
 import git_utils
@@ -60,10 +59,11 @@ SIZE_COMPILEDUMPS = {
 }
 
 # The internal benchmarks in perf.py with enable_perf_size are measured with
-# --internal instead of the above.
+# --internal (internal only) or --include-internal (combined suite). Put the
+# slow ones first so parallel workers start the longest runs immediately.
 INTERNAL_SIZE_BENCHMARKS = [
-    benchmark for benchmarks in (perf.INTERNAL_BENCHMARKS,
-                                 perf.INTERNAL_SLOW_BENCHMARKS,
+    benchmark for benchmarks in (perf.INTERNAL_SLOW_BENCHMARKS,
+                                 perf.INTERNAL_BENCHMARKS,
                                  perf.LOCAL_BENCHMARKS)
     for benchmark, info in benchmarks.items()
     if info.get('enable_perf_size', False)
@@ -138,10 +138,20 @@ def parse_options(argv=None):
                         help='Measure the internal app dumps instead.',
                         action='store_true',
                         default=False)
+    parser.add_argument(
+        '--include-internal',
+        help='Include internal app dumps alongside the default suite.',
+        action='store_true',
+        default=False)
     options, args = parser.parse_known_args(argv)
+    if options.internal and options.include_internal:
+        parser.error('Cannot specify both --internal and --include-internal')
     if options.internal:
         all_benchmarks = list(INTERNAL_SIZE_BENCHMARKS)
         all_compiledumps = []
+    elif options.include_internal:
+        all_benchmarks = list(INTERNAL_SIZE_BENCHMARKS) + list(SIZE_BENCHMARKS)
+        all_compiledumps = list(SIZE_COMPILEDUMPS.keys())
     else:
         all_benchmarks = list(SIZE_BENCHMARKS)
         all_compiledumps = list(SIZE_COMPILEDUMPS.keys())
@@ -223,7 +233,7 @@ def tag_local_r8_jar(src_jar, commit_sha, temp_dir, label='patch'):
 
 def get_gradle_args(tasks, options):
     gradle_args = list(tasks)
-    if not options.internal:
+    if not options.internal and not options.include_internal:
         gradle_args.append('-Pno_internal')
     utils.append_gradle_user_home_for_worktree(False, True, gradle_args)
     if utils.is_bot() and '--no-daemon' not in gradle_args:
@@ -495,34 +505,13 @@ def resolve_baseline_results(options,
     if cache_only:
         return candidates[0], None, False
 
-    # Download prebuilt r8.jar from gs://r8-releases/raw/main/<hash>/r8.jar.
-    selected_hash = None
-    downloaded_jar = None
-    for commit_hash in candidates:
-        gs_r8_jar = archive.get_upload_destination(commit_hash, 'r8.jar', True)
-        if utils.file_exists_on_cloud_storage(gs_r8_jar):
-            dest_jar = os.path.join(temp_dir, f'r8_{commit_hash}.jar')
-            print(
-                f'Downloading baseline r8.jar for {commit_hash} from {gs_r8_jar}'
-            )
-            utils.download_file_from_cloud_storage(gs_r8_jar,
-                                                   dest_jar,
-                                                   quiet=True)
-            selected_hash = commit_hash
-            downloaded_jar = dest_jar
-            break
-
-    if downloaded_jar is None:
-        print('Warning: no cached baseline or archived r8.jar found in GCS')
-        return candidates[0], None, False
-
+    base_sha = candidates[0]
     try:
-        items = run_suite(downloaded_jar, selected_hash, temp_dir, options)
-        return selected_hash, items, False
+        items = compute_commit_baseline(base_sha, temp_dir, options)
+        return base_sha, items, False
     except Exception as e:
-        print(
-            f'Warning: live baseline fallback failed for {selected_hash}: {e}')
-        return selected_hash, None, False
+        print(f'Warning: live baseline fallback failed for {base_sha}: {e}')
+        return base_sha, None, False
 
 
 def format_bytes(num_bytes):
