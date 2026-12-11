@@ -11,4 +11,8 @@ import java.util.OptionalInt;
 public interface RetraceMethodResult extends RetraceResult<RetraceMethodElement> {
 
   RetraceFrameResult narrowByPosition(RetraceStackTraceContext context, OptionalInt position);
+
+  RetraceFrameResult widenByAllPositions();
+
+  RetraceMethodResult withInlinedMethods();
 }

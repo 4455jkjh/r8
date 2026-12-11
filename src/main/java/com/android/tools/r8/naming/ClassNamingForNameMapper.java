@@ -654,6 +654,8 @@ public class ClassNamingForNameMapper implements ClassNaming {
         Range originalRange,
         String renamedName,
         int sequenceNumber) {
+      assert signature != null;
+      assert renamedName != null;
       this.minifiedRange = minifiedRange;
       this.signature = signature;
       this.originalRange = originalRange;

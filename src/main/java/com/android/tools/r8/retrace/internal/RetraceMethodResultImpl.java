@@ -35,33 +35,44 @@ public class RetraceMethodResultImpl implements RetraceMethodResult {
   private final List<Pair<RetraceClassElementImpl, List<MemberNamingWithMappedRangesOfName>>>
       mappedRanges;
   private final RetracerImpl retracer;
+  private final boolean includeInlinedMethods;
   private OptionalBool isAmbiguousCache = OptionalBool.UNKNOWN;
+  private OptionalBool isOutermostAmbiguousCache = OptionalBool.UNKNOWN;
 
   RetraceMethodResultImpl(
       RetraceClassResultImpl classResult,
       List<Pair<RetraceClassElementImpl, List<MemberNamingWithMappedRangesOfName>>> mappedRanges,
       MethodDefinition methodDefinition,
       RetracerImpl retracer) {
+    this(classResult, mappedRanges, methodDefinition, retracer, false);
+  }
+
+  private RetraceMethodResultImpl(
+      RetraceClassResultImpl classResult,
+      List<Pair<RetraceClassElementImpl, List<MemberNamingWithMappedRangesOfName>>> mappedRanges,
+      MethodDefinition methodDefinition,
+      RetracerImpl retracer,
+      boolean includeInlinedMethods) {
     this.classResult = classResult;
     this.mappedRanges = mappedRanges;
     this.methodDefinition = methodDefinition;
     this.retracer = retracer;
+    this.includeInlinedMethods = includeInlinedMethods;
     assert classResult != null;
     assert !mappedRanges.isEmpty();
   }
 
-  @Override
-  public boolean isAmbiguous() {
-    if (!isAmbiguousCache.isUnknown()) {
-      return isAmbiguousCache.isTrue();
+  private boolean isOutermostAmbiguous() {
+    if (!isOutermostAmbiguousCache.isUnknown()) {
+      return isOutermostAmbiguousCache.isTrue();
     }
     if (mappedRanges.size() > 1) {
-      isAmbiguousCache = OptionalBool.TRUE;
+      isOutermostAmbiguousCache = OptionalBool.TRUE;
       return true;
     }
     List<MemberNamingWithMappedRangesOfName> mappedRangesOfNames = mappedRanges.get(0).getSecond();
     if (mappedRangesOfNames == null || mappedRangesOfNames.size() < 2) {
-      isAmbiguousCache = OptionalBool.FALSE;
+      isOutermostAmbiguousCache = OptionalBool.FALSE;
       return false;
     }
     MethodSignature outermostSignature =
@@ -73,8 +84,46 @@ public class RetraceMethodResultImpl implements RetraceMethodResult {
           ListUtils.last(mappedRangesOfNames.get(i).getMappedRanges())
               .getOriginalSignature()
               .asMethodSignature())) {
+        isOutermostAmbiguousCache = OptionalBool.TRUE;
+        return true;
+      }
+    }
+    isOutermostAmbiguousCache = OptionalBool.FALSE;
+    return false;
+  }
+
+  @Override
+  public boolean isAmbiguous() {
+    if (!includeInlinedMethods) {
+      return isOutermostAmbiguous();
+    }
+    if (!isAmbiguousCache.isUnknown()) {
+      return isAmbiguousCache.isTrue();
+    }
+    if (mappedRanges.size() > 1) {
+      isAmbiguousCache = OptionalBool.TRUE;
+      return true;
+    }
+    List<MemberNamingWithMappedRangesOfName> mappedRangesOfNames = mappedRanges.get(0).getSecond();
+    if (mappedRangesOfNames == null || mappedRangesOfNames.isEmpty()) {
+      isAmbiguousCache = OptionalBool.FALSE;
+      return false;
+    }
+    MethodSignature firstSignature = null;
+    for (MemberNamingWithMappedRangesOfName memberNamingWithMappedRanges : mappedRangesOfNames) {
+      MethodSignature outermostSignature =
+          getMethodSignatureFromMapping(memberNamingWithMappedRanges);
+      if (firstSignature == null) {
+        firstSignature = outermostSignature;
+      } else if (!firstSignature.equals(outermostSignature)) {
         isAmbiguousCache = OptionalBool.TRUE;
         return true;
+      }
+      for (MappedRange range : memberNamingWithMappedRanges.getMappedRanges()) {
+        if (!firstSignature.equals(range.getOriginalSignature())) {
+          isAmbiguousCache = OptionalBool.TRUE;
+          return true;
+        }
       }
     }
     isAmbiguousCache = OptionalBool.FALSE;
@@ -140,11 +189,34 @@ public class RetraceMethodResultImpl implements RetraceMethodResult {
       }
     }
     return new RetraceFrameResultImpl(
-        classResult,
-        narrowedRanges,
-        methodDefinition,
-        retracer,
-        (RetraceStackTraceContextImpl) context);
+        classResult, narrowedRanges, methodDefinition, retracer, context);
+  }
+
+  @Override
+  public RetraceFrameResultImpl widenByAllPositions() {
+    List<RetraceFrameResultData> widenedRanges = new ArrayList<>(mappedRanges.size());
+    for (Pair<RetraceClassElementImpl, List<MemberNamingWithMappedRangesOfName>> mappedRange :
+        mappedRanges) {
+      List<MemberNamingWithMappedRangesOfName> memberNamingWithMappedRanges =
+          mappedRange.getSecond();
+      widenedRanges.add(
+          new RetraceFrameResultData(
+              mappedRange.getFirst(),
+              memberNamingWithMappedRanges == null
+                  ? Collections.emptyList()
+                  : memberNamingWithMappedRanges,
+              OptionalInt.empty()));
+    }
+    return new RetraceFrameResultImpl(
+        classResult, widenedRanges, methodDefinition, retracer, RetraceStackTraceContext.empty());
+  }
+
+  @Override
+  public RetraceMethodResultImpl withInlinedMethods() {
+    if (includeInlinedMethods) {
+      return this;
+    }
+    return new RetraceMethodResultImpl(classResult, mappedRanges, methodDefinition, retracer, true);
   }
 
   private void narrowMappedRangeByPosition(
@@ -226,35 +298,62 @@ public class RetraceMethodResultImpl implements RetraceMethodResult {
                         RetracedMethodReferenceImpl.create(
                             methodDefinition.substituteHolder(
                                 classElement.getRetracedClass().getClassReference())),
+                        null,
                         null));
               }
               Set<MethodSignature> seen = new HashSet<>();
               List<ElementImpl> newElements = new ArrayList<>(memberNamingsWithMappedRange.size());
               memberNamingsWithMappedRange.forEach(
                   memberNamingWithMappedRangesOfName -> {
-                    MethodSignature originalSignature =
-                        getMethodSignatureFromMapping(memberNamingWithMappedRangesOfName);
-                    if (seen.add(originalSignature)) {
-                      MethodReference methodReference =
-                          RetraceUtils.methodReferenceFromMethodSignature(
-                              originalSignature,
-                              classElement.getRetracedClass().getClassReference());
-                      newElements.add(
-                          new ElementImpl(
-                              this,
-                              classElement,
-                              RetracedMethodReferenceImpl.create(methodReference),
-                              memberNamingWithMappedRangesOfName));
+                    addMethodElementIfNotSeen(
+                        classElement,
+                        memberNamingWithMappedRangesOfName,
+                        getMethodSignatureFromMapping(memberNamingWithMappedRangesOfName),
+                        null,
+                        seen,
+                        newElements);
+                    if (includeInlinedMethods) {
+                      for (MappedRange range :
+                          memberNamingWithMappedRangesOfName.getMappedRanges()) {
+                        addMethodElementIfNotSeen(
+                            classElement,
+                            memberNamingWithMappedRangesOfName,
+                            range.getOriginalSignature(),
+                            range,
+                            seen,
+                            newElements);
+                      }
                     }
                   });
               return newElements.stream();
             });
   }
 
+  private void addMethodElementIfNotSeen(
+      RetraceClassElementImpl classElement,
+      MemberNamingWithMappedRangesOfName memberNamingWithMappedRangesOfName,
+      MethodSignature signature,
+      MappedRange mappedRange,
+      Set<MethodSignature> seen,
+      List<ElementImpl> newElements) {
+    if (seen.add(signature)) {
+      MethodReference methodReference =
+          RetraceUtils.methodReferenceFromMethodSignature(
+              signature, classElement.getRetracedClass().getClassReference());
+      newElements.add(
+          new ElementImpl(
+              this,
+              classElement,
+              RetracedMethodReferenceImpl.create(methodReference),
+              memberNamingWithMappedRangesOfName,
+              mappedRange));
+    }
+  }
+
   private MethodSignature getMethodSignatureFromMapping(
       MemberNamingWithMappedRangesOfName memberNamingWithMappedRanges) {
     MemberNaming memberNaming = memberNamingWithMappedRanges.getMemberNaming();
-    return (memberNaming != null && !isAmbiguous())
+    return (memberNaming != null && !isOutermostAmbiguous())
         ? memberNaming.getOriginalSignature().asMethodSignature()
         : ListUtils.last(memberNamingWithMappedRanges.getMappedRanges())
             .getOriginalSignature()
@@ -267,24 +366,30 @@ public class RetraceMethodResultImpl implements RetraceMethodResult {
     private final RetraceMethodResultImpl retraceMethodResult;
     private final RetraceClassElementImpl classElement;
     private final MemberNamingWithMappedRangesOfName mapping;
+    private final MappedRange mappedRange;
 
     private ElementImpl(
         RetraceMethodResultImpl retraceMethodResult,
         RetraceClassElementImpl classElement,
         RetracedMethodReferenceImpl methodReference,
-        MemberNamingWithMappedRangesOfName mapping) {
+        MemberNamingWithMappedRangesOfName mapping,
+        MappedRange mappedRange) {
       this.classElement = classElement;
       this.retraceMethodResult = retraceMethodResult;
       this.methodReference = methodReference;
       this.mapping = mapping;
+      this.mappedRange = mappedRange;
     }
 
     @Override
     public boolean isCompilerSynthesized() {
+      if (mappedRange != null) {
+        return mappedRange.isCompilerSynthesized();
+      }
       if (mapping == null) {
         return false;
       }
-      if (mapping.getMemberNaming() != null && !retraceMethodResult.isAmbiguous()) {
+      if (mapping.getMemberNaming() != null && !retraceMethodResult.isOutermostAmbiguous()) {
         return mapping.getMemberNaming().isCompilerSynthesized();
       } else {
         List<MappedRange> mappedRanges = mapping.getMappedRanges();
