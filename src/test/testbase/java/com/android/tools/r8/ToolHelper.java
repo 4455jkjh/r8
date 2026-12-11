@@ -1472,8 +1472,10 @@ public class ToolHelper {
     return getClassPathForTestDataSourceSet(computeLegacyOrGradleSpecifiedLocation());
   }
 
-  public static Path getTestBaseclassPath() {
-    return computeLegacyOrGradleSpecifiedLocation().getTestBaseClassLocation();
+  public static List<Path> getClassPathForTests(Class<?> anchor) {
+    return ImmutableList.of(
+        getClassPathForTests(),
+        computeLegacyOrGradleSpecifiedLocation().getTestBaseClassLocation());
   }
 
   public static Path getClassPathForTestDataSourceSet(TestDataSourceSet sourceSet) {
@@ -1583,6 +1585,42 @@ public class ToolHelper {
     String entryName = packagePath + "/" + relativeClassName + CLASS_EXTENSION;
     Path path = getResourceAsReadOnlyFile(anchor, relativeClassName + CLASS_EXTENSION);
     builder.addFile(entryName, path);
+    return builder;
+  }
+
+  public static ZipUtils.ZipBuilder addTestClassesToZip(
+      ZipUtils.ZipBuilder builder, Class<?>... classes) throws IOException {
+    return addTestClassesToZip(builder, Arrays.asList(classes));
+  }
+
+  public static ZipUtils.ZipBuilder addTestClassesToZip(
+      ZipUtils.ZipBuilder builder, Collection<Class<?>> classes) throws IOException {
+    return addTestClassesToZip(builder, computeLegacyOrGradleSpecifiedLocation(), classes);
+  }
+
+  public static ZipUtils.ZipBuilder addTestClassesToZip(
+      ZipUtils.ZipBuilder builder, TestDataSourceSet sourceSet, Collection<Class<?>> classes)
+      throws IOException {
+    for (Class<?> clazz : classes) {
+      builder.addFile(
+          ZipUtils.zipEntryNameForClass(clazz), getClassFileForTestClass(clazz, sourceSet));
+    }
+    return builder;
+  }
+
+  public static ZipUtils.ZipBuilder addTestClassInnerClassesToZip(
+      ZipUtils.ZipBuilder builder, Class<?> clazz) throws IOException {
+    return addTestClassInnerClassesToZip(builder, computeLegacyOrGradleSpecifiedLocation(), clazz);
+  }
+
+  public static ZipUtils.ZipBuilder addTestClassInnerClassesToZip(
+      ZipUtils.ZipBuilder builder, TestDataSourceSet sourceSet, Class<?> clazz) throws IOException {
+    String outerEntryName = ZipUtils.zipEntryNameForClass(clazz);
+    int lastSlash = outerEntryName.lastIndexOf('/');
+    String packagePrefix = lastSlash == -1 ? "" : outerEntryName.substring(0, lastSlash + 1);
+    for (Path innerClassFile : getClassFilesForInnerClasses(sourceSet, clazz)) {
+      builder.addFile(packagePrefix + innerClassFile.getFileName(), innerClassFile);
+    }
     return builder;
   }
 
@@ -1941,8 +1979,7 @@ public class ToolHelper {
   @Deprecated
   public static ProcessResult runJava(Class clazz) throws Exception {
     String main = clazz.getTypeName();
-    Path path = getClassPathForTests();
-    return runJava(path, main);
+    return runJava(getClassPathForTests(clazz), main);
   }
 
   @Deprecated

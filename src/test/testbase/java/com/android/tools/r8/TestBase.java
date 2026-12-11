@@ -2343,11 +2343,7 @@ public class TestBase {
 
   protected static Path zipWithTestClasses(Path zipFile, List<Class<?>> classes)
       throws IOException {
-    return ZipBuilder.builder(zipFile)
-        .addFilesRelative(
-            ToolHelper.getClassPathForTests(),
-            classes.stream().map(ToolHelper::getClassFileForTestClass).collect(Collectors.toList()))
-        .build();
+    return ToolHelper.addTestClassesToZip(ZipBuilder.builder(zipFile), classes).build();
   }
 
   private static class GenericSignatureReader extends ClassVisitor {

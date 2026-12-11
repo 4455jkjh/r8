@@ -157,7 +157,7 @@ public class DefaultLambdaWithSelfReferenceTestRunner extends DebugTestBase {
       outs.add(mainOut);
       testForD8()
           .addProgramClasses(CLASS)
-          .addClasspathFiles(ToolHelper.getClassPathForTests())
+          .addClasspathFiles(ToolHelper.getClassPathForTests(CLASS))
           .setIntermediate(true)
           .setMinApi(parameters)
           .addOptionsModification(
@@ -173,7 +173,7 @@ public class DefaultLambdaWithSelfReferenceTestRunner extends DebugTestBase {
       outs.add(out);
       testForD8()
           .addProgramFiles(innerClass)
-          .addClasspathFiles(ToolHelper.getClassPathForTests())
+          .addClasspathFiles(ToolHelper.getClassPathForTests(CLASS))
           .setIntermediate(true)
           .setMinApi(parameters)
           .addOptionsModification(

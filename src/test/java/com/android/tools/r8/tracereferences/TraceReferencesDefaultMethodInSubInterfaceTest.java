@@ -52,18 +52,12 @@ public class TraceReferencesDefaultMethodInSubInterfaceTest extends TestBase {
   public static void setUp() throws Exception {
     Path dir = getStaticTemp().newFolder().toPath();
     targetJar =
-        ZipBuilder.builder(dir.resolve("target.jar"))
-            .addFilesRelative(
-                ToolHelper.getClassPathForTests(),
-                ToolHelper.getClassFileForTestClass(I.class),
-                ToolHelper.getClassFileForTestClass(J.class))
+        ToolHelper.addTestClassesToZip(
+                ZipBuilder.builder(dir.resolve("target.jar")), I.class, J.class)
             .build();
     sourceJar =
-        ZipBuilder.builder(dir.resolve("source.jar"))
-            .addFilesRelative(
-                ToolHelper.getClassPathForTests(),
-                ToolHelper.getClassFileForTestClass(JImpl.class),
-                ToolHelper.getClassFileForTestClass(Main.class))
+        ToolHelper.addTestClassesToZip(
+                ZipBuilder.builder(dir.resolve("source.jar")), JImpl.class, Main.class)
             .build();
   }
 

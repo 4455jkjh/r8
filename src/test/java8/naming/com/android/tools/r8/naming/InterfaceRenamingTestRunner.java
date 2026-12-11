@@ -64,7 +64,7 @@ public class InterfaceRenamingTestRunner extends TestBase {
   private void testCf(MinifyMode minify) throws Exception {
     parameters.assumeCfRuntime();
     ProcessResult runInput =
-        ToolHelper.runJava(ToolHelper.getClassPathForTests(), CLASS.getCanonicalName());
+        ToolHelper.runJava(ToolHelper.getClassPathForTests(CLASS), CLASS.getCanonicalName());
     assertEquals(0, runInput.exitCode);
     Path outCf = temp.getRoot().toPath().resolve("cf.zip");
     build(new ClassFileConsumer.ArchiveConsumer(outCf), minify);
@@ -75,7 +75,7 @@ public class InterfaceRenamingTestRunner extends TestBase {
   private void testDex(MinifyMode minify) throws Exception {
     parameters.assumeDexRuntime();
     ProcessResult runInput =
-        ToolHelper.runJava(ToolHelper.getClassPathForTests(), CLASS.getCanonicalName());
+        ToolHelper.runJava(ToolHelper.getClassPathForTests(CLASS), CLASS.getCanonicalName());
     assertEquals(0, runInput.exitCode);
     Path outDex = temp.getRoot().toPath().resolve("dex.zip");
     build(new DexIndexedConsumer.ArchiveConsumer(outDex), minify);

@@ -74,7 +74,8 @@ public class ArrayDimensionGreaterThanSevenTestRunner extends DebugTestBase {
         !parameters.getDexRuntimeVersion().isNewerThanOrEqual(Version.V12_0_0));
     Assume.assumeTrue(
         parameters.getDexRuntimeVersion().isNewerThan(Version.V5_1_1) && !ToolHelper.isWindows());
-    DebugTestConfig cfConfig = new CfDebugTestConfig().addPaths(ToolHelper.getClassPathForTests());
+    DebugTestConfig cfConfig =
+        new CfDebugTestConfig().addPaths(ToolHelper.getClassPathForTests(CLASS));
     DebugTestConfig d8Config =
         new D8DebugTestConfig(parameters.asDexRuntime()).compileAndAddClasses(temp, CLASS);
     DebugTestConfig r8CfConfig = getR8CfConfig("r8cf.jar");

@@ -61,10 +61,7 @@ public class TraceReferencesDiagnosticTest extends TestBase {
                     .transform())
             .build();
     Path sourceJar =
-        ZipBuilder.builder(dir.resolve("source.jar"))
-            .addFilesRelative(
-                ToolHelper.getClassPathForTests(),
-                ToolHelper.getClassFileForTestClass(Source.class))
+        ToolHelper.addTestClassesToZip(ZipBuilder.builder(dir.resolve("source.jar")), Source.class)
             .build();
 
     try {
@@ -135,12 +132,11 @@ public class TraceReferencesDiagnosticTest extends TestBase {
   public void traceReferencesDiagnosticFieldsAndMethods() throws Throwable {
     Path dir = temp.newFolder().toPath();
     Path targetJar =
-        ZipBuilder.builder(dir.resolve("target.jar"))
-            .addFilesRelative(
-                ToolHelper.getClassPathForTests(),
-                ToolHelper.getClassFileForTestClass(Target1.class),
-                ToolHelper.getClassFileForTestClass(Target2.class),
-                ToolHelper.getClassFileForTestClass(Target3.class))
+        ToolHelper.addTestClassesToZip(
+                ZipBuilder.builder(dir.resolve("target.jar")),
+                Target1.class,
+                Target2.class,
+                Target3.class)
             .addBytes(
                 DescriptorUtils.getPathFromJavaType(Target.class),
                 transformer(Target.class)
@@ -156,10 +152,7 @@ public class TraceReferencesDiagnosticTest extends TestBase {
                     .transform())
             .build();
     Path sourceJar =
-        ZipBuilder.builder(dir.resolve("source.jar"))
-            .addFilesRelative(
-                ToolHelper.getClassPathForTests(),
-                ToolHelper.getClassFileForTestClass(Source.class))
+        ToolHelper.addTestClassesToZip(ZipBuilder.builder(dir.resolve("source.jar")), Source.class)
             .build();
 
     try {
@@ -212,12 +205,11 @@ public class TraceReferencesDiagnosticTest extends TestBase {
   public void traceReferencesDiagnosticMethods() throws Throwable {
     Path dir = temp.newFolder().toPath();
     Path targetJar =
-        ZipBuilder.builder(dir.resolve("target.jar"))
-            .addFilesRelative(
-                ToolHelper.getClassPathForTests(),
-                ToolHelper.getClassFileForTestClass(Target1.class),
-                ToolHelper.getClassFileForTestClass(Target2.class),
-                ToolHelper.getClassFileForTestClass(Target3.class))
+        ToolHelper.addTestClassesToZip(
+                ZipBuilder.builder(dir.resolve("target.jar")),
+                Target1.class,
+                Target2.class,
+                Target3.class)
             .addBytes(
                 DescriptorUtils.getPathFromJavaType(Target.class),
                 transformer(Target.class)
@@ -227,10 +219,7 @@ public class TraceReferencesDiagnosticTest extends TestBase {
                     .transform())
             .build();
     Path sourceJar =
-        ZipBuilder.builder(dir.resolve("source.jar"))
-            .addFilesRelative(
-                ToolHelper.getClassPathForTests(),
-                ToolHelper.getClassFileForTestClass(Source.class))
+        ToolHelper.addTestClassesToZip(ZipBuilder.builder(dir.resolve("source.jar")), Source.class)
             .build();
 
     try {
@@ -313,19 +302,15 @@ public class TraceReferencesDiagnosticTest extends TestBase {
   public void traceReferencesConsumerError() throws Throwable {
     Path dir = temp.newFolder().toPath();
     Path targetJar =
-        ZipBuilder.builder(dir.resolve("target.jar"))
-            .addFilesRelative(
-                ToolHelper.getClassPathForTests(),
-                ToolHelper.getClassFileForTestClass(Target.class),
-                ToolHelper.getClassFileForTestClass(Target1.class),
-                ToolHelper.getClassFileForTestClass(Target2.class),
-                ToolHelper.getClassFileForTestClass(Target3.class))
+        ToolHelper.addTestClassesToZip(
+                ZipBuilder.builder(dir.resolve("target.jar")),
+                Target.class,
+                Target1.class,
+                Target2.class,
+                Target3.class)
             .build();
     Path sourceJar =
-        ZipBuilder.builder(dir.resolve("source.jar"))
-            .addFilesRelative(
-                ToolHelper.getClassPathForTests(),
-                ToolHelper.getClassFileForTestClass(Source.class))
+        ToolHelper.addTestClassesToZip(ZipBuilder.builder(dir.resolve("source.jar")), Source.class)
             .build();
 
     for (String where : new String[] {"acceptType", "acceptField", "acceptMethod", "finished"}) {

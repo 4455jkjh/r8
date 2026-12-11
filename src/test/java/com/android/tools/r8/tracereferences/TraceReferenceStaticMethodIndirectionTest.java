@@ -58,16 +58,11 @@ public class TraceReferenceStaticMethodIndirectionTest extends TestBase {
   public void traceStaticMethods() throws Throwable {
     Path dir = temp.newFolder().toPath();
     Path targetJar =
-        ZipBuilder.builder(dir.resolve("target.jar"))
-            .addFilesRelative(
-                ToolHelper.getClassPathForTests(),
-                ToolHelper.getClassFileForTestClass(SuperClass.class),
-                ToolHelper.getClassFileForTestClass(SubClass.class))
+        ToolHelper.addTestClassesToZip(
+                ZipBuilder.builder(dir.resolve("target.jar")), SuperClass.class, SubClass.class)
             .build();
     Path sourceJar =
-        ZipBuilder.builder(dir.resolve("source.jar"))
-            .addFilesRelative(
-                ToolHelper.getClassPathForTests(), ToolHelper.getClassFileForTestClass(Main.class))
+        ToolHelper.addTestClassesToZip(ZipBuilder.builder(dir.resolve("source.jar")), Main.class)
             .build();
     DiagnosticsChecker diagnosticsChecker = new DiagnosticsChecker();
     MissingReferencesConsumer consumer = new MissingReferencesConsumer();

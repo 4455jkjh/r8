@@ -32,7 +32,7 @@ public class BreakAtTryAndCatchTestRunner extends DebugTestBase {
   @Parameters(name = "{0}, {1}")
   public static Collection<Object[]> setup() {
     DelayedDebugTestConfig cf =
-        temp -> new CfDebugTestConfig().addPaths(ToolHelper.getClassPathForTests());
+        temp -> new CfDebugTestConfig().addPaths(ToolHelper.getClassPathForTests(CLASS));
     List<Object[]> result = new ArrayList<>();
     for (TestParameters parameters :
         getTestParameters().withDefaultCfRuntime().withDexRuntimes().build()) {

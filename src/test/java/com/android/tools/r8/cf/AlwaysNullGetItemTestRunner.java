@@ -33,7 +33,7 @@ public class AlwaysNullGetItemTestRunner extends TestBase {
   @Test
   public void test() throws Exception {
     ProcessResult runInput =
-        ToolHelper.runJava(ToolHelper.getClassPathForTests(), CLASS.getCanonicalName());
+        ToolHelper.runJava(ToolHelper.getClassPathForTests(CLASS), CLASS.getCanonicalName());
     assertEquals(0, runInput.exitCode);
     testForR8(parameters.getBackend())
         .addProgramClassesAndInnerClasses(CLASS)

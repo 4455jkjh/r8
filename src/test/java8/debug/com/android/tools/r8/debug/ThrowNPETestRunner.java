@@ -37,7 +37,8 @@ public class ThrowNPETestRunner extends DebugTestBase {
     Assume.assumeTrue(
         "Skipping test " + testName.getMethodName() + " because debugging not enabled in 12.0.0",
         !parameters.isDexRuntimeVersionNewerThanOrEqual(Version.V12_0_0));
-    DebugTestConfig cfConfig = new CfDebugTestConfig().addPaths(ToolHelper.getClassPathForTests());
+    DebugTestConfig cfConfig =
+        new CfDebugTestConfig().addPaths(ToolHelper.getClassPathForTests(CLASS));
     DebugTestConfig d8Config =
         new D8DebugTestConfig(parameters.asDexRuntime()).compileAndAddClasses(temp, CLASS);
     new DebugStreamComparator()

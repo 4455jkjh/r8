@@ -56,14 +56,10 @@ public class TraceReferenceLambdaImplementedInterfaceTest extends TestBase {
   public void test() throws Throwable {
     Path dir = temp.newFolder().toPath();
     Path targetJar =
-        ZipBuilder.builder(dir.resolve("target.jar"))
-            .addFilesRelative(
-                ToolHelper.getClassPathForTests(), ToolHelper.getClassFileForTestClass(I.class))
+        ToolHelper.addTestClassesToZip(ZipBuilder.builder(dir.resolve("target.jar")), I.class)
             .build();
     Path sourceJar =
-        ZipBuilder.builder(dir.resolve("source.jar"))
-            .addFilesRelative(
-                ToolHelper.getClassPathForTests(), ToolHelper.getClassFileForTestClass(Main.class))
+        ToolHelper.addTestClassesToZip(ZipBuilder.builder(dir.resolve("source.jar")), Main.class)
             .build();
     SeenReferencesConsumer consumer = new SeenReferencesConsumer();
 

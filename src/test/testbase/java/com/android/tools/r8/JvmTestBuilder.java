@@ -26,6 +26,7 @@ public class JvmTestBuilder extends TestBuilder<JvmTestMultiRunResult, JvmTestBu
 
   // Ordered list of classpath entries.
   private List<Path> classpath = new ArrayList<>();
+  private int testClasspathInsertIndex = -1;
   private List<String> vmArguments = new ArrayList<>();
 
   private AndroidApp.Builder builder = AndroidApp.builder();
@@ -66,16 +67,38 @@ public class JvmTestBuilder extends TestBuilder<JvmTestMultiRunResult, JvmTestBu
     List<CfRuntime> cfRuntimes = runtime.asCfRuntimes();
     List<SingleTestRunResult> singleRunResults = new ArrayList<>(cfRuntimes.size());
     String[] arguments = ObjectArrays.concat(mainClass, args);
+    List<Path> runClasspath = resolveClasspathForRun(mainClass);
     for (CfRuntime cfRuntime : cfRuntimes) {
-      ProcessResult result = ToolHelper.runJava(cfRuntime, vmArguments, classpath, arguments);
+      ProcessResult result = ToolHelper.runJava(cfRuntime, vmArguments, runClasspath, arguments);
       singleRunResults.add(new SingleTestRunResult(app, cfRuntime, result, getState()));
     }
     return new JvmTestMultiRunResult(app, getState(), singleRunResults);
   }
 
+  private List<Path> resolveClasspathForRun(String mainClass) {
+    if (testClasspathInsertIndex == -1) {
+      return classpath;
+    }
+    Class<?> anchor;
+    try {
+      anchor = Class.forName(mainClass, false, JvmTestBuilder.class.getClassLoader());
+    } catch (ClassNotFoundException e) {
+      throw new RuntimeException(
+          "Could not resolve test classpath anchor for main class " + mainClass, e);
+    }
+    List<Path> testClasspath = ToolHelper.getClassPathForTests(anchor);
+    List<Path> resolved = new ArrayList<>(classpath.size() + testClasspath.size());
+    resolved.addAll(classpath.subList(0, testClasspathInsertIndex));
+    resolved.addAll(testClasspath);
+    resolved.addAll(classpath.subList(testClasspathInsertIndex, classpath.size()));
+    return resolved;
+  }
+
   @Override
   public CfDebugTestConfig debugConfig(TestRuntime runtime) throws Exception {
     assert runtime.isCf();
+    assert testClasspathInsertIndex == -1
+        : "debugConfig() is not supported together with addTestClasspath()";
     return new CfDebugTestConfig(runtime.asCf(), classpath);
   }
 
@@ -159,8 +182,10 @@ public class JvmTestBuilder extends TestBuilder<JvmTestMultiRunResult, JvmTestBu
   }
 
   public JvmTestBuilder addTestClasspath() {
-    return addClasspath(ToolHelper.getClassPathForTests())
-        .addClasspath(ToolHelper.getTestBaseclassPath());
+    if (testClasspathInsertIndex == -1) {
+      testClasspathInsertIndex = classpath.size();
+    }
+    return self();
   }
 
   public JvmTestBuilder enablePreview() {

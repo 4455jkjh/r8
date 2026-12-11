@@ -7,7 +7,10 @@ import com.android.tools.r8.TestBase;
 import com.android.tools.r8.TestParameters;
 import com.android.tools.r8.TestParametersCollection;
 import com.android.tools.r8.ToolHelper;
+import com.android.tools.r8.utils.ZipUtils;
 import com.android.tools.r8.utils.internal.StringUtils;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import org.junit.Test;
 import org.junit.runner.RunWith;
 import org.junit.runners.Parameterized;
@@ -51,8 +54,12 @@ public class RegressionForPrimitiveDefinitionForLookup extends TestBase {
 
   @Test
   public void testWithDirectoryClasspath() throws Exception {
+    Path dir = temp.newFolder().toPath();
+    Path target = dir.resolve(ZipUtils.zipEntryNameForClass(CLASS));
+    Files.createDirectories(target.getParent());
+    Files.copy(ToolHelper.getClassFileForTestClass(CLASS), target);
     testForD8()
-        .addClasspathFiles(ToolHelper.getClassPathForTests())
+        .addClasspathFiles(dir)
         .addProgramClasses(CLASS)
         .run(parameters.getRuntime(), CLASS)
         .assertSuccessWithOutput(EXPECTED);

@@ -37,7 +37,7 @@ public class ArraySimplificationLineNumberTestRunner extends DebugTestBase {
     Assume.assumeTrue(
         "Skipping test " + testName.getMethodName() + " because debugging not enabled in 12.0.0",
         !parameters.isDexRuntimeVersionNewerThanOrEqual(Version.V12_0_0));
-    DebugTestConfig cf = new CfDebugTestConfig().addPaths(ToolHelper.getClassPathForTests());
+    DebugTestConfig cf = new CfDebugTestConfig().addPaths(ToolHelper.getClassPathForTests(CLASS));
     DebugTestConfig d8 =
         new D8DebugTestConfig(parameters.asDexRuntime())
             .compileAndAdd(

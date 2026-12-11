@@ -35,7 +35,7 @@ public class BreakPointEventsTestRunner extends DebugTestBase {
   }
 
   public static DebugTestConfig cfConfig() {
-    return new CfDebugTestConfig(ToolHelper.getClassPathForTests());
+    return new CfDebugTestConfig(ToolHelper.getClassPathForTests(CLASS));
   }
 
   public static DebugTestConfig d8Config(DexRuntime dexRuntime) {
@@ -51,7 +51,7 @@ public class BreakPointEventsTestRunner extends DebugTestBase {
             .addLibraryFiles(TestDeps.getJava8RuntimeJar())
             .setProgramConsumer(new ClassFileConsumer.ArchiveConsumer(outCf))
             .build());
-    return new CfDebugTestConfig(ToolHelper.getClassPathForTests()).addPaths(outCf);
+    return new CfDebugTestConfig(ToolHelper.getClassPathForTests(CLASS)).addPaths(outCf);
   }
 
   public void printConfig(String name, DebugTestConfig config) throws Exception {

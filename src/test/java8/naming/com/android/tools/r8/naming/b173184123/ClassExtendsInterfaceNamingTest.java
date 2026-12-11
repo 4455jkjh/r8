@@ -38,11 +38,7 @@ public class ClassExtendsInterfaceNamingTest extends TestBase {
   @Test
   public void testR8() throws Exception {
     Path classFiles = temp.newFile("classes.jar").toPath();
-    ZipBuilder.builder(classFiles)
-        .addFilesRelative(
-            ToolHelper.getClassPathForTests(),
-            ToolHelper.getClassFileForTestClass(Interface.class),
-            ToolHelper.getClassFileForTestClass(Main.class))
+    ToolHelper.addTestClassesToZip(ZipBuilder.builder(classFiles), Interface.class, Main.class)
         .addBytes(
             DescriptorUtils.getPathFromJavaType(ConcreteClass.class),
             transformer(ConcreteClass.class)

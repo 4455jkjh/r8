@@ -13,6 +13,7 @@ import com.android.tools.r8.origin.Origin;
 import com.android.tools.r8.origin.PathOrigin;
 import com.android.tools.r8.references.Reference;
 import com.android.tools.r8.utils.AndroidApiLevel;
+import com.android.tools.r8.utils.ZipUtils;
 import com.android.tools.r8.utils.ZipUtils.ZipBuilder;
 import com.android.tools.r8.utils.internal.Box;
 import com.google.common.collect.ImmutableList;
@@ -65,12 +66,9 @@ public class TraceReferencesNativeMethodsTest extends TestBase {
     List<Origin> origins = new ArrayList<>(classes.size());
     ZipBuilder builder = ZipBuilder.builder(jarPath);
     for (Class<?> clazz : classes) {
-      Path classFile = ToolHelper.getClassFileForTestClass(clazz);
-      builder.addFilesRelative(ToolHelper.getClassPathForTests(), classFile);
-      Origin origin =
-          new ArchiveEntryOrigin(
-              ToolHelper.getClassPathForTests().relativize(classFile).toString(),
-              new PathOrigin(jarPath));
+      String entryName = ZipUtils.zipEntryNameForClass(clazz);
+      builder.addFile(entryName, ToolHelper.getClassFileForTestClass(clazz));
+      Origin origin = new ArchiveEntryOrigin(entryName, new PathOrigin(jarPath));
       origins.add(origin);
     }
     builder.build();

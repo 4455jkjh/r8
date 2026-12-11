@@ -41,7 +41,7 @@ public class NonExitingMethodTestRunner extends DebugTestBase {
   }
 
   public DebugTestConfig cfConfig() {
-    return new CfDebugTestConfig(ToolHelper.getClassPathForTests());
+    return new CfDebugTestConfig(ToolHelper.getClassPathForTests(CLASS));
   }
 
   public DebugTestConfig d8Config() {

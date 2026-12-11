@@ -75,24 +75,20 @@ public class TraceReferencesArrayTypesTest extends TestBase {
   public void arrayTypes() throws Throwable {
     Path dir = temp.newFolder().toPath();
     Path targetJar =
-        ZipBuilder.builder(dir.resolve("target.jar"))
-            .addFilesRelative(
-                ToolHelper.getClassPathForTests(),
-                ToolHelper.getClassFileForTestClass(Target.class),
-                ToolHelper.getClassFileForTestClass(TargetFieldType.class),
-                ToolHelper.getClassFileForTestClass(TargetArgType.class),
-                ToolHelper.getClassFileForTestClass(TargetReturnType.class),
-                ToolHelper.getClassFileForTestClass(TargetInstantiatedType.class),
-                ToolHelper.getClassFileForTestClass(TargetInstanceOfType.class),
-                ToolHelper.getClassFileForTestClass(TargetCheckCastType.class),
-                ToolHelper.getClassFileForTestClass(TargetArrayCloneType.class),
-                ToolHelper.getClassFileForTestClass(TargetArrayCloneType2.class))
+        ToolHelper.addTestClassesToZip(
+                ZipBuilder.builder(dir.resolve("target.jar")),
+                Target.class,
+                TargetFieldType.class,
+                TargetArgType.class,
+                TargetReturnType.class,
+                TargetInstantiatedType.class,
+                TargetInstanceOfType.class,
+                TargetCheckCastType.class,
+                TargetArrayCloneType.class,
+                TargetArrayCloneType2.class)
             .build();
     Path sourceJar =
-        ZipBuilder.builder(dir.resolve("source.jar"))
-            .addFilesRelative(
-                ToolHelper.getClassPathForTests(),
-                ToolHelper.getClassFileForTestClass(Source.class))
+        ToolHelper.addTestClassesToZip(ZipBuilder.builder(dir.resolve("source.jar")), Source.class)
             .build();
     MissingReferencesConsumer consumer = new MissingReferencesConsumer();
     testForTraceReferences()

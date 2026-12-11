@@ -87,10 +87,7 @@ public class TurkishLocaleZipFileInputTest extends TestBase {
   private Path buildZipWithUpperCaseExtension(Path dir) throws Exception {
     // Compiler will to check String.toLowerCase() of file extensions.
     Path jar = dir.resolve("test.ZIP");
-    ZipBuilder.builder(jar)
-        .addFilesRelative(
-            ToolHelper.getClassPathForTests(), ToolHelper.getClassFileForTestClass(TestClass.class))
-        .build();
+    ToolHelper.addTestClassesToZip(ZipBuilder.builder(jar), TestClass.class).build();
     return jar;
   }
 
