@@ -241,11 +241,13 @@ public class FileWriter {
         layout.setDebugInfosOffset(dest.align(1));
         Set<DexDebugInfoForWriting> seen =
             new HashSet<>(mixedSectionOffsets.getDebugInfos().size());
+        DebugBytecodeWriter debugBytecodeWriter = new DebugBytecodeWriter(dest, mapping);
         for (ProgramMethod method : codes) {
           DexWritableCode code = method.getDefinition().getCode().asDexWritableCode();
           DexDebugInfoForWriting info = code.getDebugInfoForWriting();
           if (info != null && seen.add(info)) {
-            writeDebugItem(code, info);
+            mixedSectionOffsets.setOffsetFor(info, dest.position());
+            info.write(debugBytecodeWriter, mapping, graphLens, code.getCodeLens(appView));
           }
         }
       }
@@ -597,12 +599,6 @@ public class FileWriter {
         clazz.hasMethodsOrFields() ? mixedSectionOffsets.getOffsetFor(clazz) : Constants.NO_OFFSET);
     dest.putInt(
         mixedSectionOffsets.getOffsetFor(mixedSectionOffsets.getStaticFieldValuesForClass(clazz)));
-  }
-
-  private void writeDebugItem(DexWritableCode code, DexDebugInfoForWriting debugInfo) {
-    GraphLens codeLens = code.getCodeLens(appView);
-    mixedSectionOffsets.setOffsetFor(debugInfo, dest.position());
-    dest.putBytes(new DebugBytecodeWriter(debugInfo, mapping, graphLens, codeLens).generate());
   }
 
   private int writeCodeItem(ProgramMethod method, DexWritableCode code) {
