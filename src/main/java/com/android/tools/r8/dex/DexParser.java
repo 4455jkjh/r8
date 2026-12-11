@@ -39,10 +39,6 @@ import com.android.tools.r8.graph.DexField;
 import com.android.tools.r8.graph.DexItem;
 import com.android.tools.r8.graph.DexItemFactory;
 import com.android.tools.r8.graph.DexMember;
-import com.android.tools.r8.graph.DexMemberAnnotation;
-import com.android.tools.r8.graph.DexMemberAnnotation.DexFieldAnnotation;
-import com.android.tools.r8.graph.DexMemberAnnotation.DexMethodAnnotation;
-import com.android.tools.r8.graph.DexMemberAnnotation.DexParameterAnnotation;
 import com.android.tools.r8.graph.DexMethod;
 import com.android.tools.r8.graph.DexMethodHandle;
 import com.android.tools.r8.graph.DexMethodHandle.MethodHandleType;
@@ -455,46 +451,20 @@ public class DexParser<T extends DexClass> {
     return (DexEncodedArray) cacheAt(offset, this::parseEncodedArray);
   }
 
-  private DexFieldAnnotation[] parseFieldAnnotations(int size) {
+  private IndexedAnnotations<DexAnnotationSet> parseMemberAnnotations(int size) {
     if (size == 0) {
       return null;
     }
-    int[] fieldIndices = new int[size];
-    int[] annotationOffsets = new int[size];
+    int pos = dexReader.position();
+    int[] memberIndices = new int[size];
+    DexAnnotationSet[] annotations = new DexAnnotationSet[size];
     for (int i = 0; i < size; i++) {
-      fieldIndices[i] = dexReader.getUint();
-      annotationOffsets[i] = dexReader.getUint();
+      memberIndices[i] = dexReader.getUint(pos);
+      annotations[i] = annotationSetAt(dexReader.getUint(pos + 4));
+      pos += 8;
     }
-    int saved = dexReader.position();
-    DexFieldAnnotation[] result = new DexFieldAnnotation[size];
-    for (int i = 0; i < size; i++) {
-      DexField field = indexedItems.getField(fieldIndices[i]);
-      DexAnnotationSet annotation = annotationSetAt(annotationOffsets[i]);
-      result[i] = new DexFieldAnnotation(field, annotation);
-    }
-    dexReader.position(saved);
-    return result;
-  }
-
-  private DexMethodAnnotation[] parseMethodAnnotations(int size) {
-    if (size == 0) {
-      return null;
-    }
-    int[] methodIndices = new int[size];
-    int[] annotationOffsets = new int[size];
-    for (int i = 0; i < size; i++) {
-      methodIndices[i] = dexReader.getUint();
-      annotationOffsets[i] = dexReader.getUint();
-    }
-    int saved = dexReader.position();
-    DexMethodAnnotation[] result = new DexMethodAnnotation[size];
-    for (int i = 0; i < size; i++) {
-      DexMethod method = indexedItems.getMethod(methodIndices[i]);
-      DexAnnotationSet annotation = annotationSetAt(annotationOffsets[i]);
-      result[i] = new DexMethodAnnotation(method, annotation);
-    }
-    dexReader.position(saved);
-    return result;
+    dexReader.position(pos);
+    return new IndexedAnnotations<>(memberIndices, annotations);
   }
 
   private ParameterAnnotationsList annotationSetRefListAt(int offset) {
@@ -514,28 +484,24 @@ public class DexParser<T extends DexClass> {
     return ParameterAnnotationsList.create(values);
   }
 
-  private DexParameterAnnotation[] parseParameterAnnotations(int size) {
+  private IndexedAnnotations<ParameterAnnotationsList> parseParameterAnnotations(int size) {
     if (size == 0) {
       return null;
     }
+    int pos = dexReader.position();
     int[] methodIndices = new int[size];
-    int[] annotationOffsets = new int[size];
+    ParameterAnnotationsList[] annotations = new ParameterAnnotationsList[size];
     for (int i = 0; i < size; i++) {
-      methodIndices[i] = dexReader.getUint();
-      annotationOffsets[i] = dexReader.getUint();
+      int methodIndex = dexReader.getUint(pos);
+      methodIndices[i] = methodIndex;
+      DexMethod method = indexedItems.getMethod(methodIndex);
+      annotations[i] =
+          annotationSetRefListAt(dexReader.getUint(pos + 4))
+              .withParameterCount(method.proto.parameters.size());
+      pos += 8;
     }
-    int saved = dexReader.position();
-    DexParameterAnnotation[] result = new DexParameterAnnotation[size];
-    for (int i = 0; i < size; i++) {
-      DexMethod method = indexedItems.getMethod(methodIndices[i]);
-      result[i] =
-          new DexParameterAnnotation(
-              method,
-              annotationSetRefListAt(annotationOffsets[i])
-                  .withParameterCount(method.proto.parameters.size()));
-    }
-    dexReader.position(saved);
-    return result;
+    dexReader.position(pos);
+    return new IndexedAnnotations<>(methodIndices, annotations);
   }
 
   private <S> Object cacheAt(int offset, Supplier<S> function, Supplier<S> defaultValue) {
@@ -617,9 +583,10 @@ public class DexParser<T extends DexClass> {
     int fieldsSize = dexReader.getUint();
     int methodsSize = dexReader.getUint();
     int parametersSize = dexReader.getUint();
-    final DexFieldAnnotation[] fields = parseFieldAnnotations(fieldsSize);
-    final DexMethodAnnotation[] methods = parseMethodAnnotations(methodsSize);
-    final DexParameterAnnotation[] parameters = parseParameterAnnotations(parametersSize);
+    IndexedAnnotations<DexAnnotationSet> fields = parseMemberAnnotations(fieldsSize);
+    IndexedAnnotations<DexAnnotationSet> methods = parseMemberAnnotations(methodsSize);
+    IndexedAnnotations<ParameterAnnotationsList> parameters =
+        parseParameterAnnotations(parametersSize);
     return new AnnotationsDirectory(
         annotationSetAt(classAnnotationsOff), fields, methods, parameters);
   }
@@ -759,41 +726,32 @@ public class DexParser<T extends DexClass> {
         : new EventBasedDebugInfo(start, parameters, events.toArray(DexDebugEvent.EMPTY_ARRAY));
   }
 
-  private static class MemberAnnotationIterator<R extends DexMember<?, R>, T extends DexItem> {
+  private static class IndexedAnnotations<T> {
+    final int[] indices;
+    final T[] annotations;
 
-    private int index = 0;
-    private final DexMemberAnnotation<R, T>[] annotations;
-    private final Supplier<T> emptyValue;
-
-    private MemberAnnotationIterator(
-        DexMemberAnnotation<R, T>[] annotations, Supplier<T> emptyValue) {
+    IndexedAnnotations(int[] indices, T[] annotations) {
+      this.indices = indices;
       this.annotations = annotations;
-      this.emptyValue = emptyValue;
     }
 
-    // Get the annotation set for an item. This method assumes that it is always called with
-    // an item that is higher in the sorting order than the last item.
-    T getNextFor(R item) {
-      // TODO(ager): We could use the indices from the file to make this search faster using
-      // compareTo instead of slowCompareTo. That would require us to assign indices during
-      // reading. Those indices should be cleared after reading to make sure that we resort
-      // everything correctly at the end.
-      while (index < annotations.length && annotations[index].item.compareTo(item) < 0) {
-        index++;
+    int advanceTo(int pos, int targetIndex) {
+      while (pos < indices.length && indices[pos] < targetIndex) {
+        pos++;
       }
-      if (index >= annotations.length || !annotations[index].item.equals(item)) {
-        return emptyValue.get();
-      }
-      return annotations[index].annotations;
+      return pos;
+    }
+
+    T getIfMatches(int pos, int targetIndex, T defaultValue) {
+      return pos < indices.length && indices[pos] == targetIndex ? annotations[pos] : defaultValue;
     }
   }
 
   private DexEncodedField[] readFields(
-      int size, DexFieldAnnotation[] annotations, DexValue[] staticValues) {
+      int size, IndexedAnnotations<DexAnnotationSet> annotations, DexValue[] staticValues) {
     DexEncodedField[] fields = new DexEncodedField[size];
     int fieldIndex = 0;
-    MemberAnnotationIterator<DexField, DexAnnotationSet> annotationIterator =
-        new MemberAnnotationIterator<>(annotations, DexAnnotationSet::empty);
+    int annPos = 0;
     for (int i = 0; i < size; i++) {
       fieldIndex += dexReader.getUleb128();
       DexField field = indexedItems.getField(fieldIndex);
@@ -804,7 +762,11 @@ public class DexParser<T extends DexClass> {
           staticValue = staticValues[i];
         }
       }
-      DexAnnotationSet fieldAnnotations = annotationIterator.getNextFor(field);
+      DexAnnotationSet fieldAnnotations = DexAnnotationSet.empty();
+      if (annotations != null) {
+        annPos = annotations.advanceTo(annPos, fieldIndex);
+        fieldAnnotations = annotations.getIfMatches(annPos, fieldIndex, fieldAnnotations);
+      }
       FieldTypeSignature fieldTypeSignature = FieldTypeSignature.noSignature();
       if (!options.passthroughDexCode) {
         String fieldSignature = DexAnnotation.getSignature(fieldAnnotations, dexItemFactory);
@@ -830,15 +792,13 @@ public class DexParser<T extends DexClass> {
 
   private DexEncodedMethod[] readMethods(
       int size,
-      DexMethodAnnotation[] annotations,
-      DexParameterAnnotation[] parameters,
+      IndexedAnnotations<DexAnnotationSet> annotations,
+      IndexedAnnotations<ParameterAnnotationsList> parameters,
       boolean skipCodes) {
     DexEncodedMethod[] methods = new DexEncodedMethod[size];
     int methodIndex = 0;
-    MemberAnnotationIterator<DexMethod, DexAnnotationSet> annotationIterator =
-        new MemberAnnotationIterator<>(annotations, DexAnnotationSet::empty);
-    MemberAnnotationIterator<DexMethod, ParameterAnnotationsList> parameterAnnotationsIterator =
-        new MemberAnnotationIterator<>(parameters, ParameterAnnotationsList::empty);
+    int annPos = 0;
+    int paramPos = 0;
     for (int i = 0; i < size; i++) {
       methodIndex += dexReader.getUleb128();
       MethodAccessFlags accessFlags = MethodAccessFlags.fromDexAccessFlags(dexReader.getUleb128());
@@ -849,7 +809,16 @@ public class DexParser<T extends DexClass> {
       }
       DexMethod method = indexedItems.getMethod(methodIndex);
       accessFlags.setConstructor(method, dexItemFactory);
-      DexAnnotationSet methodAnnotations = annotationIterator.getNextFor(method);
+      DexAnnotationSet methodAnnotations = DexAnnotationSet.empty();
+      if (annotations != null) {
+        annPos = annotations.advanceTo(annPos, methodIndex);
+        methodAnnotations = annotations.getIfMatches(annPos, methodIndex, methodAnnotations);
+      }
+      ParameterAnnotationsList paramAnnotations = ParameterAnnotationsList.empty();
+      if (parameters != null) {
+        paramPos = parameters.advanceTo(paramPos, methodIndex);
+        paramAnnotations = parameters.getIfMatches(paramPos, methodIndex, paramAnnotations);
+      }
       MethodTypeSignature methodTypeSignature = MethodTypeSignature.noSignature();
       if (!options.passthroughDexCode) {
         String methodSignature = DexAnnotation.getSignature(methodAnnotations, dexItemFactory);
@@ -870,7 +839,7 @@ public class DexParser<T extends DexClass> {
               .setAccessFlags(accessFlags)
               .setGenericSignature(methodTypeSignature)
               .setAnnotations(methodAnnotations)
-              .setParameterAnnotations(parameterAnnotationsIterator.getNextFor(method))
+              .setParameterAnnotations(paramAnnotations)
               .setCode(code)
               .disableAndroidApiLevelCheck()
               .build();
@@ -1527,34 +1496,23 @@ public class DexParser<T extends DexClass> {
 
   private static class AnnotationsDirectory {
 
-    private static final DexParameterAnnotation[] NO_PARAMETER_ANNOTATIONS =
-        new DexParameterAnnotation[0];
-
-    private static final DexFieldAnnotation[] NO_FIELD_ANNOTATIONS = new DexFieldAnnotation[0];
-
-    private static final DexMethodAnnotation[] NO_METHOD_ANNOTATIONS = new DexMethodAnnotation[0];
-
     private static final AnnotationsDirectory THE_EMPTY_ANNOTATIONS_DIRECTORY =
-        new AnnotationsDirectory(
-            DexAnnotationSet.empty(),
-            NO_FIELD_ANNOTATIONS,
-            new DexMethodAnnotation[0],
-            NO_PARAMETER_ANNOTATIONS);
+        new AnnotationsDirectory(DexAnnotationSet.empty(), null, null, null);
 
     final DexAnnotationSet clazz;
-    final DexFieldAnnotation[] fields;
-    final DexMethodAnnotation[] methods;
-    final DexParameterAnnotation[] parameters;
+    final IndexedAnnotations<DexAnnotationSet> fields;
+    final IndexedAnnotations<DexAnnotationSet> methods;
+    final IndexedAnnotations<ParameterAnnotationsList> parameters;
 
     AnnotationsDirectory(
         DexAnnotationSet clazz,
-        DexFieldAnnotation[] fields,
-        DexMethodAnnotation[] methods,
-        DexParameterAnnotation[] parameters) {
+        IndexedAnnotations<DexAnnotationSet> fields,
+        IndexedAnnotations<DexAnnotationSet> methods,
+        IndexedAnnotations<ParameterAnnotationsList> parameters) {
       this.clazz = clazz == null ? DexAnnotationSet.empty() : clazz;
-      this.fields = fields == null ? NO_FIELD_ANNOTATIONS : fields;
-      this.methods = methods == null ? NO_METHOD_ANNOTATIONS : methods;
-      this.parameters = parameters == null ? NO_PARAMETER_ANNOTATIONS : parameters;
+      this.fields = fields;
+      this.methods = methods;
+      this.parameters = parameters;
     }
 
     static AnnotationsDirectory empty() {

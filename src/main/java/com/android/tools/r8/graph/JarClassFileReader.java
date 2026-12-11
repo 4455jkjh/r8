@@ -666,14 +666,15 @@ public class JarClassFileReader<T extends DexClass> {
     if (annotations == null || annotations.isEmpty()) {
       return DexAnnotationSet.empty();
     }
+    DexAnnotation[] array = annotations.toArray(DexAnnotation.EMPTY_ARRAY);
     if (options.isGeneratingDex()) {
-      DexType dupType = DexAnnotationSet.findDuplicateEntryType(annotations);
+      DexType dupType = DexAnnotationSet.findDuplicateEntryType(array);
       if (dupType != null) {
         throw new CompilationError(
             "Multiple annotations of type `" + dupType.toSourceString() + "`");
       }
     }
-    return DexAnnotationSet.create(annotations.toArray(DexAnnotation.EMPTY_ARRAY));
+    return DexAnnotationSet.create(array);
   }
 
   private static class CreateFieldVisitor extends FieldVisitor {
