@@ -148,7 +148,7 @@ public class PrimaryR8IRConverter extends IRConverter {
       libraryMethodOverrideAnalysis.finish();
     }
 
-    if (!options.debug) {
+    if (options.isOptimizing()) {
       new TrivialFieldAccessReprocessor(appView.withLiveness(), postMethodProcessorBuilder)
           .run(executorService, feedback, timing);
     }
@@ -159,8 +159,10 @@ public class PrimaryR8IRConverter extends IRConverter {
 
     GraphLens graphLensForSecondaryOptimizationPass = appView.graphLens();
 
-    MethodResolutionOptimizationInfoAnalysis.run(
-        appView, executorService, postMethodProcessorBuilder);
+    if (options.isOptimizing()) {
+      MethodResolutionOptimizationInfoAnalysis.run(
+          appView, executorService, postMethodProcessorBuilder);
+    }
 
     {
       timing.begin("IR conversion phase 2");

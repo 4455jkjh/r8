@@ -61,6 +61,10 @@ public class ProtoNormalizer {
   }
 
   public void run(ExecutorService executorService, Timing timing) throws ExecutionException {
+    // Parameter reordering requires both optimization and shrinking (see isUnoptimizable).
+    if (!options.isOptimizing() || !options.isShrinking()) {
+      return;
+    }
     timing.begin("Proto normalization");
     GlobalReservationState globalReservationState = computeGlobalReservationState(executorService);
 
