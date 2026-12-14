@@ -40,6 +40,15 @@ public class SwitchCaseEliminator {
         && switchCasesToBeRemoved.size() == theSwitch.numberOfKeys();
   }
 
+  private boolean hasSingleLiveSwitchCaseAndDeadFallthrough() {
+    if (isFallthroughLive()) {
+      return false;
+    }
+    int numberOfRemovedSwitchCases =
+        switchCasesToBeRemoved != null ? switchCasesToBeRemoved.size() : 0;
+    return numberOfRemovedSwitchCases == theSwitch.numberOfKeys() - 1;
+  }
+
   boolean canBeOptimized() {
     assert switchCasesToBeRemoved == null || !switchCasesToBeRemoved.isEmpty();
     return switchCasesToBeRemoved != null || hasAlwaysHitCase() || !isFallthroughLive();
@@ -95,7 +104,9 @@ public class SwitchCaseEliminator {
     if (canBeOptimized()) {
       int originalNumberOfSuccessors = block.getSuccessors().size();
       IntList removedSuccessorIndices = unlinkDeadSuccessors();
-      if (hasAlwaysHitCase() || allSwitchCasesMarkedForRemoval()) {
+      if (hasAlwaysHitCase()
+          || allSwitchCasesMarkedForRemoval()
+          || hasSingleLiveSwitchCaseAndDeadFallthrough()) {
         // Replace switch with a simple goto.
         replaceSwitchByGoto();
       } else {
