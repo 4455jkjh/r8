@@ -2702,9 +2702,10 @@ public class InternalOptions implements GlobalKeepInfoConfiguration {
     public boolean invertConditionals = false;
     public boolean placeExceptionalBlocksLast = false;
     public boolean forceJumboStringProcessing = false;
+    // TODO(b/559469137): Remove this flag after landing in all release channels.
     public boolean enableShareDebugInfoForDifferentParameterSizes =
         SystemPropertyUtils.parseSystemPropertyOrDefault(
-            "com.android.tools.r8.enableShareDebugInfoForDifferentParameterSizes", false);
+            "com.android.tools.r8.enableShareDebugInfoForDifferentParameterSizes", true);
 
     public boolean enableShareDebugInfoForDifferentParameterSizes(InternalOptions options) {
       return enableShareDebugInfoForDifferentParameterSizes
