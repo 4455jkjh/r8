@@ -729,7 +729,7 @@ public class DescriptorUtils {
     int start = 0;
     int end = string.length();
     if (string.charAt(0) == '<') {
-      if (string.charAt(end - 1) == '>') {
+      if (end > 2 && string.charAt(end - 1) == '>') {
         start = 1;
         --end;
       } else {
@@ -757,7 +757,8 @@ public class DescriptorUtils {
     if (descriptor.isEmpty() || descriptor.charAt(0) != '[') {
       return false;
     }
-    return isValidDescriptor(toBaseDescriptor(descriptor));
+    String baseDescriptor = toBaseDescriptor(descriptor);
+    return isValidClassDescriptor(baseDescriptor) || isPrimitiveDescriptor(baseDescriptor);
   }
 
   public static boolean isValidClassDescriptor(String string) {

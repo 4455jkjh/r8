@@ -59,30 +59,39 @@ public class FieldReferenceUtils {
     return COMPARATOR;
   }
 
-  public static FieldReference parseSmaliString(String classAndFieldDescriptor) {
+  public static FieldReference parseSmaliDescriptor(String classAndFieldDescriptor) {
     int arrowStartIndex = classAndFieldDescriptor.indexOf("->");
     if (arrowStartIndex >= 0) {
-      return parseSmaliString(classAndFieldDescriptor, arrowStartIndex);
+      return parseSmaliDescriptor(classAndFieldDescriptor, arrowStartIndex);
     }
     return null;
   }
 
-  public static FieldReference parseSmaliString(
+  public static FieldReference parseSmaliDescriptor(
       String classAndFieldDescriptor, int arrowStartIndex) {
+    if (arrowStartIndex < 3 || arrowStartIndex + 2 >= classAndFieldDescriptor.length()) {
+      return null;
+    }
+    assert classAndFieldDescriptor.startsWith("->", arrowStartIndex);
     String classDescriptor = classAndFieldDescriptor.substring(0, arrowStartIndex);
     ClassReference fieldHolder = ClassReferenceUtils.parseClassDescriptor(classDescriptor);
     if (fieldHolder == null) {
       return null;
     }
     int fieldNameStartIndex = arrowStartIndex + 2;
-    String fieldNameAndType = classAndFieldDescriptor.substring(fieldNameStartIndex);
-    int fieldNameEndIndex = fieldNameAndType.indexOf(':');
-    if (fieldNameEndIndex <= 0) {
+    int colonIndex = classAndFieldDescriptor.indexOf(':', fieldNameStartIndex);
+    if (colonIndex <= fieldNameStartIndex) {
       return null;
     }
-    String fieldName = fieldNameAndType.substring(0, fieldNameEndIndex);
-    String fieldTypeDescriptor = fieldNameAndType.substring(fieldNameEndIndex + 1);
-    TypeReference fieldType = Reference.returnTypeFromDescriptor(fieldTypeDescriptor);
+    String fieldName = classAndFieldDescriptor.substring(fieldNameStartIndex, colonIndex);
+    if (!DescriptorUtils.isValidFieldName(fieldName)) {
+      return null;
+    }
+    TypeReference fieldType =
+        TypeReferenceUtils.parseTypeDescriptor(classAndFieldDescriptor, colonIndex + 1);
+    if (fieldType == null) {
+      return null;
+    }
     return Reference.field(fieldHolder, fieldName, fieldType);
   }
 

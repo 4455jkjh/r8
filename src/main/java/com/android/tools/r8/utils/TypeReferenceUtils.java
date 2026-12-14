@@ -10,6 +10,7 @@ import com.android.tools.r8.graph.DexType;
 import com.android.tools.r8.references.ArrayReference;
 import com.android.tools.r8.references.ClassReference;
 import com.android.tools.r8.references.PrimitiveReference;
+import com.android.tools.r8.references.Reference;
 import com.android.tools.r8.references.TypeReference;
 import com.android.tools.r8.utils.internal.exceptions.Unreachable;
 import java.util.Comparator;
@@ -39,6 +40,53 @@ public class TypeReferenceUtils {
 
   public static TypeReference getVoidType() {
     return null;
+  }
+
+  public static TypeReference parseTypeDescriptor(String descriptor) {
+    return parseTypeDescriptor(descriptor, 0);
+  }
+
+  public static TypeReference parseTypeDescriptor(String descriptor, int startIndex) {
+    TypeReference typeReference = parseTypeDescriptorPrefix(descriptor, startIndex);
+    return typeReference != null
+            && startIndex + typeReference.getDescriptor().length() == descriptor.length()
+        ? typeReference
+        : null;
+  }
+
+  public static TypeReference parseTypeDescriptorPrefix(String descriptor, int startIndex) {
+    assert startIndex >= 0;
+    int length = descriptor.length();
+    int index = startIndex;
+    if (index >= length) {
+      return null;
+    }
+    int dimensions = 0;
+    while (index < length && descriptor.charAt(index) == '[') {
+      dimensions++;
+      index++;
+    }
+    if (dimensions > 255 || index >= length) {
+      return null;
+    }
+    char c = descriptor.charAt(index);
+    TypeReference baseType;
+    if (c == 'L') {
+      int semicolonIndex = descriptor.indexOf(';', index + 1);
+      if (semicolonIndex < 0) {
+        return null;
+      }
+      baseType =
+          ClassReferenceUtils.parseClassDescriptor(descriptor.substring(index, semicolonIndex + 1));
+      if (baseType == null) {
+        return null;
+      }
+    } else if (DescriptorUtils.isPrimitiveType(c)) {
+      baseType = Reference.primitiveFromDescriptor(Character.toString(c));
+    } else {
+      return null;
+    }
+    return dimensions > 0 ? Reference.array(baseType, dimensions) : baseType;
   }
 
   public static DexProto toDexProto(

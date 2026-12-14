@@ -194,12 +194,12 @@ public class Disassemble {
               "--field",
               "<descriptor>",
               "Only disassemble the given field (e.g., Lcom/example/Class;->field:I).",
-              (b, arg) -> b.addFieldReference(FieldReferenceUtils.parseSmaliString(arg)))
+              (b, arg) -> b.addFieldReference(FieldReferenceUtils.parseSmaliDescriptor(arg)))
           .option1(
               "--method",
               "<descriptor>",
               "Only disassemble the given method (e.g., Lcom/example/Class;->method()V).",
-              (b, arg) -> b.addMethodReference(MethodReferenceUtils.parseSmaliString(arg)))
+              (b, arg) -> b.addMethodReference(MethodReferenceUtils.parseSmaliDescriptor(arg)))
           .apply(CliParserUtils.addVersionOption(b -> b.setPrintVersion(true)))
           .apply(CliParserUtils.addHelpOption(b -> b.setPrintHelp(true)))
           .positional((b, arg) -> b.addProgramFiles(Paths.get(arg)));

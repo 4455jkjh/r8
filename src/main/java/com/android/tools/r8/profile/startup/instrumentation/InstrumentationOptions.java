@@ -75,7 +75,7 @@ public class InstrumentationOptions {
       String smaliStrings, DexItemFactory factory) {
     ImmutableSet.Builder<DexMethod> builder = ImmutableSet.builder();
     for (String smaliString : Splitter.on(':').split(smaliStrings)) {
-      MethodReference methodReference = MethodReferenceUtils.parseSmaliString(smaliString);
+      MethodReference methodReference = MethodReferenceUtils.parseSmaliDescriptor(smaliString);
       if (methodReference == null) {
         throw new IllegalArgumentException(smaliString);
       }

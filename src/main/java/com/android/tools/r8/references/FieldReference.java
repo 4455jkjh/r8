@@ -66,6 +66,14 @@ public final class FieldReference {
     return getHolderClass() + getFieldName() + ":" + getFieldType().getDescriptor();
   }
 
+  public String toSmaliDescriptor() {
+    return getHolderClass().getDescriptor()
+        + "->"
+        + getFieldName()
+        + ":"
+        + getFieldType().getDescriptor();
+  }
+
   public String toSourceString() {
     return getFieldType().getTypeName()
         + " "

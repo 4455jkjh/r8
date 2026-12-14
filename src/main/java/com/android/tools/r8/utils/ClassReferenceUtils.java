@@ -38,7 +38,7 @@ public class ClassReferenceUtils {
   }
 
   public static ClassReference parseClassDescriptor(String classDescriptor) {
-    if (DescriptorUtils.isClassDescriptor(classDescriptor)) {
+    if (DescriptorUtils.isValidClassDescriptor(classDescriptor)) {
       return Reference.classFromDescriptor(classDescriptor);
     } else {
       return null;

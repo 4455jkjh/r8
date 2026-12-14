@@ -155,20 +155,8 @@ public class HumanReadableArtProfileParser {
     String descriptor =
         inlineCacheStartIndex >= 0 ? rule.substring(0, inlineCacheStartIndex) : rule;
     MethodReference methodReference =
-        MethodReferenceUtils.parseSmaliString(descriptor, arrowStartIndex);
+        MethodReferenceUtils.parseSmaliDescriptor(descriptor, arrowStartIndex);
     if (methodReference == null) {
-      return false;
-    }
-    if (!DescriptorUtils.isValidClassDescriptor(methodReference.getHolderClass().getDescriptor())) {
-      return false;
-    }
-    for (TypeReference formalType : methodReference.getFormalTypes()) {
-      if (!DescriptorUtils.isValidDescriptor(formalType.getDescriptor())) {
-        return false;
-      }
-    }
-    if (methodReference.getReturnType() != null
-        && !DescriptorUtils.isValidDescriptor(methodReference.getReturnType().getDescriptor())) {
       return false;
     }
     ArtProfileInlineCacheData inlineCacheData =

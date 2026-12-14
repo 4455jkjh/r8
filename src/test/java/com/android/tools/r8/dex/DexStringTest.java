@@ -256,6 +256,7 @@ public class DexStringTest extends TestBase {
     checkValidFieldName(factory, "init>", false);
     checkValidFieldName(factory, "<", false);
     checkValidFieldName(factory, ">", false);
+    checkValidFieldName(factory, "<>", false);
     checkValidFieldName(factory, "<custom>a", false);
     checkValidFieldName(factory, "a<custom>", false);
     checkValidFieldName(factory, "<<custom>>", false);
