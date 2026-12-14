@@ -71,7 +71,7 @@ public class LambdaInstructionDesugaring implements CfInstructionDesugaring {
     for (CfInstruction instruction : code.getInstructions()) {
       if (instruction.isInvokeSpecial()) {
         DexMethod target = instruction.asInvoke().getMethod();
-        if (target.getName().startsWith(appView.dexItemFactory().javacLambdaMethodPrefix)) {
+        if (LambdaDescriptor.isLambdaImplMethodName(target.getName(), appView.dexItemFactory())) {
           directTargetedLambdaImplementationMethods.add(target);
         }
       }
