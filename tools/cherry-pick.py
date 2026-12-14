@@ -212,7 +212,9 @@ def promote_dev(args):
 
     with utils.TempDir() as temp:
         print("Performing promote dev in %s" % temp)
-        subprocess.check_call(['git', 'clone', utils.REPO_SOURCE, temp])
+        subprocess.check_call(
+            ['git', 'clone',
+             utils.get_origin_remote_url(), temp])
         with utils.ChangedWorkingDirectory(temp):
             local_branch_name = 'promote-dev-%s' % branch
             subprocess.run(
@@ -262,7 +264,9 @@ def main():
         if not args.current_checkout:
             with utils.TempDir() as temp:
                 print("Performing cherry-picking in %s" % temp)
-                subprocess.check_call(['git', 'clone', utils.REPO_SOURCE, temp])
+                subprocess.check_call(
+                    ['git', 'clone',
+                     utils.get_origin_remote_url(), temp])
                 with utils.ChangedWorkingDirectory(temp):
                     run(args, branch)
         else:
