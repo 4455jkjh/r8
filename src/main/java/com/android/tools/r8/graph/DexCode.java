@@ -331,17 +331,18 @@ public class DexCode extends Code
         SyntheticPosition.builder().setLine(0).setMethod(caller).setIsD8R8Synthesized(true).build();
     EventBasedDebugInfo eventBasedInfo = DexDebugInfo.convertToEventBased(this, factory, callee);
     if (eventBasedInfo == null) {
+      if (isCalleeD8R8Synthesized) {
+        return null;
+      }
       // If the method has no debug info we generate a preamble position to denote the inlining.
       // This is consistent with the building IR for inlining which will always ensure the method
       // has a position.
       Position preamblePosition =
-          isCalleeD8R8Synthesized
-              ? callerPosition
-              : SyntheticPosition.builder()
-                  .setMethod(callee)
-                  .setCallerPosition(callerPosition)
-                  .setLine(0)
-                  .build();
+          SyntheticPosition.builder()
+              .setMethod(callee)
+              .setCallerPosition(callerPosition)
+              .setLine(0)
+              .build();
       return new EventBasedDebugInfo(
           0,
           new DexString[callee.getArity()],

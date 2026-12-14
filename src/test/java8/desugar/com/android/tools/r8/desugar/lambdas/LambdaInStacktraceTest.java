@@ -9,6 +9,7 @@ import static org.junit.Assume.assumeTrue;
 import com.android.tools.r8.TestBase;
 import com.android.tools.r8.TestParameters;
 import com.android.tools.r8.TestParametersCollection;
+import com.android.tools.r8.ToolHelper.DexVm.Version;
 import com.android.tools.r8.utils.internal.StringUtils;
 import java.util.ArrayList;
 import java.util.List;
@@ -42,7 +43,19 @@ public class LambdaInStacktraceTest extends TestBase {
           "call(D8$$SyntheticClass)",
           "main(" + fileName + ")");
 
+  static final String EXPECTED_D8_ANDROID_O =
+      StringUtils.lines(
+          "getStacktraceWithFileNames(" + fileName + ")",
+          "lambda$main$0(" + fileName + ")",
+          "call(NULL)",
+          "main(" + fileName + ")",
+          "getStacktraceWithFileNames(" + fileName + ")",
+          "lambda$main$1(" + fileName + ")",
+          "call(NULL)",
+          "main(" + fileName + ")");
+
   private final TestParameters parameters;
+  private final boolean hasNullFileNameOnEmptyDebugInfo;
   private final boolean isDalvik;
 
   @Parameterized.Parameters(name = "{0}")
@@ -57,6 +70,10 @@ public class LambdaInStacktraceTest extends TestBase {
   public LambdaInStacktraceTest(TestParameters parameters) {
     this.parameters = parameters;
     isDalvik = parameters.isDexRuntime() && parameters.getDexRuntimeVersion().isDalvik();
+    hasNullFileNameOnEmptyDebugInfo =
+        parameters.isDexRuntime()
+            && parameters.getDexRuntimeVersion().isNewerThanOrEqual(Version.V8_1_0)
+            && parameters.getDexRuntimeVersion().isOlderThan(Version.V17_0_0);
   }
 
   @Test
@@ -75,7 +92,8 @@ public class LambdaInStacktraceTest extends TestBase {
         .addInnerClasses(LambdaInStacktraceTest.class)
         .setMinApi(parameters)
         .run(parameters.getRuntime(), TestRunner.class, Boolean.toString(isDalvik))
-        .assertSuccessWithOutput(EXPECTED_D8);
+        .assertSuccessWithOutput(
+            hasNullFileNameOnEmptyDebugInfo ? EXPECTED_D8_ANDROID_O : EXPECTED_D8);
   }
 
   @Test
