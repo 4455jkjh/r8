@@ -95,6 +95,7 @@ class ClassMerger {
     this.verticallyMergedClassesBuilder = verticallyMergedClassesBuilder;
     this.source = group.getSource();
     this.target = group.getTarget();
+    this.lensBuilder.recordSourceFileForMergedClass(this.source);
   }
 
   public void setup() {

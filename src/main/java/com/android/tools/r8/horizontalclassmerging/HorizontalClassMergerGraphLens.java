@@ -78,7 +78,8 @@ public class HorizontalClassMergerGraphLens extends ClassMergerGraphLens {
         fieldMap,
         methodMap.getForwardMap(),
         mergedClasses.getBidirectionalMap(),
-        newMethodSignatures);
+        newMethodSignatures,
+        Collections.emptyMap());
     this.methodExtraParameters = methodExtraParameters;
     this.methodArgumentPermutations = methodArgumentPermutations;
     this.mergedClasses = mergedClasses;
