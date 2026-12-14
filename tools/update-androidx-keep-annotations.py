@@ -30,7 +30,8 @@ def parse_options():
 def main():
     args = parse_options()
 
-    source_dir = os.path.join(utils.REPO_ROOT, 'src', 'keepanno', 'java',
+    source_dir = os.path.join(utils.REPO_ROOT, 'src',
+                              'keepanno_annotations_androidx', 'kotlin',
                               'androidx', 'annotation', 'keep')
     dest_dir = os.path.join(args.androidx, 'frameworks', 'support',
                             'annotation', 'keep', 'keep', 'src', 'commonMain',

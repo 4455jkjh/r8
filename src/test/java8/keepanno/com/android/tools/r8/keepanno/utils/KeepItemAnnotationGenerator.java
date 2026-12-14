@@ -3400,11 +3400,11 @@ public class KeepItemAnnotationGenerator {
     }
 
     public static Path source(ClassReference clazz) {
-      Path keepAnnoSourcePath = Paths.get("src", "keepanno", "java");
       if (clazz.getBinaryName().startsWith("androidx/")) {
-        return keepAnnoSourcePath.resolve(clazz.getBinaryName() + ".kt");
+        return Paths.get("src", "keepanno_annotations_androidx", "kotlin")
+            .resolve(clazz.getBinaryName() + ".kt");
       } else {
-        return keepAnnoSourcePath.resolve(clazz.getBinaryName() + ".java");
+        return Paths.get("src", "keepanno", "java").resolve(clazz.getBinaryName() + ".java");
       }
     }
 

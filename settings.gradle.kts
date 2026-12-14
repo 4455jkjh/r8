@@ -51,6 +51,8 @@ includeProject(":keepradius_proto")
 
 includeProject(":keepanno")
 
+includeProject(":keepanno_annotations_androidx")
+
 includeProject(":libanalyzer")
 
 includeProject(":libanalyzer_proto")

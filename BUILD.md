@@ -34,6 +34,7 @@ plugin mechanics, read the respective build files.
   [`d8_r8/swissarmyknife/build.gradle.kts`](d8_r8/swissarmyknife/build.gradle.kts),
   [`d8_r8/dist/build.gradle.kts`](d8_r8/dist/build.gradle.kts),
   [`d8_r8/keepanno/build.gradle.kts`](d8_r8/keepanno/build.gradle.kts),
+  [`d8_r8/keepanno_annotations_androidx/build.gradle.kts`](d8_r8/keepanno_annotations_androidx/build.gradle.kts),
   [`d8_r8/library_desugar/build.gradle.kts`](d8_r8/library_desugar/build.gradle.kts)
 - **Test orchestration, `r8lib` test rewrite, coverage, and benchmarks:**
   [`d8_r8/test/build.gradle.kts`](d8_r8/test/build.gradle.kts)

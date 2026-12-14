@@ -62,7 +62,7 @@ tasks.register("checkOutputs") {
     ":threading_single_threaded:jar",
     ":keepanno:keepAnnoAnnotationsJar",
     ":keepanno:keepAnnoLegacyAnnotationsJar",
-    ":keepanno:keepAnnoAndroidXAnnotationsJar",
+    ":keepanno_annotations_androidx:jar",
     ":keepanno:keepAnnoAnnotationsDoc",
     ":test:packageSources",
     // Standalone tool and library desugaring outputs.

@@ -5,9 +5,8 @@
 import com.google.protobuf.gradle.proto
 
 plugins {
+  `java-library`
   id("r8-compiler-conventions")
-  // Kotlin version is fixed by create_local_maven_dependencies.py
-  id("org.jetbrains.kotlin.jvm")
   id("dependencies-plugin")
   id("com.google.protobuf")
 }
@@ -24,6 +23,8 @@ java {
 dependencies {
   apiExternal(libs.asm)
   implementationExternal(libs.guava)
+  // AnnotationPatternParser parses Kotlin @Retention via kotlin.annotation.AnnotationRetention.
+  implementationExternal(libs.kotlinStdLib)
   implementationExternal(libs.protobuf)
 }
 
@@ -44,13 +45,6 @@ tasks {
     include("com/android/tools/r8/keepanno/annotations/*")
     destinationDirectory.set(getRoot().resolveAll("build", "libs"))
     archiveFileName.set("keepanno-annotations-legacy.jar")
-  }
-
-  register<Jar>("keepAnnoAndroidXAnnotationsJar") {
-    from(sourceSets.main.get().output)
-    include("androidx/annotation/keep/*")
-    destinationDirectory.set(getRoot().resolveAll("build", "libs"))
-    archiveFileName.set("keepanno-annotations-androidx.jar")
   }
 
   register<Javadoc>("keepAnnoAnnotationsDoc") {
@@ -80,10 +74,7 @@ tasks {
     from(sourceSets.main.get().output)
     // TODO(b/428166503): Add license information.
     entryCompression = ZipEntryCompression.STORED
-    exclude("META-INF/*.kotlin_module")
-    exclude("**/*.kotlin_metadata")
     exclude("com/android/tools/r8/keepanno/annotations/**")
-    exclude("androidx/**")
     archiveFileName.set("keepanno-tools.jar")
   }
 }
@@ -96,8 +87,4 @@ configurations.consumable("keepannoToolsJar") { outgoing.artifact(tasks.named<Ja
 
 configurations.consumable("keepannoAnnotationsJar") {
   outgoing.artifact(tasks.named<Jar>("keepAnnoAnnotationsJar"))
-}
-
-configurations.consumable("keepannoAndroidXAnnotationsJar") {
-  outgoing.artifact(tasks.named<Jar>("keepAnnoAndroidXAnnotationsJar"))
 }

@@ -141,7 +141,9 @@ dependencies {
   )
   swissArmyKnifeScope(project(":swissarmyknife", "swissArmyKnifeJar"))
   keepAnnoToolsJarScope(project(":keepanno", "keepannoToolsJar"))
-  keepAnnoAndroidXAnnotationsJarScope(project(":keepanno", "keepannoAndroidXAnnotationsJar"))
+  keepAnnoAndroidXAnnotationsJarScope(
+    project(":keepanno_annotations_androidx", "keepannoAndroidXAnnotationsJar")
+  )
   undesugarerJarScope(project(":library_desugar_undesugarer", "undesugarerJar"))
   coverageExecScope(project(":tests_java_8", "jacocoExecElements"))
   coverageExecScope(project(":tests_java_11", "jacocoExecElements"))
