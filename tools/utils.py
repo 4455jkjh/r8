@@ -365,16 +365,40 @@ def stop_gradle():
         GRADLE_STOPPED = True
 
 
-def should_download(output_dir, tgz_file, sha1, success_file):
-    if (os.path.exists(output_dir) and os.path.exists(tgz_file) and
-            os.path.exists(success_file) and
-            os.path.getmtime(sha1) <= os.path.getmtime(success_file)):
+def read_sha1_file(sha1_file):
+    with open(sha1_file, 'r', encoding='utf-8') as f:
+        return f.read().strip()
+
+
+def _is_non_empty_dir(path):
+    if not os.path.isdir(path):
         return False
+    try:
+        with os.scandir(path) as entries:
+            return next(entries, None) is not None
+    except OSError:
+        return False
+
+
+def should_download(output_dir, tgz_file, sha1, success_file):
+    if (_is_non_empty_dir(output_dir) and os.path.isfile(tgz_file) and
+            os.path.isfile(sha1) and os.path.isfile(success_file)):
+        try:
+            expected_sha1 = read_sha1_file(sha1)
+            actual_sha1 = read_sha1_file(success_file)
+            if expected_sha1 and expected_sha1 == actual_sha1:
+                return False
+        except (OSError, UnicodeDecodeError):
+            pass
     return True
 
 
 def run_download(sha1, output_dir, success_file, internal, quiet=False):
-    if os.path.exists(success_file):
+    expected_sha1 = read_sha1_file(sha1)
+    if not expected_sha1:
+        raise Exception(f'Empty sha1 file: {sha1}')
+
+    if os.path.lexists(success_file):
         os.remove(success_file)
 
     if os.path.exists(output_dir):
@@ -395,8 +419,8 @@ def run_download(sha1, output_dir, success_file, internal, quiet=False):
     else:
         subprocess.check_call(cmd, stdout=subprocess.DEVNULL)
 
-    with open(success_file, 'w') as _:
-        pass
+    with open(success_file, 'w', encoding='utf-8') as f:
+        f.write(expected_sha1)
 
 
 def get_main_repo_root(worktree_root=None):
@@ -475,25 +499,26 @@ def try_link_download_from_main_repo(path, worktree_root=None):
     main_sha1_file = main_tar_gz_file + '.sha1'
     main_success_file = main_output_dir + '.success'
 
-    if not os.path.exists(main_sha1_file) or not os.path.exists(sha1_file):
+    if not os.path.isfile(main_sha1_file) or not os.path.isfile(sha1_file):
         return False
     if should_download(main_output_dir, main_tar_gz_file, main_sha1_file,
                        main_success_file):
         return False
-    if get_sha1(sha1_file) != get_sha1(main_sha1_file):
-        return False
 
     try:
-        if os.path.exists(success_file):
+        expected_sha1 = read_sha1_file(sha1_file)
+        if not expected_sha1 or expected_sha1 != read_sha1_file(main_sha1_file):
+            return False
+        if os.path.lexists(success_file):
             os.remove(success_file)
         if os.path.exists(output_dir):
             shutil.rmtree(output_dir)
-        if os.path.exists(tar_gz_file):
+        if os.path.lexists(tar_gz_file):
             os.remove(tar_gz_file)
         link_tree(main_output_dir, output_dir)
         link_or_copy(main_tar_gz_file, tar_gz_file)
-        with open(success_file, 'w') as _:
-            pass
+        with open(success_file, 'w', encoding='utf-8') as f:
+            f.write(expected_sha1)
         return True
     except Exception as e:
         warn(
@@ -868,12 +893,13 @@ def unpack_archive(filename):
 def ensure_sha1_archive(sha1_file, download_fn):
     dest = sha1_file[:-5]
     print('Ensuring %s' % dest)
-    with open(sha1_file, 'r') as input_sha:
-        sha1 = input_sha.readline().strip()
+    sha1 = read_sha1_file(sha1_file)
+    if not sha1:
+        raise Exception('Empty sha1 file: %s' % sha1_file)
     dest_dir = extract_dir(dest)
     if os.path.exists(dest) and get_sha1(dest) == sha1:
         print('sha1 matches, not downloading')
-        if os.path.exists(dest_dir):
+        if _is_non_empty_dir(dest_dir):
             print('destination directory exists, no extraction')
         else:
             unpack_archive(dest)

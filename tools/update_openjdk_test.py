@@ -646,16 +646,29 @@ class UpdateOpenJdkTest(unittest.TestCase):
             self.assertTrue(
                 update_openjdk.is_update_needed(outdated_local, target_same))
 
-            # Mark the local extraction fresh with .tar.gz and .success files ->
-            # falls back to reading its release file.
+            # Empty or mismatched .success files must still be treated as
+            # outdated even if their mtime is newer than the .sha1 file.
             tar_gz_path = os.path.join(jdk_dir, 'linux.tar.gz')
             success_path = os.path.join(jdk_dir, 'linux.success')
             with open(tar_gz_path, 'wb') as f:
                 f.write(b'')
-            with open(success_path, 'w') as f:
-                f.write('')
             sha1_mtime = os.path.getmtime(sha1_path)
-            os.utime(success_path, (sha1_mtime + 1, sha1_mtime + 1))
+            for stale_marker in ('', '000'):
+                with open(success_path, 'w') as f:
+                    f.write(stale_marker)
+                os.utime(success_path, (sha1_mtime + 1, sha1_mtime + 1))
+                with mock.patch.object(update_openjdk.defines,
+                                       'is_linux',
+                                       return_value=True):
+                    poisoned = update_openjdk.get_installed_jdk_info(
+                        spec, metadata, openjdk_dir=tmp, download_current=False)
+                self.assertEqual(poisoned.version_display,
+                                 'unknown (outdated local extraction)')
+
+            # Mark the local extraction fresh with matching SHA1 in .success ->
+            # falls back to reading its release file.
+            with open(success_path, 'w') as f:
+                f.write('999')
 
             with mock.patch.object(update_openjdk.defines,
                                    'is_linux',
