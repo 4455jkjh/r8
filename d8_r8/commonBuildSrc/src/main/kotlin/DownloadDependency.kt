@@ -7,6 +7,7 @@ import java.io.File
 import java.io.IOException
 import java.io.InputStreamReader
 import java.nio.charset.StandardCharsets
+import java.nio.file.Files
 import java.util.stream.Collectors
 import javax.inject.Inject
 import org.gradle.api.DefaultTask
@@ -38,12 +39,14 @@ public abstract class DownloadWorkAction : WorkAction<DownloadWorkParameters> {
     val outputDir = parameters.outputDir.asFile.get()
     val successFile = parameters.successFile.asFile.get()
     val root = parameters.rootDir.get()
-
-    if (successFile.exists()) {
-      successFile.delete()
+    val expectedSha1 = readSha1(sha1File)
+    if (expectedSha1.isEmpty()) {
+      throw IOException("Empty sha1 file: $sha1File")
     }
-    if (outputDir.exists()) {
-      outputDir.deleteRecursively()
+
+    Files.deleteIfExists(successFile.toPath())
+    if (outputDir.exists() && !outputDir.deleteRecursively()) {
+      throw IOException("Failed to delete stale output directory: $outputDir")
     }
 
     when (parameters.dependencyType.get()) {
@@ -54,7 +57,8 @@ public abstract class DownloadWorkAction : WorkAction<DownloadWorkParameters> {
         downloadFromX20(sha1File, root)
       }
     }
-    successFile.createNewFile()
+    successFile.parentFile?.mkdirs()
+    successFile.writeText(expectedSha1, StandardCharsets.UTF_8)
   }
 
   @Throws(IOException::class, InterruptedException::class)
@@ -135,19 +139,33 @@ public abstract class DownloadDependency : DefaultTask() {
   }
 }
 
+private fun readSha1(file: File): String = file.readText(StandardCharsets.UTF_8).trim()
+
+private fun isNonEmptyDirectory(dir: File): Boolean =
+  dir.isDirectory &&
+    try {
+      Files.list(dir.toPath()).use { it.findFirst().isPresent }
+    } catch (_: IOException) {
+      false
+    }
+
 private fun shouldExecute(
   outputDir: File,
   tarGzFile: File,
   sha1File: File,
   successFile: File,
 ): Boolean {
-  if (
-    outputDir.exists() &&
-      tarGzFile.exists() &&
-      successFile.exists() &&
-      sha1File.lastModified() <= successFile.lastModified()
-  ) {
-    return false
+  if (isNonEmptyDirectory(outputDir) && tarGzFile.isFile && successFile.isFile) {
+    val expectedSha1 = readSha1(sha1File)
+    val actualSha1 =
+      try {
+        readSha1(successFile)
+      } catch (_: IOException) {
+        return true
+      }
+    if (expectedSha1.isNotEmpty() && expectedSha1 == actualSha1) {
+      return false
+    }
   }
   return true
 }
