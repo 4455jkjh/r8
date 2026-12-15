@@ -79,6 +79,7 @@ public enum class TestRuntimeData(
   ANDROID_JAR_37(":third_party", "androidJar37"),
   ANDROID_JAR_37_1(":third_party", "androidJar37_1"),
   ANDROID_JAR_37_2(":third_party", "androidJar37_2"),
+  ANDROID_JAR_38(":third_party", "androidJar38"),
   ANDROID_JAR_LIBCORE_LATEST(":third_party", "androidJarLibcoreLatest"),
   ANDROID_JAR_MAIN(":third_party", "androidJarMain"),
   API_DATABASE(":third_party", "apiDatabase"),

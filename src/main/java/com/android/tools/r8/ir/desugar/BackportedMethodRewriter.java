@@ -379,8 +379,9 @@ public final class BackportedMethodRewriter implements CfInstructionDesugaring {
       if (options.getMinApiLevel().isLessThan(AndroidApiLevel.CINNAMON_BUN_2)) {
         initializeCinnamonBun2MethodProviders(factory);
       }
+      // ANDROID_18 does not add any method providers.
       // Add version specific method providers like above if required, when updating.
-      assert AndroidApiLevel.CINNAMON_BUN_2.isEqualTo(AndroidApiLevel.LATEST);
+      assert AndroidApiLevel.ANDROID_18.isEqualTo(AndroidApiLevel.LATEST);
       if (options.getMinApiLevel().isLessThan(AndroidApiLevel.LATEST)) {
         initializeAndroidVersionCodesFullMethodProviders(factory);
       }
@@ -2182,7 +2183,7 @@ public final class BackportedMethodRewriter implements CfInstructionDesugaring {
     }
 
     private void initializeAndroidVersionCodesFullMethodProviders(DexItemFactory factory) {
-      assert AndroidApiLevel.CINNAMON_BUN_2.isEqualTo(AndroidApiLevel.LATEST);
+      assert AndroidApiLevel.ANDROID_18.isEqualTo(AndroidApiLevel.LATEST);
       // android.os.Build$VERSION_CODES_FULL
       Object[][] versionCodesFull = {
         {"BASE", 100_000},
@@ -2225,6 +2226,7 @@ public final class BackportedMethodRewriter implements CfInstructionDesugaring {
         {"CINNAMON_BUN", 3700_000},
         {"CINNAMON_BUN_1", 3700_001},
         {"CINNAMON_BUN_2", 3700_002},
+        // TODO(b/597239301): Add API level 38 entry once Build.VERSION_CODES_FULL is finalized.
       };
       DexType type = factory.createType("Landroid/os/Build$VERSION_CODES_FULL;");
       AndroidApiLevel minApiLevel = appView.options().getMinApiLevel();

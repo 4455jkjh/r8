@@ -6,7 +6,7 @@ package com.android.tools.r8;
 
 import static com.android.tools.r8.TestBuilder.getTestingAnnotations;
 import static com.android.tools.r8.ToolHelper.DexVm.Version.MAIN;
-import static com.android.tools.r8.utils.AndroidApiLevel.CINNAMON_BUN_2;
+import static com.android.tools.r8.utils.AndroidApiLevel.ANDROID_18;
 import static com.android.tools.r8.utils.AndroidApiLevel.LATEST;
 import static com.android.tools.r8.utils.CfUtils.extractClassDescriptor;
 import static com.android.tools.r8.utils.InternalOptions.ASM_VERSION;
@@ -2043,7 +2043,7 @@ public class TestBase {
   }
 
   public boolean canUseStringConcatFactoryOnArt(TestParameters parameters) {
-    assert LATEST.isEqualTo(CINNAMON_BUN_2);
+    assert LATEST.isEqualTo(ANDROID_18);
     return parameters.isDexRuntime()
         && parameters.isDexRuntimeVersion(MAIN)
         && parameters.getApiLevel().isGreaterThanOrEqualTo(apiLevelWithInvokeCustomSupport());

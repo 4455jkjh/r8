@@ -40,8 +40,8 @@ public class DexConstString20BasicTest extends DexConstString20TestBase {
 
   @Test
   public void testEnabled() throws Exception {
-    // TODO(b/556098237): Replace AndroidApiLevel.MAIN by AndroidApiLevel.D.
-    assertEquals(38, AndroidApiLevel.MAIN.getMajor());
+    // TODO(b/556098237): Enable for API level 38 when const-string/20 is enabled in platform.
+    assertEquals(39, AndroidApiLevel.MAIN.getMajor());
     byte[] dex =
         build(
             AndroidApiLevel.MAIN,
@@ -62,8 +62,8 @@ public class DexConstString20BasicTest extends DexConstString20TestBase {
 
   @Test
   public void testContainerFormatDisabled() throws Exception {
-    // TODO(b/556098237): Replace AndroidApiLevel.MAIN by AndroidApiLevel.D.
-    assertEquals(38, AndroidApiLevel.MAIN.getMajor());
+    // TODO(b/556098237): Enable for API level 38 when const-string/20 is enabled in platform.
+    assertEquals(39, AndroidApiLevel.MAIN.getMajor());
     byte[] dex =
         build(
             AndroidApiLevel.MAIN,
@@ -84,8 +84,8 @@ public class DexConstString20BasicTest extends DexConstString20TestBase {
 
   @Test
   public void testConstString20Disabled() throws Exception {
-    // TODO(b/556098237): Replace AndroidApiLevel.MAIN by AndroidApiLevel.D.
-    assertEquals(38, AndroidApiLevel.MAIN.getMajor());
+    // TODO(b/556098237): Enable for API level 38 when const-string/20 is enabled in platform.
+    assertEquals(39, AndroidApiLevel.MAIN.getMajor());
 
     byte[] dex =
         build(

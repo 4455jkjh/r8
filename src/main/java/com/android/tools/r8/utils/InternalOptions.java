@@ -3169,8 +3169,8 @@ public class InternalOptions implements GlobalKeepInfoConfiguration {
   }
 
   public boolean enableConstString20() {
-    // TODO(b/556098237): This should check hasMinApi(AndroidApiLevel.D) when MAIN is bumped.
-    assert AndroidApiLevel.MAIN.getMajor() == 38;
+    // TODO(b/556098237): Enable for API level 38 when const-string/20 is enabled in platform.
+    assert AndroidApiLevel.MAIN.getMajor() == 39;
     return enableContainerDex()
         && hasMinApi(AndroidApiLevel.MAIN)
         && getTestingOptions().enableDexConstString20;

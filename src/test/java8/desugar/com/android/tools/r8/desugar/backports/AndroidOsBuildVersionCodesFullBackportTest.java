@@ -51,7 +51,8 @@ public class AndroidOsBuildVersionCodesFullBackportTest extends AbstractBackport
         ImmutableList.of(getTestRunner()));
 
     // android.os.Build$VERSION.SDK_INT_FULL is on API 36.
-    assert AndroidApiLevel.CINNAMON_BUN_2 == AndroidApiLevel.LATEST;
+    // TODO(b/597239301): Add API level 38 entry once Build.VERSION_CODES_FULL is finalized.
+    assert AndroidApiLevel.ANDROID_18 == AndroidApiLevel.LATEST;
     registerFieldTarget(BAKLAVA, 36);
     registerFieldTarget(AndroidApiLevel.BAKLAVA_1, 37);
     registerFieldTarget(AndroidApiLevel.CINNAMON_BUN, 38);
@@ -115,7 +116,8 @@ public class AndroidOsBuildVersionCodesFullBackportTest extends AbstractBackport
         parameters.frameworkHasBuildVersionCodesFull(), versionCodesFullClass.isPresent());
     if (parameters.frameworkHasBuildVersionCodesFull()) {
       // Update test when more version codes full are added.
-      assert AndroidApiLevel.CINNAMON_BUN_2 == AndroidApiLevel.LATEST;
+      // TODO(b/597239301): Add API level 38 entry once Build.VERSION_CODES_FULL is finalized.
+      assert AndroidApiLevel.ANDROID_18 == AndroidApiLevel.LATEST;
       int expectedCount;
       if (parameters.getApiLevel().isEqualTo(BAKLAVA)) {
         expectedCount = 36;

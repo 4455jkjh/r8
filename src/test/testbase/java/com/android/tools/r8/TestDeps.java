@@ -86,6 +86,7 @@ public class TestDeps {
     dependencies.put("ANDROID_JAR_37", null);
     dependencies.put("ANDROID_JAR_37_1", null);
     dependencies.put("ANDROID_JAR_37_2", null);
+    dependencies.put("ANDROID_JAR_38", null);
     dependencies.put("ANDROID_JAR_LIBCORE_LATEST", null);
     dependencies.put("ANDROID_JAR_MAIN", null);
     dependencies.put("API_DATABASE", null);
@@ -353,6 +354,11 @@ public class TestDeps {
     return getDependency("ANDROID_JAR_37_2");
   }
 
+  public static Path getAndroidJar38Dir() {
+    assert canHaveAndroidJar(AndroidApiLevel.getAndroidApiLevel(38, 0));
+    return getDependency("ANDROID_JAR_38");
+  }
+
   public static Path getAndroidJarLibcoreLatestDir() {
     return getDependency("ANDROID_JAR_LIBCORE_LATEST");
   }
@@ -391,6 +397,7 @@ public class TestDeps {
           .put(AndroidApiLevel.CINNAMON_BUN, TestDeps::getAndroidJar37Dir)
           .put(AndroidApiLevel.CINNAMON_BUN_1, TestDeps::getAndroidJar37_1Dir)
           .put(AndroidApiLevel.CINNAMON_BUN_2, TestDeps::getAndroidJar37_2Dir)
+          .put(AndroidApiLevel.ANDROID_18, TestDeps::getAndroidJar38Dir)
           .put(AndroidApiLevel.MAIN, TestDeps::getAndroidJarMainDir)
           .build();
 

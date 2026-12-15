@@ -40,9 +40,9 @@ public class AndroidApiLevelTest extends TestBase {
     assertSame(AndroidApiLevel.CINNAMON_BUN, AndroidApiLevel.getAndroidApiLevel(37, 0));
     assertSame(AndroidApiLevel.CINNAMON_BUN_1, AndroidApiLevel.getAndroidApiLevel(37, 1));
     assertSame(AndroidApiLevel.CINNAMON_BUN_2, AndroidApiLevel.getAndroidApiLevel(37, 2));
-    assertSame(AndroidApiLevel.MAIN, AndroidApiLevel.getAndroidApiLevel(37, 3));
-    assertSame(AndroidApiLevel.MAIN, AndroidApiLevel.getAndroidApiLevel(38, 0));
+    assertSame(AndroidApiLevel.ANDROID_18, AndroidApiLevel.getAndroidApiLevel(38, 0));
     assertSame(AndroidApiLevel.MAIN, AndroidApiLevel.getAndroidApiLevel(38, 1));
+    assertSame(AndroidApiLevel.MAIN, AndroidApiLevel.getAndroidApiLevel(39, 0));
     assertSame(AndroidApiLevel.MAIN, AndroidApiLevel.getAndroidApiLevel(10000, 0));
   }
 
@@ -67,6 +67,7 @@ public class AndroidApiLevelTest extends TestBase {
     assertThrows(IllegalArgumentException.class, () -> AndroidApiLevel.getAndroidApiLevel(35, -1));
     assertThrows(IllegalArgumentException.class, () -> AndroidApiLevel.getAndroidApiLevel(35, 1));
     assertThrows(IllegalArgumentException.class, () -> AndroidApiLevel.getAndroidApiLevel(36, 2));
+    assertThrows(IllegalArgumentException.class, () -> AndroidApiLevel.getAndroidApiLevel(37, 3));
   }
 
   @Test
@@ -85,7 +86,7 @@ public class AndroidApiLevelTest extends TestBase {
     assertTrue(resolvedInvalid.isInvalid());
     assertNull(resolvedInvalid.asKnown());
 
-    UncheckedApiLevel future = new UncheckedApiLevel(38, 0);
+    UncheckedApiLevel future = new UncheckedApiLevel(39, 0);
     ResolvedAndroidApiLevel resolvedFuture = AndroidApiLevel.resolveAndroidApiLevel(future);
     assertFalse(resolvedFuture.isKnown());
     assertTrue(resolvedFuture.isFuture());

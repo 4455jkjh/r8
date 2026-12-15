@@ -1396,6 +1396,7 @@ public class ToolHelper {
   static final Map<AndroidApiLevel, DexVm.Version> apiLevelToDexVmVersion =
       ImmutableMap.<AndroidApiLevel, DexVm.Version>builder()
           .put(AndroidApiLevel.MAIN, DexVm.Version.MAIN)
+          .put(AndroidApiLevel.ANDROID_18, DexVm.Version.MAIN)
           .put(AndroidApiLevel.CINNAMON_BUN_2, DexVm.Version.V17_2_0)
           .put(AndroidApiLevel.CINNAMON_BUN_1, DexVm.Version.V17_1_0)
           .put(AndroidApiLevel.CINNAMON_BUN, DexVm.Version.V17_0_0)
