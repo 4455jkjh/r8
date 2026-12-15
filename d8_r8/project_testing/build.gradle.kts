@@ -60,10 +60,10 @@ tasks.register("checkOutputs") {
     ":swissarmyknife:jar",
     ":threading_blocking:jar",
     ":threading_single_threaded:jar",
-    ":keepanno:keepAnnoAnnotationsJar",
-    ":keepanno:keepAnnoLegacyAnnotationsJar",
+    ":keepanno_annotations:jar",
+    ":keepanno_annotations:legacyJar",
     ":keepanno_annotations_androidx:jar",
-    ":keepanno:keepAnnoAnnotationsDoc",
+    ":keepanno_annotations:javadoc",
     ":test:packageSources",
     // Standalone tool and library desugaring outputs.
     ":tools:jar",

@@ -46,7 +46,7 @@ public enum class TestRuntimeData(
 
   // Project-built test data artifacts.
   JAVA_BASE_EXTENSION(":tests_java_8:desugar", "javaBaseExtension"),
-  KEEPANNO_ANNOTATIONS_JAR(":keepanno", "keepannoAnnotationsJar"),
+  KEEPANNO_ANNOTATIONS_JAR(":keepanno_annotations", "keepannoAnnotationsJar"),
   KEEPANNO_ANDROIDX_ANNOTATIONS_JAR(
     ":keepanno_annotations_androidx",
     "keepannoAndroidXAnnotationsJar",

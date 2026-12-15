@@ -33,25 +33,6 @@ val externalRuntimeConfig = configurations.named("externalRuntimeConfig")
 tasks {
   processResources { exclude("**/*.proto") }
 
-  register<Jar>("keepAnnoAnnotationsJar") {
-    from(sourceSets.main.get().output)
-    include("com/android/tools/r8/keepanno/annotations/*")
-    destinationDirectory.set(getRoot().resolveAll("build", "libs"))
-    archiveFileName.set("keepanno-annotations.jar")
-  }
-
-  register<Jar>("keepAnnoLegacyAnnotationsJar") {
-    from(sourceSets.main.get().output)
-    include("com/android/tools/r8/keepanno/annotations/*")
-    destinationDirectory.set(getRoot().resolveAll("build", "libs"))
-    archiveFileName.set("keepanno-annotations-legacy.jar")
-  }
-
-  register<Javadoc>("keepAnnoAnnotationsDoc") {
-    source = sourceSets.main.get().allJava
-    include("com/android/tools/r8/keepanno/annotations/*")
-  }
-
   register<Jar>("depsJar") {
     from(zipTrees(externalRuntimeConfig))
     // TODO(b/428166503): Add license information.
@@ -74,7 +55,6 @@ tasks {
     from(sourceSets.main.get().output)
     // TODO(b/428166503): Add license information.
     entryCompression = ZipEntryCompression.STORED
-    exclude("com/android/tools/r8/keepanno/annotations/**")
     archiveFileName.set("keepanno-tools.jar")
   }
 }
@@ -84,7 +64,3 @@ configurations.consumable("keepannoJar") { outgoing.artifact(tasks.named<Jar>("j
 configurations.consumable("keepannoDepsJar") { outgoing.artifact(tasks.named<Jar>("depsJar")) }
 
 configurations.consumable("keepannoToolsJar") { outgoing.artifact(tasks.named<Jar>("toolsJar")) }
-
-configurations.consumable("keepannoAnnotationsJar") {
-  outgoing.artifact(tasks.named<Jar>("keepAnnoAnnotationsJar"))
-}

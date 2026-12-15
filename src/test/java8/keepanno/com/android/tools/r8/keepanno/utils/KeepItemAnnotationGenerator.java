@@ -3403,6 +3403,9 @@ public class KeepItemAnnotationGenerator {
       if (clazz.getBinaryName().startsWith("androidx/")) {
         return Paths.get("src", "keepanno_annotations_androidx", "kotlin")
             .resolve(clazz.getBinaryName() + ".kt");
+      } else if (clazz.getBinaryName().startsWith("com/android/tools/r8/keepanno/annotations/")) {
+        return Paths.get("src", "keepanno_annotations", "java")
+            .resolve(clazz.getBinaryName() + ".java");
       } else {
         return Paths.get("src", "keepanno", "java").resolve(clazz.getBinaryName() + ".java");
       }

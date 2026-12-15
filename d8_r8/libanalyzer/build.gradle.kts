@@ -15,7 +15,7 @@ java { sourceSets.main.configure { java.srcDir(srcDir) } }
 
 dependencies {
   apiInternal(project(":libanalyzer_proto"))
-  implementationInternal(project(":keepanno"))
+  implementationInternal(project(":keepanno_annotations"))
   apiInternal(project(":main"))
   implementationInternal(project(":utils"))
   implementationExternal(libs.guava)
