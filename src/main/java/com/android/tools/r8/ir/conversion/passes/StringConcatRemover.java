@@ -321,7 +321,7 @@ public class StringConcatRemover extends CodeRewriterPass {
         appendMethod = null;
         if (arg.isConstString()) {
           DexString value = arg.definition.asConstString().getValue();
-          // Use null / true / false / int when possible, since they are smaller than const-string.
+          // Use null / true / false / char when possible, since they are smaller than const-string.
           if (value.isIdenticalTo(dexItemFactory.nullString)) {
             appendMethod = stringBuilderMethods.appendString;
             ConstNumber constIns = code.createConstNull();
@@ -340,22 +340,12 @@ public class StringConcatRemover extends CodeRewriterPass {
             constIns.setPosition(arg.definition.getPosition());
             newInstructions.add(constIns);
             arg = constIns.outValue();
-          } else if (value.length() < 10) { // Fits in 32-bit int.
-            int firstNonDigit = value.getNumberSuffixStartIndex();
-            if (firstNonDigit == 0 || (firstNonDigit == 1 && value.getFirstByteAsChar() == '-')) {
-              // Encode as a number to save space.
-              appendMethod = stringBuilderMethods.appendInt;
-              ConstNumber constIns = code.createIntConstant(Integer.valueOf(value.toASCIIString()));
-              constIns.setPosition(arg.definition.getPosition());
-              newInstructions.add(constIns);
-              arg = constIns.outValue();
-            } else if (value.length() == 1) {
-              appendMethod = stringBuilderMethods.appendChar;
-              ConstNumber constIns = code.createIntConstant(value.toString().charAt(0));
-              constIns.setPosition(arg.definition.getPosition());
-              newInstructions.add(constIns);
-              arg = constIns.outValue();
-            }
+          } else if (value.length() == 1) {
+            appendMethod = stringBuilderMethods.appendChar;
+            ConstNumber constIns = code.createIntConstant(value.toString().charAt(0));
+            constIns.setPosition(arg.definition.getPosition());
+            newInstructions.add(constIns);
+            arg = constIns.outValue();
           }
         }
         if (appendMethod == null) {
