@@ -86,7 +86,7 @@ public class DexCodeInvokeSuperDeduppingTest extends TestBase {
   private void inspectCodeSegment(D8TestCompileResult compileResult) throws Exception {
     SegmentInfo codeSegmentInfo = getCodeSegmentInfo(compileResult.writeToZip());
     int expectedCodeItems = 11;
-    if (parameters.getApiLevel().isGreaterThanOrEqualTo(AndroidApiLevel.S) && enableMappingOutput) {
+    if (parameters.getApiLevel().isGreaterThanOrEqualTo(AndroidApiLevel.P) && enableMappingOutput) {
       // Main.<init> and Base.<init> are canonicalized, and so is FooBase.<init> and BarBase.<init>.
       assertEquals(expectedCodeItems - 2, codeSegmentInfo.getItemCount());
     } else {

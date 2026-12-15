@@ -3206,7 +3206,7 @@ public class InternalOptions implements GlobalKeepInfoConfiguration {
   }
 
   public boolean canUseCanonicalizedCodeObjects() {
-    return hasFeaturePresentFrom(AndroidApiLevel.S);
+    return hasFeaturePresentFrom(AndroidApiLevel.P);
   }
 
   public boolean canAssumeSdkIntFull() {

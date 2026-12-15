@@ -112,7 +112,7 @@ public class DexCodeDeduppingTest extends TestBase {
                         .getTestingOptions()
                         .setMixedSectionLayoutStrategyInspector(
                             codeLayoutInspector(
-                                parameters.getApiLevel().isGreaterThanOrEqualTo(AndroidApiLevel.S),
+                                parameters.getApiLevel().isGreaterThanOrEqualTo(AndroidApiLevel.P),
                                 true)))
             .addKeepAllClassesRule()
             .compile();
@@ -133,7 +133,7 @@ public class DexCodeDeduppingTest extends TestBase {
                         .getTestingOptions()
                         .setMixedSectionLayoutStrategyInspector(
                             codeLayoutInspector(
-                                parameters.getApiLevel().isGreaterThanOrEqualTo(AndroidApiLevel.S),
+                                parameters.getApiLevel().isGreaterThanOrEqualTo(AndroidApiLevel.P),
                                 true)))
             .addKeepAllClassesRule()
             .compile();
@@ -153,7 +153,7 @@ public class DexCodeDeduppingTest extends TestBase {
                         .getTestingOptions()
                         .setMixedSectionLayoutStrategyInspector(
                             codeLayoutInspector(
-                                parameters.getApiLevel().isGreaterThanOrEqualTo(AndroidApiLevel.S),
+                                parameters.getApiLevel().isGreaterThanOrEqualTo(AndroidApiLevel.P),
                                 true)))
             .release()
             .internalEnableMappingOutput()
@@ -226,7 +226,7 @@ public class DexCodeDeduppingTest extends TestBase {
       throws CompilationFailedException, ResourceException, IOException {
     if (parameters.isDexRuntime()) {
       SegmentInfo codeSegmentInfo = getCodeSegmentInfo(output);
-      if (parameters.getApiLevel().isGreaterThanOrEqualTo(AndroidApiLevel.S)) {
+      if (parameters.getApiLevel().isGreaterThanOrEqualTo(AndroidApiLevel.P)) {
         assertEquals(codeSegmentInfo.getItemCount(), deduppedSize);
       } else {
         assertEquals(codeSegmentInfo.getItemCount(), originalSize);
