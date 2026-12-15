@@ -2,10 +2,8 @@
 // for details. All rights reserved. Use of this source code is governed by a
 // BSD-style license that can be found in the LICENSE file.
 
-import com.google.protobuf.gradle.GenerateProtoTask
 import com.google.protobuf.gradle.ProtobufExtension
 import com.google.protobuf.gradle.ProtobufPlugin
-import java.io.File
 import net.ltgt.gradle.errorprone.ErrorPronePlugin
 import org.gradle.api.Plugin
 import org.gradle.api.Project
@@ -15,7 +13,6 @@ import org.gradle.api.tasks.compile.JavaCompile
 import org.gradle.jvm.toolchain.JavaLanguageVersion
 import org.gradle.kotlin.dsl.getByType
 import org.gradle.kotlin.dsl.withType
-import org.gradle.nativeplatform.platform.internal.DefaultNativePlatform
 import org.jetbrains.kotlin.gradle.dsl.JvmTarget
 import org.jetbrains.kotlin.gradle.dsl.KotlinJvmProjectExtension
 import org.jetbrains.kotlin.gradle.dsl.KotlinVersion
@@ -47,22 +44,9 @@ public class R8ConventionPlugin : Plugin<Project> {
           }
         }
         is ProtobufPlugin -> {
+          val protoc = target.getLibraryByName("protoc")
           target.extensions.getByType<ProtobufExtension>().apply {
-            val os = DefaultNativePlatform.getCurrentOperatingSystem()
-            protoc {
-              path =
-                when {
-                  os.isLinux -> File(target.rootDir, "third_party/protoc/linux-x86_64/bin/protoc")
-                  os.isMacOsX -> File(target.rootDir, "third_party/protoc/osx-x86_64/bin/protoc")
-                  else -> {
-                    check(os.isWindows)
-                    File(target.rootDir, "third_party/protoc/win64/bin/protoc")
-                  }
-                }.path
-            }
-          }
-          target.tasks.withType<GenerateProtoTask>().configureEach {
-            dependsOn(":third_party:download_protoc")
+            protoc { artifact = "${protoc.module}:${protoc.version}" }
           }
         }
         is ErrorPronePlugin -> target.configureErrorProneForJavaCompile()

@@ -629,8 +629,6 @@ registerThirdParty(
   type = DependencyType.X20,
 )
 
-registerDownload("protoc", path("third_party", "protoc"))
-
 registerThirdParty(
   "protoRuntimeEdition2023",
   path("third_party", "proto", "runtime", "edition2023"),
