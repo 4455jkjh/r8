@@ -71,7 +71,7 @@ public class IfRuleEvaluator {
         ifRules,
         (ifRuleWrapper, ifRulesInEquivalence) -> {
           ProguardIfRule ifRuleKey = ifRuleWrapper.get();
-          List<ProguardIfRule> toRemove = new ArrayList<>();
+          Set<ProguardIfRule> toRemove = new ReferenceOpenHashSet<>();
 
           // Depending on which types that trigger the -if rule, the application of the subsequent
           // -keep rule may vary (due to back references). So, we need to try all pairs of -if
@@ -89,7 +89,9 @@ public class IfRuleEvaluator {
           if (ifRulesInEquivalence.size() == toRemove.size()) {
             return true;
           }
-          toRemove.forEach(ifRulesInEquivalence::remove);
+          if (!toRemove.isEmpty()) {
+            ifRulesInEquivalence.removeIf(toRemove::contains);
+          }
           return false;
         });
     tasks.await();
@@ -119,7 +121,7 @@ public class IfRuleEvaluator {
       ProguardIfRule ifRuleKey,
       Set<ProguardIfRule> ifRulesInEquivalence,
       DexClass clazz,
-      List<ProguardIfRule> toRemove,
+      Set<ProguardIfRule> toRemove,
       Timing timing) {
     // Check if the class matches the if-rule.
     if (!evaluateClassForIfRule(ifRuleKey, clazz)) {
