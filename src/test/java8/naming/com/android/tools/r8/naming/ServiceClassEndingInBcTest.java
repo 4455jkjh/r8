@@ -26,9 +26,9 @@ import org.junit.runners.Parameterized.Parameter;
 import org.junit.runners.Parameterized.Parameters;
 
 /**
- * Reproduction of a service class being obfuscated to a name ending in {@code .bc}, causing {@code
- * META-INF/services/<pkg>.bc} files to be treated as 32-bit RenderScript bitcode by aapt2 and
- * bundletool.
+ * Regression test for b/595319749: service classes must not be obfuscated to {@code bc} (causing
+ * {@code META-INF/services/<pkg>.bc} files to be treated as 32-bit RenderScript bitcode by aapt2
+ * and bundletool).
  */
 @RunWith(Parameterized.class)
 public class ServiceClassEndingInBcTest extends TestBase {
@@ -56,7 +56,7 @@ public class ServiceClassEndingInBcTest extends TestBase {
                     ServiceImpl.class.getTypeName()))
             .addKeepMainRule(Main.class)
             .addKeepRules("-repackageclasses '" + REPACKAGED_PACKAGE + "'")
-            .addClassObfuscationDictionary("bc")
+            .addClassObfuscationDictionary("bc", "BC", "Bc", "bC")
             .addOptionsModification(
                 options -> {
                   dataResourceConsumer.set(
@@ -69,15 +69,87 @@ public class ServiceClassEndingInBcTest extends TestBase {
                   assertThat(inspector.clazz(Service.class), isAbsent());
                   ClassSubject serviceImpl = inspector.clazz(ServiceImpl.class);
                   assertThat(serviceImpl, isPresent());
-                  // TODO(b/595319749): Service class should not be obfuscated to a name ending in
-                  //  ".bc".
-                  assertEquals(REPACKAGED_PACKAGE + ".bc", serviceImpl.getFinalName());
+                  assertEquals(REPACKAGED_PACKAGE + ".a", serviceImpl.getFinalName());
                 });
+
     compileResult.run(parameters.getRuntime(), Main.class).assertSuccessWithOutputLines("Hello!");
     assertEquals(
-        ImmutableList.of(REPACKAGED_PACKAGE + ".bc"),
-        dataResourceConsumer.get().get("META-INF/services/" + REPACKAGED_PACKAGE + ".bc"));
+        ImmutableList.of(REPACKAGED_PACKAGE + ".a"),
+        dataResourceConsumer.get().get("META-INF/services/" + REPACKAGED_PACKAGE + ".a"));
   }
+
+  @Test
+  public void testRootPackage() throws Exception {
+    Box<DataResourceConsumerForTesting> dataResourceConsumer = new Box<>();
+    R8TestCompileResultBase<?> compileResult =
+        testForR8(parameters)
+            .addProgramClasses(Main.class, Service.class, ServiceImpl.class)
+            .addDataResources(
+                DataEntryResource.fromString(
+                    "META-INF/services/" + Service.class.getTypeName(),
+                    Origin.unknown(),
+                    ServiceImpl.class.getTypeName()))
+            .addKeepMainRule(Main.class)
+            .addKeepRules("-repackageclasses")
+            .addClassObfuscationDictionary("bc", "BC", "Bc", "bC")
+            .addOptionsModification(
+                options -> {
+                  dataResourceConsumer.set(
+                      new DataResourceConsumerForTesting(options.dataResourceConsumer));
+                  options.dataResourceConsumer = dataResourceConsumer.get();
+                })
+            .compile()
+            .inspect(
+                inspector -> {
+                  assertThat(inspector.clazz(Service.class), isAbsent());
+                  ClassSubject serviceImpl = inspector.clazz(ServiceImpl.class);
+                  assertThat(serviceImpl, isPresent());
+                  assertEquals("a", serviceImpl.getFinalName());
+                });
+
+    compileResult.run(parameters.getRuntime(), Main.class).assertSuccessWithOutputLines("Hello!");
+    assertEquals(ImmutableList.of("a"), dataResourceConsumer.get().get("META-INF/services/a"));
+  }
+
+  @Test
+  public void testNonServiceClassCanBeNamedBc() throws Exception {
+    Box<DataResourceConsumerForTesting> dataResourceConsumer = new Box<>();
+    R8TestCompileResultBase<?> compileResult =
+        testForR8(parameters)
+            .addProgramClasses(Main.class, NonService.class, Service.class, ServiceImpl.class)
+            .addDataResources(
+                DataEntryResource.fromString(
+                    "META-INF/services/" + Service.class.getTypeName(),
+                    Origin.unknown(),
+                    ServiceImpl.class.getTypeName()))
+            .addKeepMainRule(Main.class)
+            .addKeepRules("-repackageclasses '" + REPACKAGED_PACKAGE + "'")
+            .addKeepClassRulesWithAllowObfuscation(NonService.class)
+            .addClassObfuscationDictionary("bc", "BC", "Bc", "bC")
+            .addOptionsModification(
+                options -> {
+                  dataResourceConsumer.set(
+                      new DataResourceConsumerForTesting(options.dataResourceConsumer));
+                  options.dataResourceConsumer = dataResourceConsumer.get();
+                })
+            .compile()
+            .inspect(
+                inspector -> {
+                  ClassSubject nonService = inspector.clazz(NonService.class);
+                  assertThat(nonService, isPresent());
+                  assertEquals(REPACKAGED_PACKAGE + ".bc", nonService.getFinalName());
+                  ClassSubject serviceImpl = inspector.clazz(ServiceImpl.class);
+                  assertThat(serviceImpl, isPresent());
+                  assertEquals(REPACKAGED_PACKAGE + ".a", serviceImpl.getFinalName());
+                });
+
+    compileResult.run(parameters.getRuntime(), Main.class).assertSuccessWithOutputLines("Hello!");
+    assertEquals(
+        ImmutableList.of(REPACKAGED_PACKAGE + ".a"),
+        dataResourceConsumer.get().get("META-INF/services/" + REPACKAGED_PACKAGE + ".a"));
+  }
+
+  public static class NonService {}
 
   public interface Service {
 

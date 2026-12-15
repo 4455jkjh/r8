@@ -80,8 +80,8 @@ public abstract class TestShrinkerBuilder<
 
   public T addClassObfuscationDictionary(String... names) throws IOException {
     Path path = getState().getNewTempFolder().resolve("classobfuscationdictionary.txt");
-    FileUtils.writeTextFile(path, StringUtils.join(" ", names));
-    return addKeepRules("-classobfuscationdictionary " + path.toString());
+    FileUtils.writeTextFile(path, StringUtils.unixLines(names));
+    return addKeepRules("-classobfuscationdictionary " + path);
   }
 
   public abstract T addDataResources(List<? extends DataResource> resources);
