@@ -30,15 +30,15 @@ public class R8StatsMetadataImpl implements R8StatsMetadata {
 
   @Expose
   @SerializedName("noObfuscationPercentage")
-  private final float noObfuscationPercentage;
+  private float noObfuscationPercentage;
 
   @Expose
   @SerializedName("noOptimizationPercentage")
-  private final float noOptimizationPercentage;
+  private float noOptimizationPercentage;
 
   @Expose
   @SerializedName("noShrinkingPercentage")
-  private final float noShrinkingPercentage;
+  private float noShrinkingPercentage;
 
   private R8StatsMetadataImpl(
       float noObfuscationPercentage, float noOptimizationPercentage, float noShrinkingPercentage) {

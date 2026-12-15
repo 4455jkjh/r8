@@ -25,7 +25,7 @@ public class R8FeatureSplitMetadataImpl implements R8FeatureSplitMetadata {
 
   @Expose
   @SerializedName("dexFiles")
-  private final List<R8DexFileMetadata> dexFilesMetadata;
+  private List<R8DexFileMetadata> dexFilesMetadata;
 
   public R8FeatureSplitMetadataImpl(List<R8DexFileMetadata> dexFilesMetadata) {
     this.dexFilesMetadata = dexFilesMetadata;

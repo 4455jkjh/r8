@@ -23,7 +23,7 @@ abstract class D8R8LibraryDesugaringMetadataImpl implements D8R8LibraryDesugarin
 
   @Expose
   @SerializedName("identifier")
-  private final String identifier;
+  private String identifier;
 
   D8R8LibraryDesugaringMetadataImpl(InternalOptions options) {
     this.identifier = options.getLibraryDesugaringOptions().getIdentifier();

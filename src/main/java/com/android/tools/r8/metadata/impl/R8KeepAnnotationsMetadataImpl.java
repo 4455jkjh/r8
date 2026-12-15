@@ -25,7 +25,7 @@ public class R8KeepAnnotationsMetadataImpl implements R8KeepAnnotationsMetadata 
 
   @Expose
   @SerializedName("numberOfKeepAnnotations")
-  private final int numberOfKeepAnnotations;
+  private int numberOfKeepAnnotations;
 
   public R8KeepAnnotationsMetadataImpl(AppView<? extends AppInfoWithClassHierarchy> appView) {
     this.numberOfKeepAnnotations =

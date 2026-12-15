@@ -37,39 +37,39 @@ public class R8BuildMetadataImpl implements R8BuildMetadata {
 
   @Expose
   @SerializedName("options")
-  private final R8OptionsMetadata optionsMetadata;
+  private R8OptionsMetadata optionsMetadata;
 
   @Expose
   @SerializedName("baselineProfileRewriting")
-  private final R8BaselineProfileRewritingMetadata baselineProfileRewritingMetadata;
+  private R8BaselineProfileRewritingMetadata baselineProfileRewritingMetadata;
 
   @Expose
   @SerializedName("dexFiles")
-  private final List<R8DexFileMetadata> dexFilesMetadata;
+  private List<R8DexFileMetadata> dexFilesMetadata;
 
   @Expose
   @SerializedName("stats")
-  private final R8StatsMetadata statsMetadata;
+  private R8StatsMetadata statsMetadata;
 
   @Expose
   @SerializedName("featureSplits")
-  private final R8FeatureSplitsMetadata featureSplitsMetadata;
+  private R8FeatureSplitsMetadata featureSplitsMetadata;
 
   @Expose
   @SerializedName("partialCompilation")
-  private final R8PartialCompilationMetadata partialCompilationMetadata;
+  private R8PartialCompilationMetadata partialCompilationMetadata;
 
   @Expose
   @SerializedName("resourceOptimization")
-  private final R8ResourceOptimizationMetadata resourceOptimizationMetadata;
+  private R8ResourceOptimizationMetadata resourceOptimizationMetadata;
 
   @Expose
   @SerializedName("startupOptimization")
-  private final R8StartupOptimizationMetadata startupOptimizationMetadata;
+  private R8StartupOptimizationMetadata startupOptimizationMetadata;
 
   @Expose
   @SerializedName("version")
-  private final String version;
+  private String version;
 
   public R8BuildMetadataImpl(
       R8OptionsMetadata options,

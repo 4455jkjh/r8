@@ -22,15 +22,15 @@ public class D8R8DexFileMetadataImpl implements D8R8DexFileMetadata {
 
   @Expose
   @SerializedName("checksum")
-  private final String checksum;
+  private String checksum;
 
   @Expose
   @SerializedName("sizeInBytes")
-  private final int sizeInBytes;
+  private int sizeInBytes;
 
   @Expose
   @SerializedName("startup")
-  private final boolean startup;
+  private boolean startup;
 
   D8R8DexFileMetadataImpl(String checksum, int sizeInBytes, boolean startup) {
     this.checksum = checksum;

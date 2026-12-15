@@ -24,7 +24,7 @@ public class R8ResourceOptimizationMetadataImpl implements R8ResourceOptimizatio
 
   @Expose
   @SerializedName("isOptimizedShrinkingEnabled")
-  private final boolean isOptimizedShrinkingEnabled;
+  private boolean isOptimizedShrinkingEnabled;
 
   private R8ResourceOptimizationMetadataImpl(InternalOptions options) {
     this.isOptimizedShrinkingEnabled = options.isOptimizedResourceShrinking();
