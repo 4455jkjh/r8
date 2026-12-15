@@ -145,7 +145,6 @@ def run_gradle_profiler(cwd, benchmark_name, scenario_file, local_output_dir,
     else:
         cmd.extend(['--group', 'performance-suite'])
     env = get_checkout_java_env(abs_cwd)
-    env['R8_BENCHMARK_TOOLS_DIR'] = os.path.abspath(utils.TOOLS_DIR)
     utils.print_cmd(cmd)
     with utils.ChangedWorkingDirectory(abs_cwd):
         return_value = subprocess.call(cmd, env=env)
@@ -166,7 +165,7 @@ def parse_options():
     parser.add_argument(
         '--commit',
         help='Benchmark this git revision in a temporary worktree using the '
-        'current harness, scenarios, and init scripts.',
+        'current harness and scenarios.',
         default=None)
     parser.add_argument('--upload-benchmark-data-to-google-storage',
                         help='Uploads the benchmark data.',

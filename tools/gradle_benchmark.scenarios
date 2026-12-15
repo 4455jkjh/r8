@@ -1,11 +1,6 @@
 # Format example here:
 # https://github.com/gradle/gradle-profiler?tab=readme-ov-file#advanced-profiling-scenarios
 
-# Resolved to the current checkout's tools/ directory by gradle_benchmark.py so
-# --commit runs against older commits still use the current init scripts.
-tools_dir = "tools"
-tools_dir = ${?R8_BENCHMARK_TOOLS_DIR}
-
 scenario-groups {
     # This is the target run by gradle_benchmark.py.
     # Remember to propagate any modifications to this list into perf.py.
@@ -81,7 +76,7 @@ r8_with_relocate_deps_cleaned = ${base_config} {
 assemble_tests_config = ${base_config} {
     tasks = [":test:test"]
     gradle-args = ${base_config.gradle-args} [
-        "-I", ${tools_dir}"/gradle_benchmark_test_skipper.gradle.kts",
+        "-Ptestfilter=ThisTestNameDoesNotAndWillNotExistsProbably",
         "-Pno_internal"
     ]
 }
