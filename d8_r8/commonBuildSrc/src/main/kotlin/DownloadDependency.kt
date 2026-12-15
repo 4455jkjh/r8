@@ -2,13 +2,10 @@
 // for details. All rights reserved. Use of this source code is governed by a
 // BSD-style license that can be found in the LICENSE file.
 
-import java.io.BufferedReader
 import java.io.File
 import java.io.IOException
-import java.io.InputStreamReader
 import java.nio.charset.StandardCharsets
 import java.nio.file.Files
-import java.util.stream.Collectors
 import javax.inject.Inject
 import org.gradle.api.DefaultTask
 import org.gradle.api.file.DirectoryProperty
@@ -95,14 +92,10 @@ public abstract class DownloadWorkAction : WorkAction<DownloadWorkParameters> {
     builder.redirectErrorStream(true)
     val command = java.lang.String.join(" ", builder.command())
     val p = builder.start()
+    val output = p.inputStream.bufferedReader(StandardCharsets.UTF_8).use { it.readText() }
     val exit = p.waitFor()
     if (exit != 0) {
-      throw IOException(
-        "Process failed for $command\n" +
-          BufferedReader(InputStreamReader(p.inputStream, StandardCharsets.UTF_8))
-            .lines()
-            .collect(Collectors.joining("\n"))
-      )
+      throw IOException("Process failed for $command\n$output")
     }
   }
 }
