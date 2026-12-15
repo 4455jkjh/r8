@@ -28,19 +28,36 @@ with open(os.path.join(utils.REPO_ROOT, 'gradle', 'libs.versions.toml'),
 versions = data.get("versions", {})
 libraries = data.get("libraries", {})
 
+# Native executable dependencies published as classified :exe:<classifier> artifacts.
+NATIVE_EXECUTABLE_CLASSIFIERS = {
+    'com.google.protobuf:protoc': [
+        'linux-aarch_64',
+        'linux-x86_64',
+        'osx-aarch_64',
+        'osx-x86_64',
+        'windows-x86_64',
+    ],
+}
+
 BUILD_DEPENDENCIES = []
 PLUGIN_DEPENDENCIES = []
 for library, details in libraries.items():
-    if details["module"].endswith(".gradle.plugin"):
+    module = details["module"]
+    version = versions[details["version"]["ref"]]
+    if module.endswith(".gradle.plugin"):
         # Dependencies that end with .gradle.plugin are Gradle Plugin markers that are pom-only artifacts
-        artifact = details["module"] + ":pom:" + versions[details["version"]
-                                                          ["ref"]]
+        artifacts = [f"{module}:pom:{version}"]
+    elif module in NATIVE_EXECUTABLE_CLASSIFIERS:
+        artifacts = [
+            f"{module}:exe:{classifier}:{version}"
+            for classifier in NATIVE_EXECUTABLE_CLASSIFIERS[module]
+        ]
     else:
-        artifact = details["module"] + ":" + versions[details["version"]["ref"]]
+        artifacts = [f"{module}:{version}"]
     if library.endswith("GradlePlugin") and library != "retryGradlePlugin":
-        PLUGIN_DEPENDENCIES.append(artifact)
+        PLUGIN_DEPENDENCIES.extend(artifacts)
     else:
-        BUILD_DEPENDENCIES.append(artifact)
+        BUILD_DEPENDENCIES.extend(artifacts)
 
 
 def dependencies_tar(dependencies_path):
@@ -78,6 +95,21 @@ def create_local_maven_repository(args, dependencies_path, repositories,
             cmd.append(dependency)
         subprocess.check_call(cmd)
         clean_remote_repositories_files(dependencies_path)
+        set_executable_permissions(dependencies_path)
+
+
+def set_executable_permissions(directory_path):
+    """
+    Ensure native executable artifacts are executable in the local Maven
+    repository. For file:// repositories, Gradle resolves artifacts in place
+    without copying them to the cache, so leaving them non-executable causes
+    tools like protobuf-gradle-plugin to chmod them at build time.
+    """
+    # In Maven, native executable artifacts use the `.exe` extension on all
+    # platforms (including Linux and macOS, not just Windows).
+    for file_path in Path(directory_path).rglob("*.exe"):
+        if file_path.is_file():
+            file_path.chmod(0o755)
 
 
 def clean_remote_repositories_files(directory_path):

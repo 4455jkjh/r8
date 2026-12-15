@@ -88,6 +88,7 @@ playwright = { module = "com.microsoft.playwright:playwright", version.ref = "pl
 protobuf = { module = "com.google.protobuf:protobuf-java", version.ref = "protobuf" }
 protobufUtil = { module = "com.google.protobuf:protobuf-java-util", version.ref = "protobuf" }
 protobufGradlePlugin = { module = "com.google.protobuf:protobuf-gradle-plugin", version.ref = "protobufGradlePlugin" }
+protoc = { module = "com.google.protobuf:protoc", version.ref = "protobuf" }
 retryGradlePlugin = { module = "org.gradle:test-retry-gradle-plugin", version.ref = "retryGradlePlugin" }
 smali = { module = "com.android.tools.smali:smali", version.ref = "smali" }
 smaliUtil = { module = "com.android.tools.smali:smali-util", version.ref = "smali" }
