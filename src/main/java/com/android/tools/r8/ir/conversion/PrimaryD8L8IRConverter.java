@@ -12,8 +12,8 @@ import com.android.tools.r8.desugar.covariantreturntype.CovariantReturnTypeAnnot
 import com.android.tools.r8.errors.CompilationError;
 import com.android.tools.r8.graph.AppInfo;
 import com.android.tools.r8.graph.AppView;
+import com.android.tools.r8.graph.Code;
 import com.android.tools.r8.graph.DexApplication;
-import com.android.tools.r8.graph.DexCode;
 import com.android.tools.r8.graph.DexEncodedMethod;
 import com.android.tools.r8.graph.DexProgramClass;
 import com.android.tools.r8.graph.DexString;
@@ -140,11 +140,12 @@ public class PrimaryD8L8IRConverter extends IRConverter {
       MethodProcessingContext methodProcessingContext,
       Timing timing) {
     DexEncodedMethod definition = method.getDefinition();
-    if (definition.getCode() == null) {
+    Code code = definition.getCode();
+    if (code == null) {
       return;
     }
-    checkPrefixMerging(method);
-    if (needsConversion(method)) {
+    checkPrefixMerging(method.getHolderType().descriptor);
+    if (needsConversion(code)) {
       // We do not process in call graph order, so anything could be a leaf.
       rewriteNonDesugaredCode(
           method,
@@ -154,33 +155,54 @@ public class PrimaryD8L8IRConverter extends IRConverter {
           methodProcessingContext,
           timing);
     } else {
-      assert definition.getCode().isDexCode();
+      assert code.isDexCode();
     }
   }
 
-  private boolean needsConversion(ProgramMethod method) {
-    if (options.isGeneratingClassFiles() || !method.getDefinition().getCode().isDexCode()) {
+  private boolean needsConversion(Code code) {
+    if (options.isGeneratingClassFiles() || !code.isDexCode()) {
       return true;
     }
     if (!options.passthroughDexCode) {
       return true;
     }
-    DexCode code = method.getDefinition().getCode().asDexCode();
-    return DexToDexCodeOptimizations.shouldOptimize(appView, code);
+    return DexToDexCodeOptimizations.shouldOptimize(appView, code.asDexCode());
   }
 
-  private void checkPrefixMerging(ProgramMethod method) {
+  boolean tryFastPathPureDexClass(DexProgramClass clazz) {
+    boolean hasCode = false;
+    for (DexEncodedMethod method : clazz.methods()) {
+      Code code = method.getCode();
+      if (code != null) {
+        hasCode = true;
+        if (needsConversion(code)) {
+          return false;
+        }
+      }
+    }
+    if (hasCode) {
+      checkPrefixMerging(clazz.getType().descriptor);
+    }
+    return true;
+  }
+
+  private void checkPrefixMerging(DexString descriptor) {
     if (!appView.options().enableNeverMergePrefixes) {
       return;
     }
-    DexString descriptor = method.getHolderType().descriptor;
+    // Flags transition monotonically from false to true, so checking get() before set(true) avoids
+    // atomic read-modify-write cache-line contention across worker threads.
     for (DexString neverMergePrefix : neverMerge.getPrefixes()) {
       if (descriptor.startsWith(neverMergePrefix)) {
-        seenNeverMergePrefix.getAndSet(true);
+        if (!seenNeverMergePrefix.get()) {
+          seenNeverMergePrefix.set(true);
+        }
       } else {
         for (DexString exceptionPrefix : neverMerge.getExceptionPrefixes()) {
           if (!descriptor.startsWith(exceptionPrefix)) {
-            seenNotNeverMergePrefix.getAndSet(true);
+            if (!seenNotNeverMergePrefix.get()) {
+              seenNotNeverMergePrefix.set(true);
+            }
             break;
           }
         }

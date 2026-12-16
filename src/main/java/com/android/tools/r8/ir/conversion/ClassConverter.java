@@ -6,6 +6,7 @@ package com.android.tools.r8.ir.conversion;
 
 import com.android.tools.r8.graph.AppView;
 import com.android.tools.r8.graph.Code;
+import com.android.tools.r8.graph.DexApplicationReadFlags;
 import com.android.tools.r8.graph.DexClass;
 import com.android.tools.r8.graph.DexEncodedMethod;
 import com.android.tools.r8.graph.DexProgramClass;
@@ -15,9 +16,11 @@ import com.android.tools.r8.ir.desugar.CfClassSynthesizerDesugaringEventConsumer
 import com.android.tools.r8.ir.desugar.CfInstructionDesugaringEventConsumer;
 import com.android.tools.r8.ir.desugar.itf.InterfaceProcessor;
 import com.android.tools.r8.profile.rewriting.ProfileCollectionAdditions;
+import com.android.tools.r8.utils.InternalOptions;
 import com.android.tools.r8.utils.ThreadUtils;
 import com.android.tools.r8.utils.internal.ObjectUtils;
 import com.android.tools.r8.utils.internal.SetUtils;
+import com.android.tools.r8.utils.threads.BucketProcessor;
 import com.android.tools.r8.utils.timing.Timing;
 import com.google.common.collect.ImmutableList;
 import java.util.ArrayList;
@@ -86,35 +89,53 @@ public abstract class ClassConverter {
   private void internalConvertClasses(
       ClassConverterResult.Builder resultBuilder, ExecutorService executorService, Timing timing)
       throws ExecutionException {
+    InternalOptions options = appView.options();
     Collection<DexProgramClass> classes = appView.appInfo().classes();
     ProfileCollectionAdditions profileCollectionAdditions =
         methodProcessor.getProfileCollectionAdditions();
     CfClassSynthesizerDesugaringEventConsumer classSynthesizerEventConsumer =
         CfClassSynthesizerDesugaringEventConsumer.createForD8(appView, profileCollectionAdditions);
     converter.classSynthesisDesugaring(executorService, classSynthesizerEventConsumer);
-    if (!classSynthesizerEventConsumer.getSynthesizedClasses().isEmpty()) {
+    Set<DexProgramClass> synthesizedClasses = classSynthesizerEventConsumer.getSynthesizedClasses();
+    if (!synthesizedClasses.isEmpty()) {
       classes =
           ImmutableList.<DexProgramClass>builder()
               .addAll(classes)
-              .addAll(classSynthesizerEventConsumer.getSynthesizedClasses())
+              .addAll(synthesizedClasses)
               .build();
     }
 
-    parseLazyCfCodeConcurrently(executorService);
+    // Only treat the compilation as pure-DEX when program classes were actually read from DEX
+    // (GlobalSyntheticsGenerator synthesizes CF classes with neither CF nor DEX program inputs).
+    DexApplicationReadFlags flags = appView.appInfo().app().getFlags();
+    boolean isPureDex =
+        flags.hasReadProgramClassFromDex()
+            && !flags.hasReadProgramClassFromCf()
+            && synthesizedClasses.isEmpty();
 
-    CfInstructionDesugaringEventConsumer instructionDesugaringEventConsumerForPrepareStep =
-        CfInstructionDesugaringEventConsumer.createForD8(
-            appView, profileCollectionAdditions, resultBuilder, methodProcessor);
-    converter.prepareDesugaring(
-        instructionDesugaringEventConsumerForPrepareStep,
-        executorService,
-        appView.appInfo().classes());
-    assert instructionDesugaringEventConsumerForPrepareStep.verifyNothingToFinalize();
+    Collection<DexProgramClass> classesToConvert = classes;
+    if (!isPureDex) {
+      parseLazyCfCodeConcurrently(executorService);
+
+      CfInstructionDesugaringEventConsumer instructionDesugaringEventConsumerForPrepareStep =
+          CfInstructionDesugaringEventConsumer.createForD8(
+              appView, profileCollectionAdditions, resultBuilder, methodProcessor);
+      converter.prepareDesugaring(
+          instructionDesugaringEventConsumerForPrepareStep,
+          executorService,
+          appView.appInfo().classes());
+      assert instructionDesugaringEventConsumerForPrepareStep.verifyNothingToFinalize();
+    } else {
+      assert options.isGeneratingDex();
+      if (options.passthroughDexCode) {
+        // Pure-DEX merges with passthrough enabled can filter out classes whose methods all skip
+        // IR conversion.
+        classesToConvert = filterClassesNeedingConversion(classes, executorService);
+      }
+    }
 
     // TODO(b/179755192): Avoid marking classes as scheduled by building up waves of methods.
-    for (DexProgramClass clazz : classes) {
-      methodProcessor.addScheduled(clazz);
-    }
+    methodProcessor.markAllClassesScheduled();
 
     CfInstructionDesugaringEventConsumer instructionDesugaringEventConsumerForWave =
         CfInstructionDesugaringEventConsumer.createForD8(
@@ -122,11 +143,11 @@ public abstract class ClassConverter {
 
     // Process all classes and wait for all IR processing to complete. Members of the same nest
     // are converted sequentially in a single task.
-    Map<DexType, List<DexProgramClass>> nestGroups = getDeterministicNestGroups(classes);
+    Map<DexType, List<DexProgramClass>> nestGroups = getDeterministicNestGroups(classesToConvert);
     methodProcessor.newWave();
     checkWaveDeterminism(classes);
     ThreadUtils.processItemsThatMatches(
-        classes,
+        classesToConvert,
         clazz ->
             !clazz.isInANest()
                 || ObjectUtils.identical(nestGroups.get(clazz.getNestHost()).get(0), clazz),
@@ -139,7 +160,7 @@ public abstract class ClassConverter {
             convertClass(clazz, instructionDesugaringEventConsumerForWave, threadTiming);
           }
         },
-        appView.options(),
+        options,
         executorService,
         timing,
         DexClass::getTypeName);
@@ -187,6 +208,44 @@ public abstract class ClassConverter {
       methodProcessor.awaitMethodProcessing();
       assert instructionDesugaringEventConsumerForWave.verifyNothingToFinalize();
     }
+  }
+
+  private List<DexProgramClass> filterClassesNeedingConversion(
+      Collection<DexProgramClass> classes, ExecutorService executorService)
+      throws ExecutionException {
+    return new BucketProcessor<DexProgramClass, List<DexProgramClass>>() {
+      @Override
+      protected List<DexProgramClass> emptyResult() {
+        return ImmutableList.of();
+      }
+
+      @Override
+      protected List<DexProgramClass> processBucket(List<DexProgramClass> bucket) {
+        List<DexProgramClass> needsConversion = null;
+        for (DexProgramClass clazz : bucket) {
+          if (!converter.tryFastPathPureDexClass(clazz)) {
+            if (needsConversion == null) {
+              needsConversion = new ArrayList<>();
+            }
+            needsConversion.add(clazz);
+          }
+        }
+        return needsConversion != null ? needsConversion : ImmutableList.of();
+      }
+
+      @Override
+      protected List<DexProgramClass> merge(
+          List<DexProgramClass> left, List<DexProgramClass> right) {
+        if (left.isEmpty()) {
+          return right;
+        }
+        if (right.isEmpty()) {
+          return left;
+        }
+        left.addAll(right);
+        return left;
+      }
+    }.process(classes, appView.options(), executorService);
   }
 
   private void parseLazyCfCodeConcurrently(ExecutorService executorService)

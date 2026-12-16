@@ -236,7 +236,8 @@ public final class D8 {
       SyntheticItems.collectSyntheticInputs(appView);
       timing.end();
 
-      if (AssertionsRewriter.isEnabled(options)) {
+      if (AssertionsRewriter.isEnabled(options)
+          && appView.appInfo().app().getFlags().hasReadProgramClassFromCf()) {
         // Run analysis to mark all <clinit> methods having the javac generated assertion
         // enabling code.
         ClassInitializerAssertionEnablingAnalysis analysis =

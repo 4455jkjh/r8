@@ -4,8 +4,6 @@
 package com.android.tools.r8.ir.conversion;
 
 import com.android.tools.r8.contexts.CompilationContext.ProcessorContext;
-import com.android.tools.r8.graph.DexProgramClass;
-import com.android.tools.r8.graph.DexType;
 import com.android.tools.r8.graph.ProgramMethod;
 import com.android.tools.r8.ir.conversion.callgraph.CallSiteInformation;
 import com.android.tools.r8.ir.desugar.CfInstructionDesugaringEventConsumer;
@@ -14,8 +12,6 @@ import com.android.tools.r8.profile.rewriting.ProfileCollectionAdditions;
 import com.android.tools.r8.threading.SynchronizedTaskCollection;
 import com.android.tools.r8.utils.internal.exceptions.Unreachable;
 import com.android.tools.r8.utils.timing.Timing;
-import it.unimi.dsi.fastutil.objects.ReferenceOpenHashSet;
-import java.util.Set;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.ExecutorService;
 
@@ -24,7 +20,7 @@ public class D8MethodProcessor extends MethodProcessor {
   private final ProfileCollectionAdditions profileCollectionAdditions;
   private final PrimaryD8L8IRConverter converter;
   private final MethodProcessorEventConsumer eventConsumer;
-  private final Set<DexType> scheduled = new ReferenceOpenHashSet<>();
+  private boolean allClassesScheduled;
 
   // Asynchronous method processing actions. These are "terminal" method processing actions in the
   // sense that the method processing is known not to fork any other futures.
@@ -49,9 +45,8 @@ public class D8MethodProcessor extends MethodProcessor {
     this.nonTerminalTasks = new SynchronizedTaskCollection<>(converter.options, executorService);
   }
 
-  public void addScheduled(DexProgramClass clazz) {
-    boolean added = scheduled.add(clazz.getType());
-    assert added;
+  public void markAllClassesScheduled() {
+    allClassesScheduled = true;
   }
 
   public void newWave() {
@@ -87,7 +82,7 @@ public class D8MethodProcessor extends MethodProcessor {
       ProgramMethod method, CfInstructionDesugaringEventConsumer eventConsumer) {
     // TODO(b/179755192): By building up waves of methods in the class converter, we can avoid the
     //  following check and always process the method asynchronously.
-    if (!scheduled.contains(method.getHolderType())
+    if (!allClassesScheduled
         && !converter.appView.getSyntheticItems().isSynthetic(method.getHolder())) {
       // The non-synthetic holder is not scheduled. It will be processed once holder is scheduled.
       return;
@@ -107,7 +102,7 @@ public class D8MethodProcessor extends MethodProcessor {
   public void scheduleDesugaredMethodForProcessing(ProgramMethod method) {
     // TODO(b/179755192): By building up waves of methods in the class converter, we can avoid the
     //  following check and always process the method asynchronously.
-    if (!scheduled.contains(method.getHolderType())
+    if (!allClassesScheduled
         && !converter.appView.getSyntheticItems().isSynthetic(method.getHolder())) {
       // The non-synthetic holder is not scheduled. It will be processed once holder is scheduled.
       return;
