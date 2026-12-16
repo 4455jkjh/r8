@@ -75,12 +75,10 @@ final class IdentityGraphLens extends GraphLens {
   }
 
   @Override
-  protected FieldLookupResult internalLookupField(
-      DexField reference, GraphLens codeLens, LookupFieldContinuation continuation) {
+  protected FieldLookupResult internalLookupField(DexField reference, GraphLens codeLens) {
     // Passes the field reference back to the next graph lens. The identity lens intentionally
     // does not set the rebound field reference, since it does not know what that is.
-    return continuation.lookupField(
-        FieldLookupResult.builder(this).setReference(reference).build());
+    return FieldLookupResult.builder(this).setReference(reference).build();
   }
 
   @Override
@@ -89,11 +87,10 @@ final class IdentityGraphLens extends GraphLens {
       DexMethod context,
       InvokeType type,
       OptionalBool isInterface,
-      GraphLens codeLens,
-      LookupMethodContinuation continuation) {
+      GraphLens codeLens) {
     // Passes the method reference back to the next graph lens. The identity lens intentionally
     // does not set the rebound method reference, since it does not know what that is.
-    return continuation.lookupMethod(lookupMethod(reference, context, type, codeLens, isInterface));
+    return lookupMethod(reference, context, type, codeLens, isInterface);
   }
 
   @Override

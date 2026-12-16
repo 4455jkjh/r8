@@ -10,7 +10,6 @@ import static com.android.tools.r8.KotlinCompilerTool.KotlinCompilerVersion.KOTL
 import static com.android.tools.r8.KotlinCompilerTool.KotlinCompilerVersion.KOTLINC_2_1_10;
 import static com.android.tools.r8.utils.codeinspector.Matchers.isAbsent;
 import static com.android.tools.r8.utils.codeinspector.Matchers.isPresent;
-import static com.android.tools.r8.utils.codeinspector.Matchers.isPresentIf;
 import static org.hamcrest.MatcherAssert.assertThat;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertNotNull;
@@ -27,7 +26,6 @@ import com.android.tools.r8.naming.MemberNaming.MethodSignature;
 import com.android.tools.r8.references.ClassReference;
 import com.android.tools.r8.references.Reference;
 import com.android.tools.r8.synthesis.SyntheticItemsTestUtils;
-import com.android.tools.r8.utils.AndroidApiLevel;
 import com.android.tools.r8.utils.codeinspector.ClassSubject;
 import com.android.tools.r8.utils.codeinspector.InstructionSubject;
 import com.android.tools.r8.utils.codeinspector.MethodSubject;
@@ -111,7 +109,11 @@ public class KotlinClassInlinerTest extends AbstractR8KotlinTestBase {
               if (testParameters.isCfRuntime() && !hasKotlinCGeneratedLambdaClasses) {
                 assertEquals(4, inspector.allClasses().size());
               } else {
-                assertEquals(6, inspector.allClasses().size());
+                assertEquals(
+                    testParameters.inliningOfConstructorsWithFinalFieldsUsingUnsafeStoreFence()
+                        ? 8
+                        : 6,
+                    inspector.allClasses().size());
               }
             });
   }
@@ -139,7 +141,11 @@ public class KotlinClassInlinerTest extends AbstractR8KotlinTestBase {
               if (testParameters.isCfRuntime() && !hasKotlinCGeneratedLambdaClasses) {
                 assertEquals(4, inspector.allClasses().size());
               } else {
-                assertEquals(6, inspector.allClasses().size());
+                assertEquals(
+                    testParameters.inliningOfConstructorsWithFinalFieldsUsingUnsafeStoreFence()
+                        ? 8
+                        : 6,
+                    inspector.allClasses().size());
               }
             });
   }
@@ -259,23 +265,29 @@ public class KotlinClassInlinerTest extends AbstractR8KotlinTestBase {
                     "-neverinline class * { void testBigExtraMethodReturningLambda(...); }"))
         .inspect(
             inspector -> {
+              int numClasses;
               if (kotlinParameters.getLambdaGeneration().isClass()) {
-                assertThat(
-                    inspector.clazz(
-                        "class_inliner_lambda_k_style.MainKt$testKotlinSequencesStateless$1"),
-                    isPresentIf(
-                        testParameters.isDexRuntime()
-                            && testParameters
-                                .getApiLevel()
-                                .isGreaterThanOrEqualTo(AndroidApiLevel.T)));
-                assertThat(
-                    inspector.clazz(
-                        "class_inliner_lambda_k_style.MainKt$testKotlinSequencesStateful$1"),
-                    isAbsent());
-                assertThat(
-                    inspector.clazz("class_inliner_lambda_k_style.MainKt$testBigExtraMethod$1"),
-                    isAbsent());
+                if (testParameters.isCfRuntime()) {
+                  numClasses = 14;
+                } else if (!testParameters.canUseDefaultAndStaticInterfaceMethods()) {
+                  numClasses = 15;
+                } else if (testParameters.canUseJavaLangInvokeVarHandleStoreStoreFence()) {
+                  numClasses = 16;
+                } else {
+                  numClasses = 18;
+                }
+              } else {
+                if (testParameters.isCfRuntime()) {
+                  numClasses = 9;
+                } else if (!testParameters.canUseDefaultAndStaticInterfaceMethods()) {
+                  numClasses = 10;
+                } else if (testParameters.canUseJavaLangInvokeVarHandleStoreStoreFence()) {
+                  numClasses = 11;
+                } else {
+                  numClasses = 13;
+                }
               }
+              assertEquals(numClasses, inspector.allClasses().size());
             });
   }
 

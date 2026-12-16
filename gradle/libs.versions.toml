@@ -12,8 +12,7 @@ fastUtil = "8.5.12"
 fastdoubleparser = "0.8.0"
 gcpGradlePlugin = "1.0.2"
 gson = "2.14.0"
-guava = "32.1.2-jre"
-j2objcAnnotations = "2.8"
+guava = "33.8.0-jre"
 # Determined by Gradle, needs to be updated with Gradle upgrades.
 jacoco = "0.8.15"
 javassist = "3.29.2-GA"
@@ -39,6 +38,9 @@ toolsAapt2 = "9.1.0-alpha09-14792394"
 tools = "31.5.0-alpha04"
 zipflinger = "9.0.0"
 
+# tools/create_local_maven_with_dependencies.py parses this file. It puts aliases that end
+# in "GradlePlugin" (except retryGradlePlugin) into third_party/dependencies_plugin, and all
+# other aliases into third_party/dependencies.
 [libraries]
 androidxAnnotation = { module = "androidx.annotation:annotation", version.ref = "androidxAnnotation" }
 androidxCollection = { module = "androidx.collection:collection", version.ref = "androidxCollection" }
@@ -60,7 +62,6 @@ fastUtil  = { module = "it.unimi.dsi:fastutil", version.ref = "fastUtil" }
 gcpGradlePlugin = { module = "androidx.build.gradle.gcpbuildcache:androidx.build.gradle.gcpbuildcache.gradle.plugin", version.ref = "gcpGradlePlugin" }
 gson = { module = "com.google.code.gson:gson", version.ref = "gson" }
 guava  = { module = "com.google.guava:guava", version.ref = "guava" }
-j2objcAnnotations = { module = "com.google.j2objc:j2objc-annotations", version.ref = "j2objcAnnotations" }
 jacocoAgent = { module = "org.jacoco:org.jacoco.agent", version.ref = "jacoco" }
 jacocoAnt = { module = "org.jacoco:org.jacoco.ant", version.ref = "jacoco" }
 javassist = { module = "org.javassist:javassist", version.ref = "javassist" }
@@ -87,6 +88,7 @@ playwright = { module = "com.microsoft.playwright:playwright", version.ref = "pl
 protobuf = { module = "com.google.protobuf:protobuf-java", version.ref = "protobuf" }
 protobufUtil = { module = "com.google.protobuf:protobuf-java-util", version.ref = "protobuf" }
 protobufGradlePlugin = { module = "com.google.protobuf:protobuf-gradle-plugin", version.ref = "protobufGradlePlugin" }
+protoc = { module = "com.google.protobuf:protoc", version.ref = "protobuf" }
 retryGradlePlugin = { module = "org.gradle:test-retry-gradle-plugin", version.ref = "retryGradlePlugin" }
 smali = { module = "com.android.tools.smali:smali", version.ref = "smali" }
 smaliUtil = { module = "com.android.tools.smali:smali-util", version.ref = "smali" }

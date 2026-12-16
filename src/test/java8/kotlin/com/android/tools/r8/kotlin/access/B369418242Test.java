@@ -36,11 +36,7 @@ public class B369418242Test extends KotlinTestBase {
   @BeforeClass
   public static void setup() throws Exception {
     Path classpath = getStaticTemp().newFolder().toPath().resolve("out.jar");
-    ZipBuilder.builder(classpath)
-        .addFilesRelative(
-            ToolHelper.getClassPathForTests(),
-            ToolHelper.getClassFileForTestClass(Helper.getClassA()),
-            ToolHelper.getClassFileForTestClass(B.class))
+    ToolHelper.addTestClassesToZip(ZipBuilder.builder(classpath), Helper.getClassA(), B.class)
         .build();
     compiledJars =
         getCompileMemoizer(

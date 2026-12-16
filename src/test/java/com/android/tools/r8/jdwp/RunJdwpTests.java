@@ -26,7 +26,6 @@ import com.google.common.collect.ImmutableSet;
 import java.io.File;
 import java.io.IOException;
 import java.nio.file.Path;
-import java.nio.file.Paths;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
@@ -297,12 +296,13 @@ public class RunJdwpTests extends TestBase {
   private static File compileLibraries(DexRuntime dexRuntime) throws Exception {
     // Selects appropriate jar according to min api level for the selected runtime.
     AndroidApiLevel minApi = dexRuntime.getMinApiLevel();
-    Path classPath = ToolHelper.getClassPathForTests();
-    Path testPath = classPath.resolve(Paths.get("com", "android", "tools", "r8", "jdwp"));
     List<Path> extraTestResources = new ArrayList<>(2 * EXTRA_TESTS.size());
     for (String test : EXTRA_TESTS.keySet()) {
-      extraTestResources.add(testPath.resolve(test + ".class"));
-      extraTestResources.add(testPath.resolve(test.replace("Test", "Debuggee") + ".class"));
+      extraTestResources.add(
+          ToolHelper.getClassFileForTestClass(Class.forName("com.android.tools.r8.jdwp." + test)));
+      extraTestResources.add(
+          ToolHelper.getClassFileForTestClass(
+              Class.forName("com.android.tools.r8.jdwp." + test.replace("Test", "Debuggee"))));
     }
     File d8Out = getStaticTemp().newFolder();
     D8.run(

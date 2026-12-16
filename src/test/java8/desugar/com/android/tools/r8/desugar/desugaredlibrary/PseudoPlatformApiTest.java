@@ -48,10 +48,9 @@ public class PseudoPlatformApiTest extends DesugaredLibraryTestBase {
   }
 
   private Path androidJarAdditions() throws Exception {
-    return ZipBuilder.builder(temp.newFile("additions_android.jar").toPath())
-        .addFilesRelative(
-            ToolHelper.getClassPathForTests(),
-            ToolHelper.getClassFileForTestClass(PseudoPlatformInterface.class))
+    return ToolHelper.addTestClassesToZip(
+            ZipBuilder.builder(temp.newFile("additions_android.jar").toPath()),
+            PseudoPlatformInterface.class)
         .build();
   }
 

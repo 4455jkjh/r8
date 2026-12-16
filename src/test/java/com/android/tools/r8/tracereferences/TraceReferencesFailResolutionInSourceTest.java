@@ -55,17 +55,11 @@ public class TraceReferencesFailResolutionInSourceTest extends TestBase {
   public void testInvalidResolution() throws Exception {
     Path dir = temp.newFolder().toPath();
     Path targetJar =
-        ZipBuilder.builder(dir.resolve("target.jar"))
-            .addFilesRelative(
-                ToolHelper.getClassPathForTests(), ToolHelper.getClassFileForTestClass(I.class))
+        ToolHelper.addTestClassesToZip(ZipBuilder.builder(dir.resolve("target.jar")), I.class)
             .build();
     Path sourceJar =
-        ZipBuilder.builder(dir.resolve("source.jar"))
-            .addFilesRelative(
-                ToolHelper.getClassPathForTests(),
-                ToolHelper.getClassFileForTestClass(A.class),
-                ToolHelper.getClassFileForTestClass(B.class),
-                ToolHelper.getClassFileForTestClass(Main.class))
+        ToolHelper.addTestClassesToZip(
+                ZipBuilder.builder(dir.resolve("source.jar")), A.class, B.class, Main.class)
             .build();
     SeenReferencesConsumer consumer = new SeenReferencesConsumer();
     TraceReferences.run(

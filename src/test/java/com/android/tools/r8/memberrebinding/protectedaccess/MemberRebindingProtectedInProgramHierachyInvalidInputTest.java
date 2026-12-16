@@ -3,13 +3,9 @@
 // BSD-style license that can be found in the LICENSE file.
 package com.android.tools.r8.memberrebinding.protectedaccess;
 
-import static org.hamcrest.CoreMatchers.containsString;
-
-import com.android.tools.r8.SingleTestRunResult;
 import com.android.tools.r8.TestBase;
 import com.android.tools.r8.TestParameters;
 import com.android.tools.r8.TestParametersCollection;
-import com.android.tools.r8.TestRuntime.CfVm;
 import com.android.tools.r8.memberrebinding.protectedaccess.p1.ClassWithProtectedField;
 import com.android.tools.r8.memberrebinding.protectedaccess.p2.SubClassOfClassWithProtectedField;
 import org.junit.Test;
@@ -36,12 +32,7 @@ public class MemberRebindingProtectedInProgramHierachyInvalidInputTest extends T
         .addProgramClasses(SubClassOfClassWithProtectedField.class, TestClass.class)
         .addProgramClassFileData(getTransformedClass())
         .run(parameters.getRuntime(), TestClass.class)
-        .applyIfCfRuntime(
-            vm -> vm.isNewerThanOrEqual(CfVm.JDK21),
-            r -> r.assertFailureWithErrorThatThrows(VerifyError.class),
-            vm -> vm == CfVm.JDK11,
-            SingleTestRunResult::assertFailure, // JDK-11 either crash or report VerifyError.
-            r -> r.assertFailureWithOutputThatMatches(containsString("SIGSEGV")));
+        .assertFailureWithErrorThatThrows(VerifyError.class);
   }
 
   @Test

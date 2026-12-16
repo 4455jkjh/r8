@@ -39,6 +39,7 @@ import com.google.common.collect.ImmutableSet;
 import it.unimi.dsi.fastutil.ints.Int2ReferenceArrayMap;
 import it.unimi.dsi.fastutil.objects.ReferenceOpenHashSet;
 import java.util.ArrayDeque;
+import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collection;
 import java.util.Collections;
@@ -49,7 +50,6 @@ import java.util.IdentityHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
-import java.util.RandomAccess;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.function.Consumer;
@@ -100,13 +100,11 @@ public class DexItemFactory {
 
   private final DexTypeStorage types = new DexTypeStorage();
 
-  private Map<DexField, DexField> fields = new ConcurrentHashMap<>();
-  private Map<DexField, DexField> committedFields = new HashMap<>();
+  private final DexFieldStorage fields = new DexFieldStorage();
 
   private final DexProtoStorage protos = new DexProtoStorage();
 
-  private Map<DexMethod, DexMethod> methods = new ConcurrentHashMap<>();
-  private Map<DexMethod, DexMethod> committedMethods = new HashMap<>();
+  private final DexMethodStorage methods = new DexMethodStorage();
 
   // DexDebugEvent Canonicalization.
   private final Map<Integer, AdvanceLine> advanceLines = new ConcurrentHashMap<>();
@@ -4595,6 +4593,20 @@ public class DexItemFactory {
     return strings.getOrCreate(size, content);
   }
 
+  /**
+   * Looks up or creates a canonical {@link DexString} from the NUL-terminated MUTF-8 slice {@code
+   * buffer[start..end)}, where {@code hash} must equal {@code
+   * Arrays.hashCode(Arrays.copyOfRange(buffer, start, end))} (i.e., {@code h = 31 * h + b} starting
+   * from {@code 1} over all bytes in {@code [start, end)}, including the trailing NUL).
+   */
+  public DexString createStringFromDexSlice(int size, byte[] buffer, int start, int end, int hash) {
+    DexString result = strings.getOrCreateSlice(size, buffer, start, end, hash);
+    if (Marker.hasMarkerPrefix(result.content)) {
+      markers.put(result, result);
+    }
+    return result;
+  }
+
   public DexString createString(String source) {
     assert source != null;
     return strings.getOrCreate(source);
@@ -4992,8 +5004,10 @@ public class DexItemFactory {
   }
 
   public DexField createField(DexType clazz, DexType type, DexString name) {
-    DexField field = new DexField(clazz, type, name, skipNameValidationForTesting);
-    return canonicalize(committedFields, fields, field);
+    assert clazz != null;
+    assert type != null;
+    assert name != null;
+    return fields.getOrCreate(clazz, type, name, skipNameValidationForTesting);
   }
 
   public DexField createField(DexType clazz, DexType type, String name) {
@@ -5024,13 +5038,10 @@ public class DexItemFactory {
     return protos.getOrCreate(returnType, parameters);
   }
 
-  /**
-   * Creates a canonical {@link DexProto}. {@code parameters} must implement {@link RandomAccess}.
-   */
-  public DexProto createProto(DexType returnType, List<DexType> parameters) {
+  @SuppressWarnings("NonApiType")
+  public DexProto createProto(DexType returnType, ArrayList<DexType> parameters) {
     assert returnType != null;
     assert parameters != null;
-    assert parameters instanceof RandomAccess;
     return protos.getOrCreate(returnType, parameters);
   }
 
@@ -5093,8 +5104,10 @@ public class DexItemFactory {
   }
 
   public DexMethod createMethod(DexType holder, DexProto proto, DexString name) {
-    DexMethod method = new DexMethod(holder, proto, name, skipNameValidationForTesting);
-    return canonicalize(committedMethods, methods, method);
+    assert holder != null;
+    assert proto != null;
+    assert name != null;
+    return methods.getOrCreate(holder, proto, name, skipNameValidationForTesting);
   }
 
   public DexMethod createMethod(DexType holder, DexProto proto, String name) {
@@ -5250,12 +5263,10 @@ public class DexItemFactory {
 
   public void commitPendingItems() {
     commitPendingItems(committedMethodHandles, methodHandles);
-    commitPendingItems(committedFields, fields);
-    commitPendingItems(committedMethods, methods);
   }
 
   public int getNumberOfUncommittedItems() {
-    return methodHandles.size() + fields.size() + methods.size();
+    return methodHandles.size();
   }
 
   private static <K, V> void commitPendingItems(Map<K, V> committed, Map<K, V> pending) {

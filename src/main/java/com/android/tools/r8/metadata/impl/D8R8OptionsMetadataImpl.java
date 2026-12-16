@@ -25,27 +25,27 @@ abstract class D8R8OptionsMetadataImpl<
 
   @Expose
   @SerializedName("apiModeling")
-  private final ApiModelingMetadata apiModelingMetadata;
+  private ApiModelingMetadata apiModelingMetadata;
 
   @Expose
   @SerializedName("libraryDesugaring")
-  private final LibraryDesugaringMetadata libraryDesugaringMetadata;
+  private LibraryDesugaringMetadata libraryDesugaringMetadata;
 
   @Expose
   @SerializedName("minApiLevel")
-  private final String minApiLevel;
+  private String minApiLevel;
 
   @Expose
   @SerializedName("minApiLevelMajor")
-  private final Integer minApiLevelMajor;
+  private Integer minApiLevelMajor;
 
   @Expose
   @SerializedName("minApiLevelMinor")
-  private final Integer minApiLevelMinor;
+  private Integer minApiLevelMinor;
 
   @Expose
   @SerializedName("isDebugModeEnabled")
-  private final boolean isDebugModeEnabled;
+  private boolean isDebugModeEnabled;
 
   public D8R8OptionsMetadataImpl(
       ApiModelingMetadata apiModelingMetadata,

@@ -33,55 +33,55 @@ public class R8OptionsMetadataImpl
 
   @Expose
   @SerializedName("hasObfuscationDictionary")
-  private final boolean hasObfuscationDictionary;
+  private boolean hasObfuscationDictionary;
 
   @Expose
   @SerializedName("hasClassObfuscationDictionary")
-  private final boolean hasClassObfuscationDictionary;
+  private boolean hasClassObfuscationDictionary;
 
   @Expose
   @SerializedName("hasPackageObfuscationDictionary")
-  private final boolean hasPackageObfuscationDictionary;
+  private boolean hasPackageObfuscationDictionary;
 
   @Expose
   @SerializedName("keepAnnotations")
-  private final R8KeepAnnotationsMetadata keepAnnotationsMetadata;
+  private R8KeepAnnotationsMetadata keepAnnotationsMetadata;
 
   @Expose
   @SerializedName("keepAttributes")
-  private final R8KeepAttributesMetadata keepAttributesMetadata;
+  private R8KeepAttributesMetadata keepAttributesMetadata;
 
   @Expose
   @SerializedName("isAccessModificationEnabled")
-  private final boolean isAccessModificationEnabled;
+  private boolean isAccessModificationEnabled;
 
   @Expose
   @SerializedName("isFlattenPackageHierarchyEnabled")
-  private final boolean isFlattenPackageHierarchyEnabled;
+  private boolean isFlattenPackageHierarchyEnabled;
 
   @Expose
   @SerializedName("isObfuscationEnabled")
-  private final boolean isObfuscationEnabled;
+  private boolean isObfuscationEnabled;
 
   @Expose
   @SerializedName("isOptimizationsEnabled")
-  private final boolean isOptimizationsEnabled;
+  private boolean isOptimizationsEnabled;
 
   @Expose
   @SerializedName("isProGuardCompatibilityModeEnabled")
-  private final boolean isProGuardCompatibilityModeEnabled;
+  private boolean isProGuardCompatibilityModeEnabled;
 
   @Expose
   @SerializedName("isProtoLiteOptimizationEnabled")
-  private final boolean isProtoLiteOptimizationEnabled;
+  private boolean isProtoLiteOptimizationEnabled;
 
   @Expose
   @SerializedName("isRepackageClassesEnabled")
-  private final boolean isRepackageClassesEnabled;
+  private boolean isRepackageClassesEnabled;
 
   @Expose
   @SerializedName("isShrinkingEnabled")
-  private final boolean isShrinkingEnabled;
+  private boolean isShrinkingEnabled;
 
   public R8OptionsMetadataImpl(
       AppView<? extends AppInfoWithClassHierarchy> appView, InternalOptions options) {

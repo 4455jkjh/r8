@@ -57,7 +57,9 @@ public class StacktracePreservationTest extends TestBase {
     // }
 
     // The test assumes that all targets are >= 24
-    List<AndroidApiLevel> targets = ImmutableList.of(AndroidApiLevel.LATEST, AndroidApiLevel.Sv2);
+    // TODO(b/597239301): Update to AndroidApiLevel.LATEST once ART 18 VM is added.
+    List<AndroidApiLevel> targets =
+        ImmutableList.of(AndroidApiLevel.CINNAMON_BUN_2, AndroidApiLevel.Sv2);
 
     Version maxVm = Version.V17_2_0;
 

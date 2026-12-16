@@ -57,6 +57,7 @@ import java.util.Map.Entry;
 import java.util.Set;
 import java.util.TreeMap;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.ConcurrentLinkedQueue;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.ExecutorService;
 import java.util.function.Consumer;
@@ -247,8 +248,13 @@ public class ComposingBuilder {
     private final Set<RewriteFrameMappingInformation> rewriteFrameInformation =
         new ReferenceOpenHashSet<>();
 
-    /** Map of newly added outline call site informations which do not require any rewriting. */
-    private Map<ClassTypeNameAndMethodName, OutlineCallsiteMappingInformation>
+    /**
+     * Map of outline call site informations keyed by outline method. During parallel composition,
+     * {@code current} uses {@link ConcurrentHashMap} and {@link ConcurrentLinkedQueue}; on commit,
+     * {@code committed} is single-threaded and deduplicates entries by identity into {@link
+     * ReferenceOpenHashSet}.
+     */
+    private Map<ClassTypeNameAndMethodName, Collection<OutlineCallsiteMappingInformation>>
         outlineCallsiteInformation = new ConcurrentHashMap<>();
 
     /**
@@ -361,58 +367,98 @@ public class ComposingBuilder {
 
     private void commitOutlineCallsiteInformation(
         ComposingData current, ClassNameMapper classNameMapper) {
-      // To commit outline call site information, we take the previously committed and bring forward
-      // to a new mapping, and potentially rewrite source positions if available.
-      Map<ClassTypeNameAndMethodName, OutlineCallsiteMappingInformation> newOutlineCallsiteInfo =
-          new HashMap<>();
+      // Bring previously committed call sites forward to the new mapping, updating outline
+      // positions and descriptors when the outline method or its types changed.
+      Map<ClassTypeNameAndMethodName, Collection<OutlineCallsiteMappingInformation>>
+          updatedCallsites = new HashMap<>();
       Map<String, String> inverse = classNameMapper.getObfuscatedToOriginalMapping().inverse;
       outlineCallsiteInformation.forEach(
-          (holderAndMethodNameOfOutline, outlineInfo) -> {
-            UpdateOutlineCallsiteInformation updateOutlineCallsiteInformation =
-                current.outlineSourcePositionsUpdated.get(holderAndMethodNameOfOutline);
-            String newMethodName = outlineInfo.getOutline().getMethodName();
-            if (updateOutlineCallsiteInformation != null) {
-              // We have a callsite mapping that we need to update.
-              MappedRangeOriginalToMinifiedMap originalToMinifiedMap =
-                  MappedRangeOriginalToMinifiedMap.build(
-                      updateOutlineCallsiteInformation.newMappedRanges);
-              Int2IntSortedMap newPositionMap = new Int2IntLinkedOpenHashMap();
-              outlineInfo
-                  .getPositions()
-                  .forEach(
-                      (originalPosition, destination) ->
-                          originalToMinifiedMap.visitMinified(
-                              originalPosition,
-                              newMinified ->
-                                  newPositionMap.put(newMinified, destination.intValue())));
-              outlineInfo.setPositionsInternal(newPositionMap);
-              newMethodName = updateOutlineCallsiteInformation.newMethodName;
-            }
-            // Holder, return type or formals could have changed the outline descriptor.
-            MethodReference outline = outlineInfo.getOutline();
-            ClassReference newHolder =
-                mapTypeReference(inverse, outline.getHolderClass()).asClass();
-            outlineInfo.setOutlineInternal(
-                Reference.method(
-                    newHolder,
-                    newMethodName,
-                    mapTypeReferences(inverse, outline.getFormalTypes()),
-                    mapTypeReference(inverse, outline.getReturnType())));
-            newOutlineCallsiteInfo.put(
-                new ClassTypeNameAndMethodName(
-                    newHolder.getTypeName(), holderAndMethodNameOfOutline.getMethodName()),
-                outlineInfo);
-          });
-      newOutlineCallsiteInfo.putAll(current.outlineCallsiteInformation);
-      outlineCallsiteInformation = newOutlineCallsiteInfo;
+          (outlineKey, callsites) ->
+              commitCallsitesForOutline(
+                  callsites,
+                  current.outlineSourcePositionsUpdated.get(outlineKey),
+                  inverse,
+                  updatedCallsites));
+      current.outlineCallsiteInformation.forEach(
+          (outlineKey, callsites) -> addCallsites(updatedCallsites, outlineKey, callsites));
+      outlineCallsiteInformation = updatedCallsites;
+    }
+
+    private void commitCallsitesForOutline(
+        Collection<OutlineCallsiteMappingInformation> callsites,
+        UpdateOutlineCallsiteInformation outlineUpdate,
+        Map<String, String> inverse,
+        Map<ClassTypeNameAndMethodName, Collection<OutlineCallsiteMappingInformation>>
+            updatedCallsites) {
+      MappedRangeOriginalToMinifiedMap originalToMinifiedMap =
+          outlineUpdate != null
+              ? MappedRangeOriginalToMinifiedMap.build(outlineUpdate.newMappedRanges)
+              : null;
+      for (OutlineCallsiteMappingInformation callsite : callsites) {
+        String newMethodName = callsite.getOutline().getMethodName();
+        if (outlineUpdate != null) {
+          remapOutlineCallsitePositions(callsite, originalToMinifiedMap);
+          newMethodName = outlineUpdate.newMethodName;
+        }
+        ClassReference newHolder = updateOutlineCallsiteReference(callsite, newMethodName, inverse);
+        ClassTypeNameAndMethodName newKey =
+            new ClassTypeNameAndMethodName(newHolder.getTypeName(), newMethodName);
+        addCallsite(updatedCallsites, newKey, callsite);
+      }
+    }
+
+    private static void addCallsite(
+        Map<ClassTypeNameAndMethodName, Collection<OutlineCallsiteMappingInformation>> map,
+        ClassTypeNameAndMethodName key,
+        OutlineCallsiteMappingInformation callsite) {
+      map.computeIfAbsent(key, ignore -> new ReferenceOpenHashSet<>()).add(callsite);
+    }
+
+    private static void addCallsites(
+        Map<ClassTypeNameAndMethodName, Collection<OutlineCallsiteMappingInformation>> map,
+        ClassTypeNameAndMethodName key,
+        Collection<OutlineCallsiteMappingInformation> callsites) {
+      map.computeIfAbsent(key, ignore -> new ReferenceOpenHashSet<>()).addAll(callsites);
+    }
+
+    private static void remapOutlineCallsitePositions(
+        OutlineCallsiteMappingInformation outlineInfo,
+        MappedRangeOriginalToMinifiedMap originalToMinifiedMap) {
+      Int2IntSortedMap newPositionMap = new Int2IntLinkedOpenHashMap();
+      outlineInfo
+          .getPositions()
+          .forEach(
+              (originalPosition, destination) ->
+                  originalToMinifiedMap.visitMinified(
+                      originalPosition,
+                      newMinified -> newPositionMap.put(newMinified, destination.intValue())));
+      outlineInfo.setPositionsInternal(newPositionMap);
+    }
+
+    private ClassReference updateOutlineCallsiteReference(
+        OutlineCallsiteMappingInformation outlineInfo,
+        String newMethodName,
+        Map<String, String> inverse) {
+      // Holder, return type or formals could have changed the outline descriptor.
+      MethodReference outline = outlineInfo.getOutline();
+      ClassReference newHolder = mapClassReference(inverse, outline.getHolderClass());
+      outlineInfo.setOutlineInternal(
+          Reference.method(
+              newHolder,
+              newMethodName,
+              mapTypeReferences(inverse, outline.getFormalTypes()),
+              mapTypeReference(inverse, outline.getReturnType())));
+      return newHolder;
     }
 
     public void addNewOutlineCallsiteInformation(
         MethodReference outline, OutlineCallsiteMappingInformation outlineCallsiteInfo) {
-      outlineCallsiteInformation.put(
-          new ClassTypeNameAndMethodName(
-              outline.getHolderClass().getTypeName(), outline.getMethodName()),
-          outlineCallsiteInfo);
+      outlineCallsiteInformation
+          .computeIfAbsent(
+              new ClassTypeNameAndMethodName(
+                  outline.getHolderClass().getTypeName(), outline.getMethodName()),
+              ignore -> new ConcurrentLinkedQueue<>())
+          .add(outlineCallsiteInfo);
     }
 
     public UpdateOutlineCallsiteInformation getUpdateOutlineCallsiteInformation(
@@ -458,10 +504,6 @@ public class ComposingBuilder {
     ClassTypeNameAndMethodName(String holderTypeName, String methodName) {
       this.holderTypeName = holderTypeName;
       this.methodName = methodName;
-    }
-
-    String getMethodName() {
-      return methodName;
     }
 
     @Override

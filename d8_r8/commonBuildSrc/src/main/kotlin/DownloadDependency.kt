@@ -2,12 +2,10 @@
 // for details. All rights reserved. Use of this source code is governed by a
 // BSD-style license that can be found in the LICENSE file.
 
-import java.io.BufferedReader
 import java.io.File
 import java.io.IOException
-import java.io.InputStreamReader
 import java.nio.charset.StandardCharsets
-import java.util.stream.Collectors
+import java.nio.file.Files
 import javax.inject.Inject
 import org.gradle.api.DefaultTask
 import org.gradle.api.file.DirectoryProperty
@@ -18,8 +16,11 @@ import org.gradle.api.tasks.InputFile
 import org.gradle.api.tasks.Internal
 import org.gradle.api.tasks.OutputDirectory
 import org.gradle.api.tasks.OutputFile
+import org.gradle.api.tasks.PathSensitive
+import org.gradle.api.tasks.PathSensitivity
 import org.gradle.api.tasks.TaskAction
 import org.gradle.internal.os.OperatingSystem
+import org.gradle.work.DisableCachingByDefault
 import org.gradle.workers.WorkAction
 import org.gradle.workers.WorkParameters
 import org.gradle.workers.WorkerExecutor
@@ -43,12 +44,14 @@ public abstract class DownloadWorkAction : WorkAction<DownloadWorkParameters> {
     val outputDir = parameters.outputDir.asFile.get()
     val successFile = parameters.successFile.asFile.get()
     val root = parameters.rootDir.get()
-
-    if (successFile.exists()) {
-      successFile.delete()
+    val expectedSha1 = readSha1(sha1File)
+    if (expectedSha1.isEmpty()) {
+      throw IOException("Empty sha1 file: $sha1File")
     }
-    if (outputDir.exists()) {
-      outputDir.deleteRecursively()
+
+    Files.deleteIfExists(successFile.toPath())
+    if (outputDir.exists() && !outputDir.deleteRecursively()) {
+      throw IOException("Failed to delete stale output directory: $outputDir")
     }
 
     when (parameters.dependencyType.get()) {
@@ -59,7 +62,8 @@ public abstract class DownloadWorkAction : WorkAction<DownloadWorkParameters> {
         downloadFromX20(sha1File, root)
       }
     }
-    successFile.createNewFile()
+    successFile.parentFile?.mkdirs()
+    successFile.writeText(expectedSha1, StandardCharsets.UTF_8)
   }
 
   @Throws(IOException::class, InterruptedException::class)
@@ -88,21 +92,19 @@ public abstract class DownloadWorkAction : WorkAction<DownloadWorkParameters> {
     builder.redirectErrorStream(true)
     val command = java.lang.String.join(" ", builder.command())
     val p = builder.start()
+    val output = p.inputStream.bufferedReader(StandardCharsets.UTF_8).use { it.readText() }
     val exit = p.waitFor()
     if (exit != 0) {
-      throw IOException(
-        "Process failed for $command\n" +
-          BufferedReader(InputStreamReader(p.inputStream, StandardCharsets.UTF_8))
-            .lines()
-            .collect(Collectors.joining("\n"))
-      )
+      throw IOException("Process failed for $command\n$output")
     }
   }
 }
 
+@DisableCachingByDefault(because = "Downloads from GCS/X20 with its own sha1/success-file caching")
 public abstract class DownloadDependency : DefaultTask() {
 
-  @get:InputFile public abstract val sha1File: RegularFileProperty
+  @get:[InputFile PathSensitive(PathSensitivity.NONE)]
+  public abstract val sha1File: RegularFileProperty
 
   @get:OutputDirectory public abstract val outputDir: DirectoryProperty
 
@@ -140,19 +142,33 @@ public abstract class DownloadDependency : DefaultTask() {
   }
 }
 
+private fun readSha1(file: File): String = file.readText(StandardCharsets.UTF_8).trim()
+
+private fun isNonEmptyDirectory(dir: File): Boolean =
+  dir.isDirectory &&
+    try {
+      Files.list(dir.toPath()).use { it.findFirst().isPresent }
+    } catch (_: IOException) {
+      false
+    }
+
 private fun shouldExecute(
   outputDir: File,
   tarGzFile: File,
   sha1File: File,
   successFile: File,
 ): Boolean {
-  if (
-    outputDir.exists() &&
-      tarGzFile.exists() &&
-      successFile.exists() &&
-      sha1File.lastModified() <= successFile.lastModified()
-  ) {
-    return false
+  if (isNonEmptyDirectory(outputDir) && tarGzFile.isFile && successFile.isFile) {
+    val expectedSha1 = readSha1(sha1File)
+    val actualSha1 =
+      try {
+        readSha1(successFile)
+      } catch (_: IOException) {
+        return true
+      }
+    if (expectedSha1.isNotEmpty() && expectedSha1 == actualSha1) {
+      return false
+    }
   }
   return true
 }

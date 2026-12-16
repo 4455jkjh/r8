@@ -14,12 +14,12 @@ import com.android.tools.r8.ToolHelper;
 import com.android.tools.r8.ToolHelper.ArtCommandBuilder;
 import com.android.tools.r8.ToolHelper.ProcessResult;
 import com.android.tools.r8.utils.AndroidApiLevel;
+import com.android.tools.r8.utils.ZipUtils;
 import com.android.tools.r8.utils.ZipUtils.ZipBuilder;
 import com.android.tools.r8.utils.internal.FileUtils;
 import com.android.tools.r8.utils.internal.StringUtils;
 import com.google.common.collect.ImmutableList;
 import java.nio.file.Path;
-import java.nio.file.Paths;
 import org.junit.Test;
 import org.junit.runner.RunWith;
 import org.junit.runners.Parameterized;
@@ -83,16 +83,11 @@ public class TurkishLocaleMultiReleaseJarTest extends TestBase {
   private Path buildMultiReleaseJarWithUpperCaseMetaInf(Path dir) throws Exception {
     // Compiler will to check String.toLowerCase() of zip entries.
     Path jar = dir.resolve("test.jar");
+    Path classFile = ToolHelper.getClassFileForTestClass(TestClass.class);
+    String entryName = ZipUtils.zipEntryNameForClass(TestClass.class);
     ZipBuilder.builder(jar)
-        .addFilesRelative(
-            ToolHelper.getClassPathForTests(), ToolHelper.getClassFileForTestClass(TestClass.class))
-        .addFile(
-            Paths.get("META-INF/versions/9")
-                .resolve(
-                    ToolHelper.getClassPathForTests()
-                        .relativize(ToolHelper.getClassFileForTestClass(TestClass.class)))
-                .toString(),
-            ToolHelper.getClassFileForTestClass(TestClass.class))
+        .addFile(entryName, classFile)
+        .addFile("META-INF/versions/9/" + entryName, classFile)
         .build();
     return jar;
   }

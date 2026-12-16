@@ -307,13 +307,16 @@ public class SynthesizedRulesFromApiLevelTest extends TestBase {
           "-assumevalues class android.os.Build$VERSION { int * return 1..1000; }",
           "-assumevalues class android.os.Build$VERSION extends java.lang.Object { int SDK_INT"
               + " return 1..1000; }",
+          "-assumevalues !interface android.os.Build$VERSION { int SDK_INT return 1..1000; }",
+          "-assumevalues public !final class android.os.Build$VERSION { int SDK_INT return"
+              + " 1..1000; }",
+          "-assumevalues class android.os.Build$VERSION { public protected int SDK_INT return"
+              + " 1..1000; }",
           "-assumevalues class android.os.Build$VERSION { <fields>; }",
           "-assumevalues class android.os.Build$VERSION { *; }"
         };
 
-    for (int ruleIndex = 0; ruleIndex < rules.length; ruleIndex++) {
-      final int finalRuleIndex = ruleIndex;
-      String rule = rules[ruleIndex];
+    for (String rule : rules) {
       runTest(
           AndroidApiLevel.O_MR1,
           AndroidApiLevel.O_MR1,
@@ -321,7 +324,7 @@ public class SynthesizedRulesFromApiLevelTest extends TestBase {
           expectedResultForNative(AndroidApiLevel.O_MR1),
           builder ->
               builder.allowUnusedProguardConfigurationRules(
-                  parameters.isCfRuntime() || finalRuleIndex >= 4),
+                  parameters.isCfRuntime() || !rule.contains("return")),
           this::compatCodePresent,
           ImmutableList.of(rule),
           SynthesizedRule.NOT_PRESENT);
@@ -338,7 +341,15 @@ public class SynthesizedRulesFromApiLevelTest extends TestBase {
           "-assumevalues class * { !static int SDK_INT return 1..1000; }",
           "-assumevalues class * { !final int SDK_INT return 1..1000; }",
           "-assumevalues class * { protected int SDK_INT return 1..1000; }",
-          "-assumevalues class * { private int SDK_INT return 1..1000; }"
+          "-assumevalues class * { private int SDK_INT return 1..1000; }",
+          "-assumevalues class android.os.Build$VERSION { private <fields>; }",
+          "-assumevalues class android.os.Build$VERSION { @com.example.SideEffectFree <fields>; }",
+          "-assumevalues class android.os.Build$VERSION { @com.example.SideEffectFree *; }",
+          "-assumevalues class android.os.Build$VERSION { synthetic int SDK_INT return 1..1000; }",
+          "-assumevalues class android.os.Build$VERSION { !static int SDK_INT return 1..1000; }",
+          "-assumevalues !class android.os.Build$VERSION { int SDK_INT return 1..1000; }",
+          "-assumevalues final class android.os.Build$VERSION { int SDK_INT return 1..1000; }",
+          "-assumevalues !public class android.os.Build$VERSION { int SDK_INT return 1..1000; }"
         };
     for (String rule : rules) {
       runTest(

@@ -113,6 +113,24 @@ final class DexStringStorage extends DexItemStorageBase<DexString, DexStringStor
         stripe, hash, mix, DexString.encodeAsciiToMutf8(source), source.length());
   }
 
+  /**
+   * Looks up or creates a canonical {@link DexString} from the NUL-terminated MUTF-8 slice {@code
+   * buffer[start..end)}, where {@code hash} must equal {@code
+   * Arrays.hashCode(Arrays.copyOfRange(buffer, start, end))} (i.e., {@code h = 31 * h + b} starting
+   * from {@code 1} over all bytes in {@code [start, end)}, including the trailing NUL).
+   */
+  DexString getOrCreateSlice(int size, byte[] buffer, int start, int end, int hash) {
+    int mix = HashCommon.mix(hash);
+    Stripe<Table> stripe = stripeFor(mix);
+    DexString existing = probeSlice(stripe.table, hash, mix, buffer, start, end);
+    if (existing != null) {
+      return existing;
+    }
+    byte[] content = Arrays.copyOfRange(buffer, start, end);
+    assert hash == Arrays.hashCode(content);
+    return insertAfterMiss(stripe, hash, mix, content, size);
+  }
+
   private DexString insertAfterMiss(
       Stripe<Table> stripe, int hash, int mix, byte[] content, int size) {
     synchronized (stripe) {
@@ -156,5 +174,36 @@ final class DexStringStorage extends DexItemStorageBase<DexString, DexStringStor
 
   private static boolean equalsContent(DexString existing, byte[] content) {
     return Arrays.equals(existing.content, content);
+  }
+
+  private static DexString probeSlice(
+      Table table, int hash, int mix, byte[] buffer, int start, int end) {
+    AtomicReferenceArray<DexString> items = table.items;
+    int[] hashes = table.hashes;
+    int mask = hashes.length - 1;
+    int pos = mix & mask;
+    while (true) {
+      DexString existing = items.get(pos);
+      if (existing == null) {
+        return null;
+      }
+      if (hashes[pos] == hash && equalsSlice(existing.content, buffer, start, end)) {
+        return existing;
+      }
+      pos = (pos + 1) & mask;
+    }
+  }
+
+  private static boolean equalsSlice(byte[] content, byte[] buffer, int start, int end) {
+    int length = end - start;
+    if (content.length != length) {
+      return false;
+    }
+    for (int i = 0; i < length; i++) {
+      if (content[i] != buffer[start + i]) {
+        return false;
+      }
+    }
+    return true;
   }
 }

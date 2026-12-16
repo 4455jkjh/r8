@@ -439,7 +439,7 @@ public class ApiDatabaseGeneratorTest extends TestBase {
     Path apiVersionsXml =
         writeApiXmlWithObject(
             "api-versions.xml",
-            "  <class name=\"android/Foo\" since=\"38\">",
+            "  <class name=\"android/Foo\" since=\"39\">",
             "    <extends name=\"java/lang/Object\"/>",
             "  </class>");
     Path dummyJar = writeJar("dummy.jar", new JarClassBuilder("android/Foo", "java/lang/Object"));
@@ -459,14 +459,14 @@ public class ApiDatabaseGeneratorTest extends TestBase {
       fail("Expected failure when encountering future version");
     } catch (ApiDatabaseGeneratorException e) {
       assertEquals(
-          "Unsupported Android API level '38': versions above "
+          "Unsupported Android API level '39': versions above "
               + AndroidApiLevel.LATEST.getNumericString()
               + " are not supported",
           e.getCause().getMessage());
       diagnosticsHandler.assertErrorsMatch(
           diagnosticMessage(
               containsString(
-                  "Unsupported Android API level '38': versions above "
+                  "Unsupported Android API level '39': versions above "
                       + AndroidApiLevel.LATEST.getNumericString()
                       + " are not supported")));
     }
@@ -480,17 +480,17 @@ public class ApiDatabaseGeneratorTest extends TestBase {
             "  <class name=\"android/KnownClass\" since=\"30\">",
             "    <extends name=\"java/lang/Object\"/>",
             "    <method name=\"knownMethod()V\" since=\"31\"/>",
-            "    <method name=\"futureMethod()V\" since=\"38\"/>",
-            "    <method name=\"removedAtFutureMethod()V\" since=\"31\" removed=\"38\"/>",
-            "    <field name=\"futureField\" since=\"38\"/>",
+            "    <method name=\"futureMethod()V\" since=\"39\"/>",
+            "    <method name=\"removedAtFutureMethod()V\" since=\"31\" removed=\"39\"/>",
+            "    <field name=\"futureField\" since=\"39\"/>",
             "  </class>",
-            "  <class name=\"android/FutureClass\" since=\"38\">",
+            "  <class name=\"android/FutureClass\" since=\"39\">",
             "    <extends name=\"java/lang/Object\"/>",
-            "    <method name=\"futureClassMethod()V\" since=\"38\"/>",
+            "    <method name=\"futureClassMethod()V\" since=\"39\"/>",
             "  </class>",
-            "  <class name=\"android/FutureClassRemoved\" since=\"38\" removed=\"39\">",
+            "  <class name=\"android/FutureClassRemoved\" since=\"39\" removed=\"40\">",
             "    <extends name=\"java/lang/Object\"/>",
-            "    <method name=\"removedMethod()V\" since=\"38\"/>",
+            "    <method name=\"removedMethod()V\" since=\"39\"/>",
             "  </class>");
     Path dummyJar =
         writeJar(

@@ -106,7 +106,15 @@ public class KotlinLambdaMergingSingletonTest extends KotlinTestBase {
         lambdasInOutput.add(classReference);
       }
     }
-    assertEquals(lambdaGeneration.isInvokeDynamic() ? 1 : 2, lambdasInOutput.size());
+    // From Kotlin 2.5.20 (KOTLIN_DEV), stateless inlined lambdas have a singleton INSTANCE field
+    // initialized in <clinit>. On CF, this causes MainKt$test2$$inlined$process$1 to be selected
+    // as the merge target over kotlin.Unit, which remains live due to the invokedynamic lambda.
+    assertEquals(
+        lambdaGeneration.isInvokeDynamic()
+                && !(parameters.isCfRuntime() && kotlinParameters.isKotlinDev())
+            ? 1
+            : 2,
+        lambdasInOutput.size());
   }
 
   private String getExpectedOutput() {

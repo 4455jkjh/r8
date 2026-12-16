@@ -89,6 +89,7 @@ import java.util.ListIterator;
 import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.Executors;
 import java.util.concurrent.TimeUnit;
@@ -100,6 +101,8 @@ import java.util.stream.Stream;
 import java.util.zip.CRC32;
 import org.junit.Assume;
 import org.junit.rules.TemporaryFolder;
+import org.objectweb.asm.ClassWriter;
+import org.objectweb.asm.Opcodes;
 
 public class ToolHelper {
 
@@ -1393,6 +1396,7 @@ public class ToolHelper {
   static final Map<AndroidApiLevel, DexVm.Version> apiLevelToDexVmVersion =
       ImmutableMap.<AndroidApiLevel, DexVm.Version>builder()
           .put(AndroidApiLevel.MAIN, DexVm.Version.MAIN)
+          .put(AndroidApiLevel.ANDROID_18, DexVm.Version.MAIN)
           .put(AndroidApiLevel.CINNAMON_BUN_2, DexVm.Version.V17_2_0)
           .put(AndroidApiLevel.CINNAMON_BUN_1, DexVm.Version.V17_1_0)
           .put(AndroidApiLevel.CINNAMON_BUN, DexVm.Version.V17_0_0)
@@ -1472,8 +1476,10 @@ public class ToolHelper {
     return getClassPathForTestDataSourceSet(computeLegacyOrGradleSpecifiedLocation());
   }
 
-  public static Path getTestBaseclassPath() {
-    return computeLegacyOrGradleSpecifiedLocation().getTestBaseClassLocation();
+  public static List<Path> getClassPathForTests(Class<?> anchor) {
+    return ImmutableList.of(
+        getClassPathForTests(),
+        computeLegacyOrGradleSpecifiedLocation().getTestBaseClassLocation());
   }
 
   public static Path getClassPathForTestDataSourceSet(TestDataSourceSet sourceSet) {
@@ -1586,6 +1592,42 @@ public class ToolHelper {
     return builder;
   }
 
+  public static ZipUtils.ZipBuilder addTestClassesToZip(
+      ZipUtils.ZipBuilder builder, Class<?>... classes) throws IOException {
+    return addTestClassesToZip(builder, Arrays.asList(classes));
+  }
+
+  public static ZipUtils.ZipBuilder addTestClassesToZip(
+      ZipUtils.ZipBuilder builder, Collection<Class<?>> classes) throws IOException {
+    return addTestClassesToZip(builder, computeLegacyOrGradleSpecifiedLocation(), classes);
+  }
+
+  public static ZipUtils.ZipBuilder addTestClassesToZip(
+      ZipUtils.ZipBuilder builder, TestDataSourceSet sourceSet, Collection<Class<?>> classes)
+      throws IOException {
+    for (Class<?> clazz : classes) {
+      builder.addFile(
+          ZipUtils.zipEntryNameForClass(clazz), getClassFileForTestClass(clazz, sourceSet));
+    }
+    return builder;
+  }
+
+  public static ZipUtils.ZipBuilder addTestClassInnerClassesToZip(
+      ZipUtils.ZipBuilder builder, Class<?> clazz) throws IOException {
+    return addTestClassInnerClassesToZip(builder, computeLegacyOrGradleSpecifiedLocation(), clazz);
+  }
+
+  public static ZipUtils.ZipBuilder addTestClassInnerClassesToZip(
+      ZipUtils.ZipBuilder builder, TestDataSourceSet sourceSet, Class<?> clazz) throws IOException {
+    String outerEntryName = ZipUtils.zipEntryNameForClass(clazz);
+    int lastSlash = outerEntryName.lastIndexOf('/');
+    String packagePrefix = lastSlash == -1 ? "" : outerEntryName.substring(0, lastSlash + 1);
+    for (Path innerClassFile : getClassFilesForInnerClasses(sourceSet, clazz)) {
+      builder.addFile(packagePrefix + innerClassFile.getFileName(), innerClassFile);
+    }
+    return builder;
+  }
+
   public static Path getClassFileForTestClass(Class<?> clazz) {
     return getClassFileForTestClass(clazz, computeLegacyOrGradleSpecifiedLocation());
   }
@@ -1615,14 +1657,6 @@ public class ToolHelper {
     }
     if (foundBasePath) {
       return resolveBasePath;
-    }
-
-    // Fallback for assistant module test dependencies during CF generation
-    Path assistantPath =
-        Paths.get(getProjectRoot(), "d8_r8", "assistant", "build", "classes", "java", "main")
-            .resolve(filePath);
-    if (Files.exists(assistantPath)) {
-      return assistantPath;
     }
 
     throw new RuntimeException(
@@ -1949,8 +1983,7 @@ public class ToolHelper {
   @Deprecated
   public static ProcessResult runJava(Class clazz) throws Exception {
     String main = clazz.getTypeName();
-    Path path = getClassPathForTests();
-    return runJava(path, main);
+    return runJava(getClassPathForTests(clazz), main);
   }
 
   @Deprecated
@@ -2234,8 +2267,58 @@ public class ToolHelper {
 
   private static final long ART_PROCESS_TIMEOUT_MINUTES = 10;
 
+  private static final Map<AndroidApiLevel, Path> ANDROID_OS_BUILD_VERSION_DEX_CACHE =
+      new ConcurrentHashMap<>();
+
+  private static Path getAndroidOsBuildVersionDex(DexVm vm) {
+    return ANDROID_OS_BUILD_VERSION_DEX_CACHE.computeIfAbsent(
+        getMinApiLevelForDexVm(vm), ToolHelper::compileAndroidOsBuildVersionDex);
+  }
+
+  private static Path compileAndroidOsBuildVersionDex(AndroidApiLevel vmApiLevel) {
+    ClassWriter cw = new ClassWriter(0);
+    cw.visit(
+        Opcodes.V1_8,
+        Opcodes.ACC_PUBLIC | Opcodes.ACC_SUPER,
+        "android/os/Build$VERSION",
+        null,
+        "java/lang/Object",
+        null);
+    cw.visitField(
+            Opcodes.ACC_PUBLIC | Opcodes.ACC_STATIC | Opcodes.ACC_FINAL,
+            "SDK_INT",
+            "I",
+            null,
+            vmApiLevel.getMajor())
+        .visitEnd();
+    cw.visitEnd();
+    try {
+      Path base = getR8TempPath();
+      Files.createDirectories(base);
+      Path tempDir = Files.createTempDirectory(base, "android-os-build-version-");
+      tempDir.toFile().deleteOnExit();
+      Path dexZip = tempDir.resolve("android-os-build-version-" + vmApiLevel.getMajor() + ".zip");
+      dexZip.toFile().deleteOnExit();
+      AndroidApp input =
+          AndroidApp.builder().addClassProgramData(cw.toByteArray(), Origin.unknown()).build();
+      runD8(input).writeToZipForTesting(dexZip, OutputMode.DexIndexed);
+      return dexZip;
+    } catch (CompilationFailedException | IOException e) {
+      throw new RuntimeException(e);
+    }
+  }
+
   private static ProcessResult runArtProcessRaw(ArtCommandBuilder builder) throws IOException {
     Assume.assumeTrue(artSupported());
+    // Host ART does not include android.os.Build$VERSION from the Android framework. Append a
+    // minimal stub at the end of the classpath (so any test-provided class takes precedence)
+    // with SDK_INT matching the host VM version, needed by synthesized StoreStoreFence helpers.
+    if (!builder.isForDevice() && !builder.classpaths.isEmpty()) {
+      String buildVersionDex = getAndroidOsBuildVersionDex(builder.version).toString();
+      if (!builder.classpaths.contains(buildVersionDex)) {
+        builder.appendClasspath(buildVersionDex);
+      }
+    }
     ProcessResult cachedResult = builder.getCachedResults();
     if (cachedResult != null) {
       return cachedResult;

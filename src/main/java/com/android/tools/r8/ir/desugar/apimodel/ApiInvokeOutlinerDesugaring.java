@@ -35,7 +35,6 @@ import com.android.tools.r8.utils.AndroidApiLevelUtils;
 import com.android.tools.r8.utils.internal.TraversalContinuation;
 import com.android.tools.r8.utils.internal.collections.Pair;
 import java.util.ArrayList;
-import java.util.List;
 import java.util.function.Function;
 
 /**
@@ -298,7 +297,7 @@ public abstract class ApiInvokeOutlinerDesugaring {
     boolean isGet =
         instructionKind == InstructionKind.IGET || instructionKind == InstructionKind.SGET;
     DexType returnType = isGet ? field.getType() : factory.voidType;
-    List<DexType> parameters = new ArrayList<>();
+    ArrayList<DexType> parameters = new ArrayList<>(2);
     if (isInstance) {
       parameters.add(libraryHolder.getType());
     }

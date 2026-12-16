@@ -4,9 +4,8 @@
 package com.android.tools.r8.graph;
 
 import it.unimi.dsi.fastutil.HashCommon;
+import java.util.ArrayList;
 import java.util.Arrays;
-import java.util.List;
-import java.util.RandomAccess;
 import java.util.concurrent.atomic.AtomicReferenceArray;
 import java.util.function.BiPredicate;
 import java.util.function.Function;
@@ -72,8 +71,8 @@ final class DexProtoStorage extends DexItemStorageBase<DexProto, DexProtoStorage
     return computeHash(returnType, Arrays.hashCode(parameters));
   }
 
-  private static int computeParametersHash(List<DexType> parameters) {
-    assert parameters instanceof RandomAccess;
+  @SuppressWarnings("NonApiType")
+  private static int computeParametersHash(ArrayList<DexType> parameters) {
     int parametersHash = 1;
     for (int i = 0, size = parameters.size(); i < size; i++) {
       parametersHash = 31 * parametersHash + parameters.get(i).hashCode();
@@ -111,7 +110,8 @@ final class DexProtoStorage extends DexItemStorageBase<DexProto, DexProtoStorage
         DexTypeList::create);
   }
 
-  DexProto getOrCreate(DexType returnType, List<DexType> parameters) {
+  @SuppressWarnings("NonApiType")
+  DexProto getOrCreate(DexType returnType, ArrayList<DexType> parameters) {
     if (parameters.isEmpty()) {
       return getOrCreate(returnType);
     }
@@ -195,7 +195,8 @@ final class DexProtoStorage extends DexItemStorageBase<DexProto, DexProtoStorage
     }
   }
 
-  private static boolean equalsParameters(DexType[] values, List<DexType> parameters) {
+  @SuppressWarnings("NonApiType")
+  private static boolean equalsParameters(DexType[] values, ArrayList<DexType> parameters) {
     if (values.length != parameters.size()) {
       return false;
     }

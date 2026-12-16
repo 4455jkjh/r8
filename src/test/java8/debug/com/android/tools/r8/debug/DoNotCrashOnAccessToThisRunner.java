@@ -28,7 +28,7 @@ public class DoNotCrashOnAccessToThisRunner extends DebugTestBase {
   @Parameterized.Parameters(name = "{0}, {1}")
   public static Collection<Object[]> setup() {
     DelayedDebugTestConfig cf =
-        temp -> new CfDebugTestConfig().addPaths(ToolHelper.getClassPathForTests());
+        temp -> new CfDebugTestConfig().addPaths(ToolHelper.getClassPathForTests(CLASS));
     Function<DexRuntime, DelayedDebugTestConfig> d8 =
         dexRuntime ->
             temp ->

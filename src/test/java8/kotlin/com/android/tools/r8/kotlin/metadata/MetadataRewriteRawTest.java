@@ -53,11 +53,8 @@ public class MetadataRewriteRawTest extends KotlinMetadataTestBase {
   public static void before() throws Exception {
     Path zipFile = getStaticTemp().newFolder().toPath().resolve("out.jar");
     javaLibZip =
-        ZipBuilder.builder(zipFile)
-            .addFilesRelative(
-                ToolHelper.getClassPathForTests(),
-                ToolHelper.getClassFileForTestClass(JavaLibraryClass.class),
-                ToolHelper.getClassFileForTestClass(GenericClass.class))
+        ToolHelper.addTestClassesToZip(
+                ZipBuilder.builder(zipFile), JavaLibraryClass.class, GenericClass.class)
             .build();
   }
 

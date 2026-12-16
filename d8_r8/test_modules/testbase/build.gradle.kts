@@ -49,6 +49,7 @@ dependencies {
   runtimeOnlyData(TestRuntimeData.ANDROID_JAR_37)
   runtimeOnlyData(TestRuntimeData.ANDROID_JAR_37_1)
   runtimeOnlyData(TestRuntimeData.ANDROID_JAR_37_2)
+  runtimeOnlyData(TestRuntimeData.ANDROID_JAR_38)
   runtimeOnlyData(TestRuntimeData.ANDROID_JAR_LIBCORE_LATEST)
   runtimeOnlyData(TestRuntimeData.ANDROID_JAR_MAIN)
   runtimeOnlyData(TestRuntimeData.ART_DEFAULT)

@@ -3,40 +3,26 @@
 // BSD-style license that can be found in the LICENSE file.
 package com.android.tools.r8.naming;
 
-import com.android.tools.r8.BaseCompilerCommandUtils;
 import com.android.tools.r8.MapIdEnvironment;
 import com.android.tools.r8.MapIdProvider;
-import com.android.tools.r8.dex.Marker.Tool;
-import com.android.tools.r8.errors.CompilationError;
 import com.android.tools.r8.graph.AppView;
-import com.android.tools.r8.origin.PathOrigin;
-import com.android.tools.r8.utils.ExceptionDiagnostic;
 import com.android.tools.r8.utils.ExceptionUtils;
 import com.android.tools.r8.utils.InternalOptions;
 import com.android.tools.r8.utils.Reporter;
 import com.android.tools.r8.utils.internal.ChainableStringConsumer;
 import com.android.tools.r8.utils.internal.ListUtils;
-import com.android.tools.r8.utils.internal.StringUtils;
-import com.android.tools.r8.utils.internal.exceptions.Unreachable;
 import com.android.tools.r8.utils.internal.threads.Awaitable;
 import com.android.tools.r8.utils.threads.AwaitableFuture;
 import com.android.tools.r8.utils.threads.AwaitableFutureValue;
 import com.android.tools.r8.utils.threads.AwaitableFutures;
 import com.android.tools.r8.utils.timing.Timing;
-import com.google.common.base.Strings;
 import com.google.common.hash.Hasher;
 import com.google.common.hash.Hashing;
-import com.google.common.hash.HashingOutputStream;
-import java.io.BufferedOutputStream;
 import java.io.IOException;
-import java.io.OutputStream;
 import java.io.UncheckedIOException;
-import java.nio.channels.Channels;
-import java.nio.channels.SeekableByteChannel;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.nio.file.StandardOpenOption;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.ExecutorService;
 
@@ -94,7 +80,7 @@ public class ProguardMapSupplier {
     private final String id;
     private final String hash;
 
-    private ProguardMapId(String id, String hash) {
+    ProguardMapId(String id, String hash) {
       assert id != null;
       assert hash != null;
       this.id = id;
@@ -116,23 +102,21 @@ public class ProguardMapSupplier {
   private final InternalOptions options;
   private final InternalMapConsumer consumer;
   private final Reporter reporter;
-  private final Tool compiler;
 
-  private ProguardMapSupplier(ClassNameMapper classNameMapper, Tool tool, InternalOptions options) {
+  private ProguardMapSupplier(ClassNameMapper classNameMapper, InternalOptions options) {
     assert classNameMapper != null;
+    assert options.tool != null;
     this.classNameMapper = classNameMapper.sorted();
     // TODO(b/217111432): Validate Proguard using ProguardMapChecker without building the entire
     //  Proguard map in memory.
     this.consumer = options.mapConsumer;
     this.options = options;
     this.reporter = options.reporter;
-    this.compiler = tool;
   }
 
   public static ProguardMapSupplier create(
       ClassNameMapper classNameMapper, InternalOptions options) {
-    assert options.tool != null;
-    return new ProguardMapSupplier(classNameMapper, options.tool, options);
+    return new ProguardMapSupplier(classNameMapper, options);
   }
 
   public ProguardMapSupplierResult writeProguardMap(
@@ -172,8 +156,14 @@ public class ProguardMapSupplier {
   }
 
   private ProguardMapMarkerInfo createMarkerInfo(ProguardMapId proguardMapId) {
+    return createMarkerInfo(proguardMapId, options);
+  }
+
+  static ProguardMapMarkerInfo createMarkerInfo(
+      ProguardMapId proguardMapId, InternalOptions options) {
+    assert options.tool != null;
     return ProguardMapMarkerInfo.builder()
-        .setCompilerName(compiler.name())
+        .setCompilerName(options.tool.name())
         .setProguardMapId(proguardMapId)
         .setGeneratingDex(options.isGeneratingDex())
         .setApiLevel(options.getMinApiLevel())
@@ -181,12 +171,21 @@ public class ProguardMapSupplier {
         .build();
   }
 
-  private Path getSingleUtf8RegularFileOutputPath() {
-    if (options.mapIdProvider != null && options.mapIdProvider.length() < 0) {
+  /**
+   * Returns the output path if the configured map consumer writes exclusively to a single regular
+   * UTF-8 file and the map id has a known fixed byte length, or {@code null} otherwise.
+   */
+  public static Path getSingleUtf8RegularFileOutputPath(InternalOptions options) {
+    if (options.mapConsumer == null
+        || (options.mapIdProvider != null && options.mapIdProvider.length() < 0)) {
       return null;
     }
-    Path path = consumer.getSingleUtf8OutputPath();
+    Path path = options.mapConsumer.getSingleUtf8OutputPath();
     return path != null && (!Files.exists(path) || Files.isRegularFile(path)) ? path : null;
+  }
+
+  private Path getSingleUtf8RegularFileOutputPath() {
+    return getSingleUtf8RegularFileOutputPath(options);
   }
 
   private ProguardMapSupplierResult scheduleDirectFileWrite(
@@ -209,92 +208,28 @@ public class ProguardMapSupplier {
   }
 
   private ProguardMapId writeAndHashDirectlyToFile(Path outputPath) {
-    int idLength =
-        options.mapIdProvider != null ? options.mapIdProvider.length() : PG_MAP_ID_LENGTH;
-    String placeholderIdValue = Strings.repeat("0", idLength);
-    String placeholderHash = Strings.repeat("0", PG_MAP_ID_LENGTH);
-    ProguardMapId placeholderId = new ProguardMapId(placeholderIdValue, placeholderHash);
-    byte[] placeholderMarker = encodeMarkerPreamble(placeholderId);
-    byte[] existingPreamble =
-        StringUtils.unixLines(classNameMapper.getPreamble()).getBytes(StandardCharsets.UTF_8);
-    try {
-      return writeAndPatchMapFile(outputPath, placeholderMarker, existingPreamble);
-    } catch (IOException e) {
-      reporter.error(new ExceptionDiagnostic(e, new PathOrigin(outputPath)));
-      reporter.failIfPendingErrors();
-      // Only reachable if a DiagnosticsHandler downgrades the error.
-      return placeholderId;
-    }
-  }
-
-  private ProguardMapId writeAndPatchMapFile(
-      Path outputPath, byte[] placeholderMarker, byte[] existingPreamble) throws IOException {
-    Path parent = outputPath.getParent();
-    if (parent != null) {
-      Files.createDirectories(parent);
-    }
-    try (SeekableByteChannel channel =
-        Files.newByteChannel(
-            outputPath,
-            StandardOpenOption.CREATE,
-            StandardOpenOption.WRITE,
-            StandardOpenOption.TRUNCATE_EXISTING)) {
-      OutputStream bufferedOut =
-          new BufferedOutputStream(
-              Channels.newOutputStream(channel),
-              BaseCompilerCommandUtils.getFileConsumerOutputBufferSize());
-      bufferedOut.write(placeholderMarker);
-      bufferedOut.write(existingPreamble);
-      String hash = writeAndHashClassMappings(bufferedOut);
-      bufferedOut.flush();
-
-      ProguardMapId proguardMapId = ProguardMapIdBuilder.buildFromHash(hash, options.mapIdProvider);
-      byte[] realMarker = encodeMarkerPreamble(proguardMapId);
-      if (realMarker.length != placeholderMarker.length) {
-        if (options.mapIdProvider != null) {
-          throw new CompilationError(
-              "MapIdProvider returned map id with UTF-8 byte length "
-                  + proguardMapId.getId().getBytes(StandardCharsets.UTF_8).length
-                  + ", expected "
-                  + options.mapIdProvider.length());
-        }
-        throw new Unreachable(
-            "Expected marker preamble length "
-                + placeholderMarker.length
-                + ", got "
-                + realMarker.length);
-      }
-      channel.position(0);
-      bufferedOut.write(realMarker);
-      bufferedOut.flush();
-      return proguardMapId;
-    }
-  }
-
-  private String writeAndHashClassMappings(OutputStream outputStream) throws IOException {
-    HashingOutputStream hashingOut = new HashingOutputStream(Hashing.sha256(), outputStream);
-    try {
-      classNameMapper.write(
-          new ChainableStringConsumer() {
-            @Override
-            public ChainableStringConsumer accept(String content) {
-              try {
-                hashingOut.write(content.getBytes(StandardCharsets.UTF_8));
-              } catch (IOException e) {
-                throw new UncheckedIOException(e);
+    try (DirectFileMapWriter writer =
+        DirectFileMapWriter.open(outputPath, options, classNameMapper.getPreamble())) {
+      try {
+        classNameMapper.write(
+            new ChainableStringConsumer() {
+              @Override
+              public ChainableStringConsumer accept(String content) {
+                try {
+                  writer.writeString(content);
+                } catch (IOException e) {
+                  throw new UncheckedIOException(e);
+                }
+                return this;
               }
-              return this;
-            }
-          });
-    } catch (UncheckedIOException e) {
-      throw e.getCause();
+            });
+      } catch (UncheckedIOException e) {
+        throw e.getCause();
+      }
+      return writer.finish();
+    } catch (IOException e) {
+      return DirectFileMapWriter.handleIOException(outputPath, options, e);
     }
-    return hashingOut.hash().toString();
-  }
-
-  private byte[] encodeMarkerPreamble(ProguardMapId proguardMapId) {
-    return StringUtils.unixLines(createMarkerInfo(proguardMapId).toPreamble())
-        .getBytes(StandardCharsets.UTF_8);
   }
 
   private AwaitableFutureValue<ProguardMapId> computeProguardMapId(

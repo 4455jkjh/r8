@@ -44,7 +44,7 @@ public class AnnotationTestRunner extends TestBase {
     ProcessResult runInput =
         ToolHelper.runJava(
             parameters.getRuntime().asCf(),
-            ImmutableList.of(ToolHelper.getClassPathForTests()),
+            ToolHelper.getClassPathForTests(CLASS),
             CLASS.getCanonicalName());
     assertEquals(0, runInput.exitCode);
     Path out = temp.getRoot().toPath();

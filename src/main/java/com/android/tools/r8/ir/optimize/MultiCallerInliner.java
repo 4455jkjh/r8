@@ -57,7 +57,7 @@ public class MultiCallerInliner {
 
   void recordCallEdgesForMultiCallerInlining(
       ProgramMethod method, IRCode code, MethodProcessor methodProcessor, Timing timing) {
-    if (!methodProcessor.isPrimaryMethodProcessor()) {
+    if (!methodProcessor.isPrimaryMethodProcessor() || !appView.options().isOptimizing()) {
       return;
     }
 
@@ -185,6 +185,9 @@ public class MultiCallerInliner {
       ExecutorService executorService,
       Timing timing)
       throws ExecutionException {
+    if (multiInlineCallEdges.isEmpty()) {
+      return;
+    }
     timing.begin("Multi caller inliner");
     MultiCallerInlinerCallGraph callGraph =
         timing.time(

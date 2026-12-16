@@ -5,14 +5,23 @@ package com.android.tools.r8.retrace.stacksamples;
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertTrue;
 
 import com.android.tools.r8.NeverInline;
 import com.android.tools.r8.R8TestCompileResultBase;
+import com.android.tools.r8.references.MethodReference;
 import com.android.tools.r8.references.Reference;
+import com.android.tools.r8.retrace.RetraceElement;
+import com.android.tools.r8.retrace.RetraceFrameElement;
+import com.android.tools.r8.retrace.RetraceFrameResult;
 import com.android.tools.r8.retrace.RetraceMethodElement;
+import com.android.tools.r8.retrace.RetraceMethodResult;
 import com.android.tools.r8.utils.codeinspector.ClassSubject;
 import com.android.tools.r8.utils.codeinspector.CodeInspector;
 import com.android.tools.r8.utils.internal.StringUtils;
+import com.google.common.collect.ImmutableList;
+import java.util.List;
+import java.util.stream.Collectors;
 import org.junit.BeforeClass;
 import org.junit.Test;
 
@@ -104,6 +113,47 @@ public class MethodWithInlinePositionsStackSampleRetraceTest extends StackSample
         Reference.methodFromMethod(Main.class.getDeclaredMethod("test")),
         retraceResult.getRetracedMethod().asKnown().getMethodReference());
     assertFalse(retraceResult.isCompilerSynthesized());
+
+    RetraceMethodResult retraceMethodResult = retraceResult.getParentResult();
+    MethodReference testMethod = Reference.methodFromMethod(Main.class.getDeclaredMethod("test"));
+    MethodReference fooMethod = Reference.methodFromMethod(Main.class.getDeclaredMethod("foo"));
+    MethodReference barMethod = Reference.methodFromMethod(Main.class.getDeclaredMethod("bar"));
+    MethodReference bazMethod = Reference.methodFromMethod(Main.class.getDeclaredMethod("baz"));
+
+    RetraceFrameResult frameResult = retraceMethodResult.widenByAllPositions();
+    assertTrue(frameResult.isAmbiguous());
+    assertFalse(frameResult.isEmpty());
+    List<RetraceFrameElement> frameElements = frameResult.stream().collect(Collectors.toList());
+    assertTrue(frameElements.stream().noneMatch(RetraceElement::isCompilerSynthesized));
+    List<List<MethodReference>> frameStacks =
+        frameElements.stream()
+            .map(
+                frameElement ->
+                    frameElement.stream()
+                        .map(
+                            singleFrame ->
+                                singleFrame.getMethodReference().asKnown().getMethodReference())
+                        .collect(Collectors.toList()))
+            .collect(Collectors.toList());
+    assertEquals(
+        ImmutableList.of(
+            ImmutableList.of(fooMethod, testMethod),
+            ImmutableList.of(barMethod, fooMethod, testMethod),
+            ImmutableList.of(bazMethod, barMethod, fooMethod, testMethod)),
+        frameStacks);
+
+    RetraceMethodResult withInlinedResult = retraceMethodResult.withInlinedMethods();
+    assertTrue(withInlinedResult.isAmbiguous());
+    assertFalse(withInlinedResult.isEmpty());
+    List<RetraceMethodElement> methodElements =
+        withInlinedResult.stream().collect(Collectors.toList());
+    assertEquals(4, methodElements.size());
+    assertTrue(methodElements.stream().noneMatch(RetraceElement::isCompilerSynthesized));
+    assertEquals(
+        ImmutableList.of(testMethod, fooMethod, barMethod, bazMethod),
+        methodElements.stream()
+            .map(element -> element.getRetracedMethod().asKnown().getMethodReference())
+            .collect(Collectors.toList()));
   }
 
   static class Main {

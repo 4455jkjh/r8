@@ -49,12 +49,12 @@ class RetraceFrameResultImpl implements RetraceFrameResult {
       List<RetraceFrameResultData> mappedRanges,
       MethodDefinition methodDefinition,
       RetracerImpl retracer,
-      RetraceStackTraceContextImpl context) {
+      RetraceStackTraceContext context) {
     this.classResult = classResult;
     this.methodDefinition = methodDefinition;
     this.mappedRanges = mappedRanges;
     this.retracer = retracer;
-    this.context = context;
+    this.context = (RetraceStackTraceContextImpl) context;
     assert !mappedRanges.isEmpty();
   }
 

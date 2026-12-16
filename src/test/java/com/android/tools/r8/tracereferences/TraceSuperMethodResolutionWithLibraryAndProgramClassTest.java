@@ -62,21 +62,13 @@ public class TraceSuperMethodResolutionWithLibraryAndProgramClassTest extends Te
   public void testValidResolution() throws Exception {
     Path dir = temp.newFolder().toPath();
     Path libJar =
-        ZipBuilder.builder(dir.resolve("lib.jar"))
-            .addFilesRelative(
-                ToolHelper.getClassPathForTests(), ToolHelper.getClassFileForTestClass(A.class))
-            .build();
+        ToolHelper.addTestClassesToZip(ZipBuilder.builder(dir.resolve("lib.jar")), A.class).build();
     Path targetJar =
-        ZipBuilder.builder(dir.resolve("target.jar"))
-            .addFilesRelative(
-                ToolHelper.getClassPathForTests(), ToolHelper.getClassFileForTestClass(A.class))
+        ToolHelper.addTestClassesToZip(ZipBuilder.builder(dir.resolve("target.jar")), A.class)
             .build();
     Path sourceJar =
-        ZipBuilder.builder(dir.resolve("source.jar"))
-            .addFilesRelative(
-                ToolHelper.getClassPathForTests(),
-                ToolHelper.getClassFileForTestClass(Main.class),
-                ToolHelper.getClassFileForTestClass(ProgramClass.class))
+        ToolHelper.addTestClassesToZip(
+                ZipBuilder.builder(dir.resolve("source.jar")), Main.class, ProgramClass.class)
             .build();
     SeenReferencesConsumer consumer = new SeenReferencesConsumer();
     InternalOptions internalOptions = new InternalOptions();

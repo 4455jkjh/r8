@@ -19,14 +19,22 @@ java {
   toolchain { languageVersion = JavaLanguageVersion.of(JvmCompatibility.release) }
 }
 
-val distR8WithRelocatedDeps = project(":dist").tasks.getByName("r8WithRelocatedDeps")
-val distSwissArmyKnife = project(":swissarmyknife").tasks.getByName("jar")
+val distR8WithRelocatedDepsScope = configurations.dependencyScope("distR8WithRelocatedDepsScope")
+val distR8WithRelocatedDeps =
+  configurations.resolvable("distR8WithRelocatedDeps") {
+    extendsFrom(distR8WithRelocatedDepsScope.get())
+  }
+val distSwissArmyKnifeScope = configurations.dependencyScope("distSwissArmyKnifeScope")
+val distSwissArmyKnife =
+  configurations.resolvable("distSwissArmyKnife") { extendsFrom(distSwissArmyKnifeScope.get()) }
 
 val distDepsFilesScope = configurations.dependencyScope("distDepsFilesScope")
 val distDepsFiles =
   configurations.resolvable("distDepsFiles") { extendsFrom(distDepsFilesScope.get()) }
 
 dependencies {
+  distR8WithRelocatedDepsScope(project(":dist", "r8WithRelocatedDeps"))
+  distSwissArmyKnifeScope(project(":swissarmyknife", "swissArmyKnifeJar"))
   distDepsFilesScope(project(":dist", "filteredDepsJarConfig"))
   implementationInternal(project(":main"))
   runtimeOnlyData(TestRuntimeData.KEEPANNO_ANDROIDX_ANNOTATIONS_JAR)
@@ -55,9 +63,9 @@ tasks {
           .split(File.pathSeparator)[0]
       },
     )
-    systemProperty("R8_SWISS_ARMY_KNIFE", distSwissArmyKnife.outputs.files.singleFile)
-    systemProperty("R8_WITH_RELOCATED_DEPS", distR8WithRelocatedDeps.outputs.files.singleFile)
-    systemProperty("BUILD_PROP_R8_RUNTIME_PATH", distR8WithRelocatedDeps.outputs.files.singleFile)
+    systemProperty("R8_SWISS_ARMY_KNIFE", distSwissArmyKnife.get().singleFile)
+    systemProperty("R8_WITH_RELOCATED_DEPS", distR8WithRelocatedDeps.get().singleFile)
+    systemProperty("BUILD_PROP_R8_RUNTIME_PATH", distR8WithRelocatedDeps.get().singleFile)
   }
 
   register<Jar>("assembleTestJar") {

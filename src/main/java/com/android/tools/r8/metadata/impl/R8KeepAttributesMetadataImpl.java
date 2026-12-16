@@ -24,67 +24,67 @@ public class R8KeepAttributesMetadataImpl implements R8KeepAttributesMetadata {
 
   @Expose
   @SerializedName("isAnnotationDefaultKept")
-  private final boolean isAnnotationDefaultKept;
+  private boolean isAnnotationDefaultKept;
 
   @Expose
   @SerializedName("isEnclosingMethodKept")
-  private final boolean isEnclosingMethodKept;
+  private boolean isEnclosingMethodKept;
 
   @Expose
   @SerializedName("isExceptionsKept")
-  private final boolean isExceptionsKept;
+  private boolean isExceptionsKept;
 
   @Expose
   @SerializedName("isInnerClassesKept")
-  private final boolean isInnerClassesKept;
+  private boolean isInnerClassesKept;
 
   @Expose
   @SerializedName("isMethodParametersKept")
-  private final boolean isMethodParametersKept;
+  private boolean isMethodParametersKept;
 
   @Expose
   @SerializedName("isPermittedSubclassesKept")
-  private final boolean isPermittedSubclassesKept;
+  private boolean isPermittedSubclassesKept;
 
   @Expose
   @SerializedName("isRuntimeInvisibleAnnotationsKept")
-  private final boolean isRuntimeInvisibleAnnotationsKept;
+  private boolean isRuntimeInvisibleAnnotationsKept;
 
   @Expose
   @SerializedName("isRuntimeInvisibleParameterAnnotationsKept")
-  private final boolean isRuntimeInvisibleParameterAnnotationsKept;
+  private boolean isRuntimeInvisibleParameterAnnotationsKept;
 
   @Expose
   @SerializedName("isRuntimeInvisibleTypeAnnotationsKept")
-  private final boolean isRuntimeInvisibleTypeAnnotationsKept;
+  private boolean isRuntimeInvisibleTypeAnnotationsKept;
 
   @Expose
   @SerializedName("isRuntimeVisibleAnnotationsKept")
-  private final boolean isRuntimeVisibleAnnotationsKept;
+  private boolean isRuntimeVisibleAnnotationsKept;
 
   @Expose
   @SerializedName("isRuntimeVisibleParameterAnnotationsKept")
-  private final boolean isRuntimeVisibleParameterAnnotationsKept;
+  private boolean isRuntimeVisibleParameterAnnotationsKept;
 
   @Expose
   @SerializedName("isRuntimeVisibleTypeAnnotationsKept")
-  private final boolean isRuntimeVisibleTypeAnnotationsKept;
+  private boolean isRuntimeVisibleTypeAnnotationsKept;
 
   @Expose
   @SerializedName("isSignatureKept")
-  private final boolean isSignatureKept;
+  private boolean isSignatureKept;
 
   @Expose
   @SerializedName("isSourceDebugExtensionKept")
-  private final boolean isSourceDebugExtensionKept;
+  private boolean isSourceDebugExtensionKept;
 
   @Expose
   @SerializedName("isSourceFileKept")
-  private final boolean isSourceFileKept;
+  private boolean isSourceFileKept;
 
   @Expose
   @SerializedName("isStackMapTableKept")
-  private final boolean isStackMapTableKept;
+  private boolean isStackMapTableKept;
 
   public R8KeepAttributesMetadataImpl(ProguardKeepAttributes keepAttributes) {
     this.isAnnotationDefaultKept = keepAttributes.annotationDefault;

@@ -667,7 +667,7 @@ public class Inliner {
         if (shouldEnsureStoreStoreFenceCauses != null
             && receiver.isDefinedByInstructionSatisfying(Instruction::isNewInstance)
             && !options.inlinerOptions().skipStoreStoreFenceInConstructorInlining) {
-          synthesizeStoreStoreFence(appView, code, invokeDirect);
+          synthesizeStoreStoreFence(code, invokeDirect);
         }
       }
 
@@ -865,8 +865,7 @@ public class Inliner {
       }
     }
 
-    private void synthesizeStoreStoreFence(
-        AppView<AppInfoWithLiveness> appView, IRCode code, InvokeDirect invoke) {
+    private void synthesizeStoreStoreFence(IRCode code, InvokeDirect invoke) {
       assert target.getDefinition().isInstanceInitializer();
       BasicBlockIterator blockIterator = code.listIterator();
       while (blockIterator.hasNext()) {
@@ -874,22 +873,16 @@ public class Inliner {
         if (!block.isReturnBlock()) {
           continue;
         }
-        InstructionListIterator instructionIterator;
+        InstructionListIterator instructionIterator =
+            block.listIterator(block.getInstructions().size() - 1);
+        assert instructionIterator.peekNext().isReturn();
         if (block.hasCatchHandlers()) {
-          instructionIterator = block.listIterator();
-          Instruction throwingInstruction =
-              instructionIterator.nextUntil(Instruction::instructionTypeCanThrow);
-          if (throwingInstruction != null) {
-            instructionIterator =
-                instructionIterator
-                    .splitCopyCatchHandlers(code, blockIterator, appView.options())
-                    .listIterator();
-          } else {
-            Instruction previousInstruction = instructionIterator.previous();
-            assert previousInstruction.isReturn();
-          }
-        } else {
-          instructionIterator = block.listIterator(block.getInstructions().size() - 1);
+          // Split before the return without copying catch handlers so the StoreStoreFence is
+          // outside any internal try/catch or synchronized region of the constructor (e.g., after
+          // monitor-exit). Caller catch handlers are appended during inlining.
+          BasicBlock newExitBlock = instructionIterator.split(code, blockIterator, true);
+          assert !newExitBlock.hasCatchHandlers();
+          instructionIterator = newExitBlock.listIterator();
         }
         StoreStoreFence storeStoreFence = new StoreStoreFence(invoke.getReceiver());
         storeStoreFence.setPosition(invoke.getPosition());

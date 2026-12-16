@@ -73,6 +73,7 @@ public class Repackaging {
   }
 
   public void run(ExecutorService executorService, Timing timing) throws ExecutionException {
+    assert !appView.testing().disableRepackaging;
     timing.begin("Repackage classes");
     DirectMappedDexApplication.Builder appBuilder = appView.appInfo().app().asDirect().builder();
     RepackagingLens lens = repackageClasses(appBuilder, executorService);

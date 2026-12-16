@@ -4,7 +4,7 @@
 
 package com.android.tools.r8.jdk11.string;
 
-import static com.android.tools.r8.utils.codeinspector.Matchers.isPresent;
+import static com.android.tools.r8.utils.codeinspector.Matchers.isAbsentIf;
 import static org.hamcrest.MatcherAssert.assertThat;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertTrue;
@@ -60,6 +60,7 @@ public class StringConcatTest extends TestBase {
           "hi333",
           "truetruetruefalsetrue0truenull",
           "true-3truedtruee",
+          "true007true00true-0true-07",
           "a bc",
           "a b c",
           "ab1233");
@@ -188,14 +189,17 @@ public class StringConcatTest extends TestBase {
 
     method = mainClass.uniqueMethodWithOriginalName("numericAndBooleanStrings");
     assertTrue(method.isPresent());
-    assertEquals(0, method.streamInstructions().filter(ins -> ins.isConstString()).count());
+    assertEquals(
+        parameters.isDexRuntime() ? 1 : 0,
+        method.streamInstructions().filter(ins -> ins.isConstString()).count());
 
     method = mainClass.uniqueMethodWithOriginalName("mergeStringsWithSideEffects_sameOrder");
     assertTrue(method.isPresent());
-    assertEquals(3, countStringBuilderOrInvokeDynamic(method));
+    // javac is only generating a single invoksdynamic.
+    assertEquals(1, countStringBuilderOrInvokeDynamic(method));
 
     method = mainClass.uniqueMethodWithOriginalName("noOutValues_noSideEffects");
-    assertThat("Empty method should be removed.", method, isPresent());
+    assertThat("Empty method should be removed.", method, isAbsentIf(isR8));
 
     method = mainClass.uniqueMethodWithOriginalName("simplifyToStringAndValueOfTypes");
     assertTrue(method.isPresent());
@@ -279,6 +283,7 @@ public class StringConcatTest extends TestBase {
       doesRemoveExplicitToString_singleUser();
       doesRemoveExplicitToString_multiUser();
       numericAndBooleanStrings();
+      leadingZeroAndNegativeZeroStrings();
       regression_AssertionError_UnexpectedValuesLiveAtEntry();
       regression_IllegalStateException_Split();
       simplifyToStringAndValueOfTypes();
@@ -467,6 +472,13 @@ public class StringConcatTest extends TestBase {
       System.out.println(
           alwaysTrue + "" + true + alwaysTrue + "false" + alwaysTrue + 0 + alwaysTrue + "null");
       System.out.println(alwaysTrue + "-3" + alwaysTrue + 'd' + alwaysTrue + "e");
+    }
+
+    @NeverInline
+    public static void leadingZeroAndNegativeZeroStrings() {
+      boolean alwaysTrue = System.currentTimeMillis() > 0;
+      System.out.println(
+          alwaysTrue + "007" + alwaysTrue + "00" + alwaysTrue + "-0" + alwaysTrue + "-07");
     }
 
     @NeverInline

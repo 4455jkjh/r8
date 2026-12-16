@@ -31,6 +31,7 @@ val checkDocReferences =
     testSourceDirs.from(testSourceDirsConfig)
     rootGuideFiles.from(root.resolve("AGENTS.md"), root.resolve("GEMINI.md"))
     docFiles.from(
+      root.resolve("BUILD.md"),
       fileTree(root.resolve("doc")) {
         include("*.md")
         exclude("*.template.md")
@@ -41,3 +42,39 @@ val checkDocReferences =
   }
 
 tasks.named("check") { dependsOn(checkDocReferences) }
+
+// Intentionally not wired into `check` (which runs in run_presubmit.py): it is heavy and only
+// relevant for build changes, since it only checks that all output tasks run.
+tasks.register("checkOutputs") {
+  group = "verification"
+  description = "Builds all distribution, archive, tool, and test-assembly outputs without tests."
+  dependsOn(
+    // Distribution and archive outputs.
+    ":dist:consolidatedLicense",
+    ":dist:r8WithRelocatedDeps",
+    ":dist:r8AssistantLib",
+    ":dist:keepAnnoToolsWithRelocatedDeps",
+    ":dist:keepAnnoToolsLib",
+    ":dist:processKeepRulesLibWithRelocatedDeps",
+    ":dist:spdxSbom",
+    ":swissarmyknife:jar",
+    ":threading_blocking:jar",
+    ":threading_single_threaded:jar",
+    ":keepanno_annotations:jar",
+    ":keepanno_annotations:legacyJar",
+    ":keepanno_annotations_androidx:jar",
+    ":keepanno_annotations:javadoc",
+    ":test:packageSources",
+    // Standalone tool and library desugaring outputs.
+    ":tools:jar",
+    ":library_desugar:jar",
+    ":library_desugar_undesugarer:jar",
+    // Test and benchmark assembly outputs (without running tests).
+    ":test:prepareTestArtifactsForR8LibWithRelocatedDeps",
+    ":test:prepareTestArtifactsNoR8Lib",
+    ":test:unzipRewrittenTestsForR8LibNoDeps",
+    ":test:rewriteTestBaseForR8LibNoDeps",
+    ":test:prepareStableBenchmark",
+    ":tests_java_8:desugar:javaBaseExtensionJar",
+  )
+}

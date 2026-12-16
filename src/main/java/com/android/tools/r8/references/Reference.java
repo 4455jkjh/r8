@@ -5,6 +5,8 @@ package com.android.tools.r8.references;
 
 import com.android.tools.r8.keepanno.annotations.KeepForApi;
 import com.android.tools.r8.utils.DescriptorUtils;
+import com.android.tools.r8.utils.FieldReferenceUtils;
+import com.android.tools.r8.utils.MethodReferenceUtils;
 import com.google.common.collect.ImmutableList;
 import java.lang.reflect.Constructor;
 import java.lang.reflect.Executable;
@@ -160,6 +162,22 @@ public final class Reference {
     return method(classFromClass(holderClass), "<init>", builder.build(), null);
   }
 
+  /**
+   * Get a method reference from a smali method descriptor (e.g., {@code
+   * Lfoo/bar/Baz;->m(ILjava/lang/String;)V}).
+   *
+   * @throws NullPointerException if {@code smaliDescriptor} is null.
+   * @throws IllegalArgumentException if {@code smaliDescriptor} is not a valid smali method
+   *     descriptor.
+   */
+  public static MethodReference methodFromSmaliDescriptor(String smaliDescriptor) {
+    MethodReference methodReference = MethodReferenceUtils.parseSmaliDescriptor(smaliDescriptor);
+    if (methodReference == null) {
+      throw new IllegalArgumentException("Invalid smali method descriptor: " + smaliDescriptor);
+    }
+    return methodReference;
+  }
+
   /** Get a method reference from class name, method name and signature. */
   public static MethodReference methodFromDescriptor(
       String classDescriptor, String methodName, String methodDescriptor) {
@@ -200,6 +218,21 @@ public final class Reference {
   public static FieldReference field(
       ClassReference holderClass, String fieldName, TypeReference fieldType) {
     return new FieldReference(holderClass, fieldName, fieldType);
+  }
+
+  /**
+   * Get a field reference from a smali field descriptor (e.g., {@code Lfoo/bar/Baz;->f:I}).
+   *
+   * @throws NullPointerException if {@code smaliDescriptor} is null.
+   * @throws IllegalArgumentException if {@code smaliDescriptor} is not a valid smali field
+   *     descriptor.
+   */
+  public static FieldReference fieldFromSmaliDescriptor(String smaliDescriptor) {
+    FieldReference fieldReference = FieldReferenceUtils.parseSmaliDescriptor(smaliDescriptor);
+    if (fieldReference == null) {
+      throw new IllegalArgumentException("Invalid smali field descriptor: " + smaliDescriptor);
+    }
+    return fieldReference;
   }
 
   /** Get a field reference from a Java reflection field. */

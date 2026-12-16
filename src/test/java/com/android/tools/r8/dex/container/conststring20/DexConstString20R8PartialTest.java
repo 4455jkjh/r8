@@ -34,14 +34,14 @@ public class DexConstString20R8PartialTest extends DexConstString20TestBase {
 
   @Parameters(name = "{0}")
   public static TestParametersCollection data() {
-    assertEquals(38, AndroidApiLevel.MAIN.getMajor());
+    assertEquals(39, AndroidApiLevel.MAIN.getMajor());
     return getTestParameters().withDefaultDexRuntime().withPartialCompilation().build();
   }
 
   @Test
   public void test() throws Exception {
-    // TODO(b/556098237): Replace AndroidApiLevel.MAIN by AndroidApiLevel.D.
-    assertEquals(38, AndroidApiLevel.MAIN.getMajor());
+    // TODO(b/556098237): Enable for API level 38 when const-string/20 is enabled in platform.
+    assertEquals(39, AndroidApiLevel.MAIN.getMajor());
 
     parameters.getPartialCompilationTestParameters().assumeIsSome();
     Path output =

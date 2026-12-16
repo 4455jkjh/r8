@@ -36,11 +36,11 @@ public class R8FeatureSplitsMetadataImpl implements R8FeatureSplitsMetadata {
 
   @Expose
   @SerializedName("featureSplits")
-  private final List<R8FeatureSplitMetadata> featureSplitsMetadata;
+  private List<R8FeatureSplitMetadata> featureSplitsMetadata;
 
   @Expose
   @SerializedName("isolatedSplits")
-  private final boolean isolatedSplits;
+  private boolean isolatedSplits;
 
   public R8FeatureSplitsMetadataImpl(
       FeatureSplitConfiguration configuration, List<R8FeatureSplitMetadata> featureSplitsMetadata) {

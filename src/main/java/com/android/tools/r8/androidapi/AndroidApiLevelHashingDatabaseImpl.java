@@ -33,19 +33,41 @@ public class AndroidApiLevelHashingDatabaseImpl implements AndroidApiLevelDataba
       new ConcurrentHashMap<>();
   private final InternalOptions options;
   private final DiagnosticsHandler diagnosticsHandler;
-  private static volatile AndroidApiDataAccess dataAccess;
+  private static volatile AndroidApiDataAccess defaultDataAccess;
+  private volatile AndroidApiDataAccess dataAccess;
 
-  @SuppressWarnings("LockOnNonEnclosingClassLiteral")
-  private static AndroidApiDataAccess getDataAccess(
+  private AndroidApiDataAccess getDataAccess() {
+    AndroidApiDataAccess localDataAccess = dataAccess;
+    if (localDataAccess != null) {
+      return localDataAccess;
+    }
+    if (options.apiModelingOptions().apiDatabasePath == null
+        && !options.apiModelingOptions().useMemoryMappedByteBuffer) {
+      localDataAccess = getDefaultDataAccess(options, diagnosticsHandler);
+      dataAccess = localDataAccess;
+      return localDataAccess;
+    }
+    synchronized (this) {
+      if (dataAccess == null) {
+        dataAccess = AndroidApiDataAccess.create(options, diagnosticsHandler);
+      }
+      return dataAccess;
+    }
+  }
+
+  private static AndroidApiDataAccess getDefaultDataAccess(
       InternalOptions options, DiagnosticsHandler diagnosticsHandler) {
-    if (dataAccess == null) {
-      synchronized (AndroidApiDataAccess.class) {
-        if (dataAccess == null) {
-          dataAccess = AndroidApiDataAccess.create(options, diagnosticsHandler);
+    AndroidApiDataAccess localDataAccess = defaultDataAccess;
+    if (localDataAccess == null) {
+      synchronized (AndroidApiLevelHashingDatabaseImpl.class) {
+        localDataAccess = defaultDataAccess;
+        if (localDataAccess == null) {
+          localDataAccess = AndroidApiDataAccess.create(options, diagnosticsHandler);
+          defaultDataAccess = localDataAccess;
         }
       }
     }
-    return dataAccess;
+    return localDataAccess;
   }
 
   public AndroidApiLevelHashingDatabaseImpl(
@@ -151,11 +173,8 @@ public class AndroidApiLevelHashingDatabaseImpl implements AndroidApiLevelDataba
         lookupCache.computeIfAbsent(
             reference,
             ref -> {
-              // Prefetch the data access
-              if (dataAccess == null) {
-                getDataAccess(options, diagnosticsHandler);
-              }
-              if (dataAccess.isNoBacking()) {
+              AndroidApiDataAccess access = getDataAccess();
+              if (access.isNoBacking()) {
                 return Optional.empty();
               }
               ApiDatabaseEntry entry = ApiDatabaseEntry.of(ref);
@@ -165,7 +184,7 @@ public class AndroidApiLevelHashingDatabaseImpl implements AndroidApiLevelDataba
                     entry.getUniqueDescriptor(
                         cpEntry ->
                             constantPoolCache.computeIfAbsent(
-                                cpEntry, dataAccess::getConstantPoolIndex));
+                                cpEntry, access::getConstantPoolIndex));
               } catch (Exception e) {
                 uniqueDescriptorForReference = ApiDatabaseEntry.getNonExistingDescriptor();
               }
@@ -173,7 +192,7 @@ public class AndroidApiLevelHashingDatabaseImpl implements AndroidApiLevelDataba
                 return Optional.empty();
               } else {
                 AndroidApiLevel apiLevelForReference =
-                    dataAccess.getApiLevelForReference(uniqueDescriptorForReference, entry);
+                    access.getApiLevelForReference(uniqueDescriptorForReference, entry);
                 return Optional.ofNullable(apiLevelForReference);
               }
             });

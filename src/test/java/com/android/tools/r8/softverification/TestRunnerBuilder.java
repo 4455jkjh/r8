@@ -99,8 +99,7 @@ public class TestRunnerBuilder extends TestBase {
 
   private static void buildJar(Path path) throws Exception {
     ZipBuilder builder = ZipBuilder.builder(path);
-    builder.addFilesRelative(
-        ToolHelper.getClassPathForTests(), ToolHelper.getClassFileForTestClass(Measure.class));
+    ToolHelper.addTestClassesToZip(builder, Measure.class);
     for (Class<?> clazz : referenceClasses) {
       String postFix = clazz.getSimpleName();
       int classCounter = 0;

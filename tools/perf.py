@@ -234,8 +234,7 @@ INTERNAL_BENCHMARKS = {
         'variant': 'nolib'
     },
     'SystemUIAppPartial': {
-        'targets': ['r8-full'],
-        'enable_perf_size': True
+        'targets': ['r8-full']
     },
     'SystemUIAppContainerDex': {
         'targets': ['r8-full'],

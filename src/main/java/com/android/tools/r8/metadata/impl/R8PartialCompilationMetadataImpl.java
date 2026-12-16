@@ -32,19 +32,19 @@ public class R8PartialCompilationMetadataImpl implements R8PartialCompilationMet
 
   @Expose
   @SerializedName("commonIncludePatterns")
-  private final List<String> commonIncludePatterns;
+  private List<String> commonIncludePatterns;
 
   @Expose
   @SerializedName("numberOfExcludePatterns")
-  private final int numberOfExcludePatterns;
+  private int numberOfExcludePatterns;
 
   @Expose
   @SerializedName("numberOfIncludePatterns")
-  private final int numberOfIncludePatterns;
+  private int numberOfIncludePatterns;
 
   @Expose
   @SerializedName("stats")
-  private final R8PartialCompilationStatsMetadata statsMetadata;
+  private R8PartialCompilationStatsMetadata statsMetadata;
 
   private R8PartialCompilationMetadataImpl(
       List<String> commonIncludePatterns,

@@ -11,6 +11,7 @@ import com.android.tools.r8.TestParameters;
 import com.android.tools.r8.TestParametersCollection;
 import com.android.tools.r8.ToolHelper;
 import java.io.IOException;
+import java.util.Collections;
 import java.util.concurrent.ExecutionException;
 import org.junit.Test;
 import org.junit.runner.RunWith;
@@ -46,12 +47,13 @@ public class InterfaceMethodDefinedInLibraryTest extends TestBase {
         .addRunClasspathFiles(intermediateResult.writeToZip())
         .addRunClasspathFiles(
             parameters.isDexRuntime()
-                ? testForD8()
-                    .addProgramClasses(I.class)
-                    .setMinApi(parameters)
-                    .compile()
-                    .writeToZip()
-                : ToolHelper.getClassPathForTests())
+                ? Collections.singletonList(
+                    testForD8()
+                        .addProgramClasses(I.class)
+                        .setMinApi(parameters)
+                        .compile()
+                        .writeToZip())
+                : ToolHelper.getClassPathForTests(I.class))
         .run(parameters.getRuntime(), Main.class)
         .assertSuccessWithOutputLines("Hello World!");
   }

@@ -35,16 +35,12 @@ public class TraceReferencesIndirectOverrideTest extends TestBase {
   @Test
   public void test() throws Throwable {
     Path targetJar =
-        ZipBuilder.builder(temp.newFile("target.jar").toPath())
-            .addFilesRelative(
-                ToolHelper.getClassPathForTests(),
-                ToolHelper.getClassFileForTestClass(A.class),
-                ToolHelper.getClassFileForTestClass(B.class))
+        ToolHelper.addTestClassesToZip(
+                ZipBuilder.builder(temp.newFile("target.jar").toPath()), A.class, B.class)
             .build();
     Path sourceJar =
-        ZipBuilder.builder(temp.newFile("source.jar").toPath())
-            .addFilesRelative(
-                ToolHelper.getClassPathForTests(), ToolHelper.getClassFileForTestClass(C.class))
+        ToolHelper.addTestClassesToZip(
+                ZipBuilder.builder(temp.newFile("source.jar").toPath()), C.class)
             .build();
     TestingKeepRuleConsumer testingKeepRuleConsumer = new TestingKeepRuleConsumer();
     TraceReferences.run(

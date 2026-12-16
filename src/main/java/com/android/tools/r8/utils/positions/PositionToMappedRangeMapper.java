@@ -114,9 +114,12 @@ public interface PositionToMappedRangeMapper {
       DexCode code = method.getDefinition().getDexCode();
       assert verifyLastExecutableInstructionWithinBound(code, maxEncodingPc);
       Key key = new Key(parameterCount, maxEncodingPc);
-      DexDebugInfo debugInfo =
-          debugInfos.computeIfAbsent(
-              key, k -> new DexDebugInfo.PcBasedDebugInfo(k.paramCount, k.maxEncodingPc));
+      DexDebugInfo debugInfo = debugInfos.get(key);
+      if (debugInfo == null) {
+        DexDebugInfo created = new DexDebugInfo.PcBasedDebugInfo(parameterCount, maxEncodingPc);
+        DexDebugInfo existing = debugInfos.putIfAbsent(key, created);
+        debugInfo = existing != null ? existing : created;
+      }
       assert debugInfo.asPcBasedInfo().getMaxPc() == maxEncodingPc;
       code.setDebugInfo(debugInfo);
     }

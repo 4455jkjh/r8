@@ -64,25 +64,21 @@ public class TraceMethodResolutionWithMissingLibraryAndProgramClassTest extends 
   public void testInvalidResolution() throws Exception {
     Path dir = temp.newFolder().toPath();
     Path libJar =
-        ZipBuilder.builder(dir.resolve("lib.jar"))
-            .addFilesRelative(
-                ToolHelper.getClassPathForTests(), ToolHelper.getClassFileForTestClass(A.class))
+        ToolHelper.addTestClassesToZip(ZipBuilder.builder(dir.resolve("lib.jar")), A.class)
             .addBytes(
                 DescriptorUtils.getPathFromJavaType(B.class),
                 transformer(B.class).removeMethods(MethodPredicate.all()).transform())
             .build();
     Path targetJar =
-        ZipBuilder.builder(dir.resolve("target.jar"))
-            .addBytes(
-                DescriptorUtils.getPathFromJavaType(A.class),
-                transformer(A.class).removeMethods(MethodPredicate.all()).transform())
-            .addFilesRelative(
-                ToolHelper.getClassPathForTests(), ToolHelper.getClassFileForTestClass(B.class))
+        ToolHelper.addTestClassesToZip(
+                ZipBuilder.builder(dir.resolve("target.jar"))
+                    .addBytes(
+                        DescriptorUtils.getPathFromJavaType(A.class),
+                        transformer(A.class).removeMethods(MethodPredicate.all()).transform()),
+                B.class)
             .build();
     Path sourceJar =
-        ZipBuilder.builder(dir.resolve("source.jar"))
-            .addFilesRelative(
-                ToolHelper.getClassPathForTests(), ToolHelper.getClassFileForTestClass(Main.class))
+        ToolHelper.addTestClassesToZip(ZipBuilder.builder(dir.resolve("source.jar")), Main.class)
             .build();
     SeenReferencesConsumer consumer = new SeenReferencesConsumer();
     InternalOptions internalOptions = new InternalOptions();

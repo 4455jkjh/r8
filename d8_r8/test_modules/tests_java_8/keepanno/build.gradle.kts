@@ -27,6 +27,7 @@ tasks {
 }
 
 dependencies {
+  testImplementation(project(":keepanno_annotations_androidx"))
   runtimeOnlyData(TestRuntimeData.KEEPANNO_ANNOTATIONS_JAR)
   runtimeOnlyData(TestRuntimeData.KEEPANNO_ANDROIDX_ANNOTATIONS_JAR)
   runtimeOnlyData(TestRuntimeData.JAVA_8_RUNTIME)

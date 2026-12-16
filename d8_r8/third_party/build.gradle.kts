@@ -212,6 +212,8 @@ registerAndroidJar("androidJar37_1", "lib-v37.1")
 
 registerAndroidJar("androidJar37_2", "lib-v37.2")
 
+registerAndroidJar("androidJar38", "lib-v38")
+
 registerAndroidJar("androidJarLibcoreLatest", "libcore_latest")
 
 registerAndroidJar("androidJarMain", "lib-main")
@@ -628,8 +630,6 @@ registerThirdParty(
   testOnly = true,
   type = DependencyType.X20,
 )
-
-registerDownload("protoc", path("third_party", "protoc"))
 
 registerThirdParty(
   "protoRuntimeEdition2023",

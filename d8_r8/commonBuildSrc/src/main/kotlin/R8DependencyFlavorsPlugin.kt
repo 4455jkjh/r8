@@ -12,11 +12,14 @@ import org.gradle.api.artifacts.ConsumableConfiguration
 import org.gradle.api.artifacts.Dependency
 import org.gradle.api.artifacts.ExternalModuleDependency
 import org.gradle.api.artifacts.ResolvableConfiguration
+import org.gradle.api.artifacts.VersionCatalogsExtension
 import org.gradle.api.artifacts.dsl.DependencyHandler
 import org.gradle.api.attributes.Attribute
 import org.gradle.api.attributes.Usage
 import org.gradle.api.plugins.JavaPlugin
 import org.gradle.api.provider.Provider
+import org.gradle.kotlin.dsl.getByType
+import org.jetbrains.kotlin.gradle.plugin.KotlinBasePluginWrapper
 
 public val R8_FLAVOR_ATTRIBUTE: Attribute<String> =
   Attribute.of("com.android.tools.r8.flavor", String::class.java)
@@ -174,6 +177,17 @@ public fun <T : Any> DependencyHandler.runtimeOnlyExternal(
 public class R8DependencyFlavorsPlugin : Plugin<Project> {
 
   override fun apply(target: Project) {
+    // Prevent org.jetbrains.kotlin.jvm plugin from auto-adding kotlin-stdlib to `api` (which
+    // would leak it onto apiElements, apiExternalElements, and internal*Config); we add
+    // libs.kotlinStdLib to implementationExternal below instead. KGP reads this property when
+    // applied, so r8-dependency-flavors (or r8-compiler-conventions) must be applied before
+    // org.jetbrains.kotlin.jvm.
+    check(!target.plugins.hasPlugin(KotlinBasePluginWrapper::class.java)) {
+      "Apply r8-dependency-flavors before org.jetbrains.kotlin.jvm so " +
+        "kotlin.stdlib.default.dependency=false takes effect."
+    }
+    target.extensions.extraProperties.set("kotlin.stdlib.default.dependency", "false")
+
     // Dependency scopes declared on participating projects.
     val apiInternal = target.configurations.dependencyScope("apiInternal")
     val implementationInternal = target.configurations.dependencyScope("implementationInternal")
@@ -304,6 +318,11 @@ public class R8DependencyFlavorsPlugin : Plugin<Project> {
         implementation,
         runtimeOnlyInternal,
       )
+    }
+
+    target.plugins.withType(KotlinBasePluginWrapper::class.java) {
+      val libs = target.extensions.getByType<VersionCatalogsExtension>().named("libs")
+      target.dependencies.add("implementationExternal", libs.findLibrary("kotlinStdLib").get())
     }
   }
 }

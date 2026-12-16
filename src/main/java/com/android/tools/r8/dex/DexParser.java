@@ -1388,10 +1388,7 @@ public class DexParser<T extends DexClass> {
     final int offset = stringIDs[index];
     dexReader.position(offset);
     int size = dexReader.getUleb128();
-    byte[] content = dexReader.getNullTerminatedBytes();
-    return Marker.hasMarkerPrefix(content)
-        ? dexItemFactory.createMarkerString(size, content)
-        : dexItemFactory.createString(size, content);
+    return dexReader.readNullTerminatedString(dexItemFactory, size);
   }
 
   private DexType typeAt(int index) {
@@ -1490,8 +1487,26 @@ public class DexParser<T extends DexClass> {
     int returnTypeIndex = dexReader.getUint();
     int parametersOffsetIndex = dexReader.getUint();
     DexType returnType = indexedItems.getType(returnTypeIndex);
-    DexTypeList parameters = typeListAt(parametersOffsetIndex);
-    return dexItemFactory.createProto(returnType, parameters);
+    if (parametersOffsetIndex == 0) {
+      return dexItemFactory.createProto(returnType);
+    }
+    DexTypeList cached = (DexTypeList) offsetMap.get(parametersOffsetIndex);
+    if (cached != null) {
+      return dexItemFactory.createProto(returnType, cached);
+    }
+    dexReader.position(parametersOffsetIndex);
+    int size = dexReader.getUint();
+    if (size == 0) {
+      offsetMap.put(parametersOffsetIndex, DexTypeList.empty());
+      return dexItemFactory.createProto(returnType);
+    }
+    DexType[] values = new DexType[size];
+    for (int i = 0; i < size; i++) {
+      values[i] = indexedItems.getType(dexReader.getUshort());
+    }
+    DexProto proto = dexItemFactory.createProto(returnType, values);
+    offsetMap.put(parametersOffsetIndex, proto.parameters);
+    return proto;
   }
 
   private DexMethod methodAt(int index) {

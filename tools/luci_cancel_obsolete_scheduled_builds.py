@@ -3,12 +3,15 @@
 # for details. All rights reserved. Use of this source code is governed by a
 # BSD-style license that can be found in the LICENSE file.
 
+import re
 import subprocess
 import sys
 import time
 
 BUILDER_NAME_PREFIX = 'Tag: scheduler_job_id:r8/'
-COMMIT_HASH_PREFIX = 'Commit: https://r8.googlesource.com/r8/+/'
+COMMIT_HASH_PREFIX = 'Commit: https://'
+COMMIT_HASH_RE = re.compile(
+    r'^Commit: https://[^/]+/r8/\+/([0-9a-f]{40}) on refs/heads/main$')
 COMMIT_HASH_SUFFIX = ' on refs/heads/main'
 
 
@@ -85,14 +88,12 @@ def get_commit_hash_from_scheduled_build(scheduled_build):
         if not line.endswith(COMMIT_HASH_SUFFIX):
             # Not a main commit, ignore.
             return None
-        commit_hash = line[len(COMMIT_HASH_PREFIX):-len(COMMIT_HASH_SUFFIX):]
-        if len(commit_hash) != 40:
-            raise Exception(
-                'Expected commit hash to be 40 characters, but was: ' +
-                commit_hash)
-        return commit_hash
+        match = COMMIT_HASH_RE.match(line)
+        if not match:
+            raise Exception('Unexpected commit line: ' + line)
+        return match.group(1)
     raise Exception(
-        f'Expected to find line "{COMMIT_HASH_PREFIX}<hash>{COMMIT_HASH_SUFFIX}"'
+        f'Expected to find line "{COMMIT_HASH_PREFIX}<host>/r8/+/<hash>{COMMIT_HASH_SUFFIX}"'
     )
 
 

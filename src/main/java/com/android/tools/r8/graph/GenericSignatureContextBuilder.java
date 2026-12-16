@@ -6,9 +6,11 @@ package com.android.tools.r8.graph;
 
 import static com.android.tools.r8.graph.GenericSignatureContextBuilder.TypeParameterContext.empty;
 
+import com.android.tools.r8.graph.GenericSignature.ClassSignature;
 import com.android.tools.r8.graph.GenericSignature.FieldTypeSignature;
 import com.android.tools.r8.graph.GenericSignature.FormalTypeParameter;
 import com.android.tools.r8.graph.GenericSignature.MethodTypeSignature;
+import com.android.tools.r8.utils.ThreadUtils;
 import com.android.tools.r8.utils.internal.collections.WorkList;
 import com.google.common.collect.Iterables;
 import it.unimi.dsi.fastutil.objects.ReferenceOpenHashSet;
@@ -20,6 +22,10 @@ import java.util.IdentityHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.ExecutionException;
+import java.util.concurrent.ExecutorService;
+import java.util.function.Function;
 import java.util.function.Predicate;
 
 public class GenericSignatureContextBuilder {
@@ -133,63 +139,114 @@ public class GenericSignatureContextBuilder {
   }
 
   public static GenericSignatureContextBuilder create(AppView<?> appView) {
+    DirectMappedDexApplication app = appView.app().asDirect();
     Iterable<DexClass> classes =
-        Iterables.concat(appView.appInfo().classes(), appView.app().asDirect().classpathClasses());
-    return create(appView, classes);
+        Iterables.concat(appView.appInfo().classes(), app.classpathClasses());
+    return create(appView, classes, programOrClasspathDefinitionFor(app));
+  }
+
+  private static Function<DexType, DexClass> programOrClasspathDefinitionFor(
+      DirectMappedDexApplication app) {
+    return type -> {
+      ProgramOrClasspathClass clazz = app.programOrClasspathDefinitionFor(type);
+      return clazz != null ? clazz.asDexClass() : null;
+    };
   }
 
   public static GenericSignatureContextBuilder create(
-      AppView<?> appView, Iterable<? extends DexClass> classes) {
+      AppView<?> appView, ExecutorService executorService) throws ExecutionException {
+    if (!appView.options().parseSignatureAttribute()) {
+      return null;
+    }
+    DirectMappedDexApplication app = appView.app().asDirect();
+    Map<DexReference, TypeParameterSubstitutions> formalsInfo = new ConcurrentHashMap<>();
+    Map<DexReference, DexReference> enclosingInfo = new ConcurrentHashMap<>();
+    Set<DexMethod> seenEnclosingMethods = ConcurrentHashMap.newKeySet();
+    Function<DexType, DexClass> includedDefinitionFor = programOrClasspathDefinitionFor(app);
+    // Each class in programClasses and classpathClasses has a distinct DexType, so per-class puts
+    // into formalsInfo and enclosingInfo target disjoint keys; seenEnclosingMethods deduplicates
+    // concurrent writes for shared enclosing methods.
+    Iterable<DexClass> classes =
+        Iterables.concat(appView.appInfo().classes(), app.classpathClasses());
+    ThreadUtils.processItems(
+        classes::forEach,
+        clazz ->
+            processClass(
+                clazz, includedDefinitionFor, formalsInfo, enclosingInfo, seenEnclosingMethods),
+        appView.options().getThreadingModule(),
+        executorService);
+    return new GenericSignatureContextBuilder(formalsInfo, enclosingInfo);
+  }
+
+  private static GenericSignatureContextBuilder create(
+      AppView<?> appView,
+      Iterable<? extends DexClass> classes,
+      Function<DexType, DexClass> includedDefinitionFor) {
     if (!appView.options().parseSignatureAttribute()) {
       return null;
     }
     Map<DexReference, TypeParameterSubstitutions> formalsInfo = new IdentityHashMap<>();
     Map<DexReference, DexReference> enclosingInfo = new IdentityHashMap<>();
-    classes.forEach(
-        clazz -> {
-          // Build up a map of type variables to bounds for every reference such that we can
-          // lookup the information even after we prune the generic signatures.
-          if (clazz.getClassSignature().isValid()) {
-            if (!clazz.getClassSignature().getFormalTypeParameters().isEmpty()) {
-              formalsInfo.put(
-                  clazz.getReference(),
-                  TypeParameterSubstitutions.create(
-                      clazz.getClassSignature().getFormalTypeParameters()));
-            }
-            clazz.forEachClassMethodMatching(
-                method ->
-                    method.getGenericSignature().isValid()
-                        && !method.getGenericSignature().getFormalTypeParameters().isEmpty(),
-                method -> {
-                  MethodTypeSignature methodSignature =
-                      method.getDefinition().getGenericSignature();
-                  formalsInfo.put(
-                      method.getReference(),
-                      TypeParameterSubstitutions.create(methodSignature.getFormalTypeParameters()));
-                });
-          }
-          // Build up an enclosing class context such that the enclosing class can be looked up
-          // even after inner class and enclosing method attribute attributes are removed.
-          InnerClassAttribute innerClassAttribute = clazz.getInnerClassAttributeForThisClass();
-          if (innerClassAttribute != null && innerClassAttribute.getOuter() != null) {
-            enclosingInfo.put(clazz.getType(), innerClassAttribute.getOuter());
-          }
-          EnclosingMethodAttribute enclosingMethodAttribute = clazz.getEnclosingMethodAttribute();
-          if (enclosingMethodAttribute != null) {
-            enclosingInfo.put(
-                clazz.getType(),
-                enclosingMethodAttribute.getEnclosingMethod() != null
-                    ? enclosingMethodAttribute.getEnclosingMethod()
-                    : enclosingMethodAttribute.getEnclosingClass());
-          }
-        });
+    Set<DexMethod> seenEnclosingMethods = new ReferenceOpenHashSet<>();
+    for (DexClass clazz : classes) {
+      processClass(clazz, includedDefinitionFor, formalsInfo, enclosingInfo, seenEnclosingMethods);
+    }
     return new GenericSignatureContextBuilder(formalsInfo, enclosingInfo);
+  }
+
+  private static void processClass(
+      DexClass clazz,
+      Function<DexType, DexClass> includedDefinitionFor,
+      Map<DexReference, TypeParameterSubstitutions> formalsInfo,
+      Map<DexReference, DexReference> enclosingInfo,
+      Set<DexMethod> seenEnclosingMethods) {
+    // Build up a map of type variables to bounds for every reference such that we can
+    // lookup the information even after we prune the generic signatures.
+    ClassSignature classSignature = clazz.getClassSignature();
+    if (classSignature.isValid() && !classSignature.getFormalTypeParameters().isEmpty()) {
+      formalsInfo.put(
+          clazz.getReference(),
+          TypeParameterSubstitutions.create(classSignature.getFormalTypeParameters()));
+    }
+    // Build up an enclosing class context such that the enclosing class can be looked up
+    // even after inner class and enclosing method attribute attributes are removed.
+    InnerClassAttribute innerClassAttribute = clazz.getInnerClassAttributeForThisClass();
+    if (innerClassAttribute != null && innerClassAttribute.getOuter() != null) {
+      enclosingInfo.put(clazz.getType(), innerClassAttribute.getOuter());
+    }
+    EnclosingMethodAttribute enclosingMethodAttribute = clazz.getEnclosingMethodAttribute();
+    if (enclosingMethodAttribute != null) {
+      DexMethod enclosingMethod = enclosingMethodAttribute.getEnclosingMethod();
+      if (enclosingMethod != null) {
+        enclosingInfo.put(clazz.getType(), enclosingMethod);
+        // computeTypeParameterContext() always starts from a DexType, so method formals are only
+        // ever queried for methods reached via enclosingInfo. Looking up enclosing methods on
+        // their holders directly avoids scanning every method of every class.
+        if (seenEnclosingMethods.add(enclosingMethod)) {
+          DexClass enclosingHolder = includedDefinitionFor.apply(enclosingMethod.getHolderType());
+          if (enclosingHolder != null && enclosingHolder.getClassSignature().isValid()) {
+            DexEncodedMethod method = enclosingHolder.lookupMethod(enclosingMethod);
+            if (method != null) {
+              MethodTypeSignature methodSignature = method.getGenericSignature();
+              if (methodSignature.isValid()
+                  && !methodSignature.getFormalTypeParameters().isEmpty()) {
+                formalsInfo.put(
+                    enclosingMethod,
+                    TypeParameterSubstitutions.create(methodSignature.getFormalTypeParameters()));
+              }
+            }
+          }
+        }
+      } else {
+        assert enclosingMethodAttribute.hasEnclosingClass();
+        enclosingInfo.put(clazz.getType(), enclosingMethodAttribute.getEnclosingClass());
+      }
+    }
   }
 
   public static GenericSignatureContextBuilder createForSingleClass(
       AppView<?> appView, DexProgramClass clazz) {
-    return create(
-        appView,
+    Set<DexProgramClass> seenSet =
         WorkList.newIdentityWorkList(clazz)
             .process(
                 (current, workList) -> {
@@ -207,13 +264,21 @@ public class GenericSignatureContextBuilder {
                     workList.addIfNotSeen(outer.asProgramClass());
                   }
                 })
-            .getSeenSet());
+            .getSeenSet();
+    return create(
+        appView,
+        seenSet,
+        type -> {
+          // Only include holders in seenSet, matching the input class set.
+          DexClass definition = appView.appInfo().definitionForWithoutExistenceAssert(type);
+          return definition != null && seenSet.contains(definition) ? definition : null;
+        });
   }
 
   public TypeParameterContext computeTypeParameterContext(
-      AppView<?> appView, DexReference reference, Predicate<DexType> wasPruned) {
-    assert !wasPruned.test(reference.getContextType()) : "Building context for pruned type";
-    return computeTypeParameterContext(appView, reference, wasPruned, false, null);
+      AppView<?> appView, DexType type, Predicate<DexType> wasPruned) {
+    assert !wasPruned.test(type) : "Building context for pruned type";
+    return computeTypeParameterContext(appView, type, wasPruned, false, null);
   }
 
   @SuppressWarnings("ReferenceEquality")

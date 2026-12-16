@@ -58,6 +58,7 @@ public class Minifier {
 
   public void run(ExecutorService executorService, Timing timing) throws ExecutionException {
     assert appView.options().isMinifying();
+    assert !appView.testing().disableMinification;
     ImmediateAppSubtypingInfo immediateSubtypingInfo = ImmediateAppSubtypingInfo.create(appView);
     timing.begin("ComputeInterfaces");
     List<DexClass> interfaces =
@@ -253,6 +254,7 @@ public class Minifier {
 
     final AppView<AppInfoWithLiveness> appView;
     final DexItemFactory factory;
+    final Set<DexType> serviceTypes;
 
     MinificationClassNamingStrategy(AppView<AppInfoWithLiveness> appView) {
       super(
@@ -260,6 +262,7 @@ public class Minifier {
           MixedCasing.DONT_USE_MIXED_CASE);
       this.appView = appView;
       this.factory = appView.dexItemFactory();
+      this.serviceTypes = appView.appServices().allServiceTypes();
     }
 
     @Override
@@ -283,9 +286,27 @@ public class Minifier {
         if (newName.endsWith("LR;") || newName.endsWith("/R;")) {
           continue;
         }
+        // Service classes produce META-INF/services/<name> entries. Avoid naming them `bc`
+        // (case-insensitively), as aapt2 and bundletool treat archive entries ending in `.bc` as
+        // 32-bit RenderScript bitcode and strip 64-bit ABIs.
+        if (isDisallowedServiceClassName(newName) && serviceTypes.contains(type)) {
+          continue;
+        }
         candidate = newName;
       } while (candidate == null || isUsed.test(candidate));
       return factory.createString(candidate);
+    }
+
+    private static boolean isDisallowedServiceClassName(String descriptor) {
+      int length = descriptor.length();
+      if (length < 4) {
+        return false;
+      }
+      char prefix = descriptor.charAt(length - 4);
+      if (prefix != '/' && (length != 4 || prefix != 'L')) {
+        return false;
+      }
+      return descriptor.regionMatches(true, length - 3, "bc;", 0, 3);
     }
 
     @Override

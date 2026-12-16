@@ -190,7 +190,7 @@ public class MemberResolutionAsmTest extends TestBase {
             parameters.isCfRuntime(),
             r ->
                 r.applyIfCfRuntime(
-                    vm -> vm.isNewerThanOrEqual(CfVm.JDK17),
+                    vm -> vm.isNewerThanOrEqual(CfVm.JDK11),
                     rr ->
                         rr.assertFailureWithErrorThatThrows(IllegalAccessError.class)
                             .assertFailureWithErrorThatMatches(

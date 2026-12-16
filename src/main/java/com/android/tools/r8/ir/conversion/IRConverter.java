@@ -245,7 +245,7 @@ public class IRConverter {
               ? new ClassInliner(appViewWithLiveness, inliner)
               : null;
       this.dynamicTypeOptimization = new DynamicTypeOptimization(appViewWithLiveness);
-      this.fieldAccessAnalysis = new FieldAccessAnalysis(appViewWithLiveness);
+      this.fieldAccessAnalysis = FieldAccessAnalysis.create(appViewWithLiveness);
       this.libraryMethodOverrideAnalysis =
           options.enableTreeShakingOfLibraryMethodOverrides
               ? new LibraryMethodOverrideAnalysis(appViewWithLiveness)

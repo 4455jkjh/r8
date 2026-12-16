@@ -41,8 +41,8 @@ public class DexConstString20D8MergeTest extends DexConstString20TestBase {
 
   @Test
   public void testConstString20ToConstString16() throws Exception {
-    // TODO(b/556098237): Replace AndroidApiLevel.MAIN by AndroidApiLevel.D.
-    assertEquals(38, AndroidApiLevel.MAIN.getMajor());
+    // TODO(b/556098237): Enable for API level 38 when const-string/20 is enabled in platform.
+    assertEquals(39, AndroidApiLevel.MAIN.getMajor());
 
     byte[] dex = buildConstString20();
     validate(dex, DexVersion.V42);
@@ -93,8 +93,8 @@ public class DexConstString20D8MergeTest extends DexConstString20TestBase {
 
   @Test
   public void testConstString20ToConstStringJumbo() throws Exception {
-    // TODO(b/556098237): Replace AndroidApiLevel.MAIN by AndroidApiLevel.D.
-    assertEquals(38, AndroidApiLevel.MAIN.getMajor());
+    // TODO(b/556098237): Enable for API level 38 when const-string/20 is enabled in platform.
+    assertEquals(39, AndroidApiLevel.MAIN.getMajor());
 
     byte[] dex = buildConstString20();
     validate(dex, DexVersion.V42);

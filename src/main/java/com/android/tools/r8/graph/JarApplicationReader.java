@@ -53,10 +53,18 @@ public class JarApplicationReader {
   }
 
   public Type getAsmObjectType(String name) {
+    Type existing = asmObjectTypeCache.get(name);
+    if (existing != null) {
+      return existing;
+    }
     return asmObjectTypeCache.computeIfAbsent(name, Type::getObjectType);
   }
 
   public Type getAsmType(String name) {
+    Type existing = asmTypeCache.get(name);
+    if (existing != null) {
+      return existing;
+    }
     return asmTypeCache.computeIfAbsent(name, Type::getType);
   }
 

@@ -146,9 +146,7 @@ public abstract class BinaryCompatibilityTestCollection<T> {
     Path jar = getTemp().newFolder().toPath().resolve("test.jar");
     ZipBuilder zipBuilder = ZipBuilder.builder(jar);
     for (Class<? extends T> test : classes) {
-      zipBuilder.addFilesRelative(
-          ToolHelper.getClassPathForTestDataSourceSet(testDataSourceSet),
-          ToolHelper.getClassFilesForInnerClasses(testDataSourceSet, test));
+      ToolHelper.addTestClassInnerClassesToZip(zipBuilder, testDataSourceSet, test);
       zipBuilder.addBytes(
           ZipUtils.zipEntryNameForClass(test),
           ClassFileTransformer.create(test, testDataSourceSet)
@@ -157,16 +155,8 @@ public abstract class BinaryCompatibilityTestCollection<T> {
                       DescriptorUtils.getInternalNameFromJavaType(test.getTypeName())))
               .transform());
     }
-    zipBuilder.addFilesRelative(
-        ToolHelper.getClassPathForTestDataSourceSet(testDataSourceSet),
-        getAdditionalClassesForTests().stream()
-            .map(clazz -> ToolHelper.getClassFileForTestClass(clazz, testDataSourceSet))
-            .collect(Collectors.toList()));
-    zipBuilder.addFilesRelative(
-        ToolHelper.getClassPathForTestDataSourceSet(testDataSourceSet),
-        additionalPendingClassesForTest.stream()
-            .map(clazz -> ToolHelper.getClassFileForTestClass(clazz, testDataSourceSet))
-            .collect(Collectors.toList()));
+    ToolHelper.addTestClassesToZip(zipBuilder, testDataSourceSet, getAdditionalClassesForTests());
+    ToolHelper.addTestClassesToZip(zipBuilder, testDataSourceSet, additionalPendingClassesForTest);
     return zipBuilder.build();
   }
 

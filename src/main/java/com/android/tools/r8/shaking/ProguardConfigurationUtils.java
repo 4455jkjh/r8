@@ -4,10 +4,13 @@
 
 package com.android.tools.r8.shaking;
 
+import com.android.tools.r8.dex.Constants;
 import com.android.tools.r8.graph.AppView;
+import com.android.tools.r8.graph.ClassAccessFlags;
 import com.android.tools.r8.graph.DexClass;
 import com.android.tools.r8.graph.DexField;
 import com.android.tools.r8.graph.DexItemFactory;
+import com.android.tools.r8.graph.FieldAccessFlags;
 import com.android.tools.r8.origin.Origin;
 import com.android.tools.r8.shaking.ProguardConfigurationParser.IdentifierPatternWithWildcardsAndNegation;
 import com.android.tools.r8.utils.AndroidApiLevel;
@@ -22,6 +25,12 @@ import java.util.List;
 import java.util.Set;
 
 public class ProguardConfigurationUtils {
+
+  private static final ClassAccessFlags BUILD_VERSION_CLASS_ACCESS_FLAGS =
+      ClassAccessFlags.fromSharedAccessFlags(Constants.ACC_PUBLIC);
+  private static final FieldAccessFlags BUILD_VERSION_FIELD_ACCESS_FLAGS =
+      FieldAccessFlags.fromSharedAccessFlags(
+          Constants.ACC_PUBLIC | Constants.ACC_STATIC | Constants.ACC_FINAL);
 
   public static List<ProguardConfigurationRule> synthesizeRules(AppView<?> appView) {
     List<ProguardConfigurationRule> synthesizedRules = new ArrayList<>();
@@ -115,7 +124,11 @@ public class ProguardConfigurationUtils {
           || rule instanceof ProguardAssumeNoSideEffectRule)) {
         continue;
       }
-      if (rule.getClassType() != ProguardClassType.CLASS) {
+      if ((rule.getClassType() == ProguardClassType.CLASS) == rule.getClassTypeNegated()) {
+        continue;
+      }
+      if (!rule.getClassAccessFlags().containsAll(BUILD_VERSION_CLASS_ACCESS_FLAGS)
+          || !rule.getNegatedClassAccessFlags().containsNone(BUILD_VERSION_CLASS_ACCESS_FLAGS)) {
         continue;
       }
       if (!rule.getClassAnnotations().isEmpty() || !rule.getInheritanceAnnotations().isEmpty()) {
@@ -130,35 +143,31 @@ public class ProguardConfigurationUtils {
         continue;
       }
       for (ProguardMemberRule memberRule : rule.getMemberRules()) {
-        if (memberRule.getRuleType() == ProguardMemberType.ALL
-            || memberRule.getRuleType() == ProguardMemberType.ALL_FIELDS) {
-          fields.clear();
-          return;
-        }
-        if (memberRule.getRuleType() != ProguardMemberType.FIELD) {
+        if (!memberRule.getAnnotations().isEmpty()
+            || !memberRule.getAccessFlags().containsAll(BUILD_VERSION_FIELD_ACCESS_FLAGS)
+            || !memberRule.getNegatedAccessFlags().containsNone(BUILD_VERSION_FIELD_ACCESS_FLAGS)) {
           continue;
         }
-        if (!memberRule.getAnnotations().isEmpty()) {
-          continue;
-        }
-        if (memberRule.getAccessFlags().isProtected()
-            || memberRule.getAccessFlags().isPrivate()
-            || memberRule.getAccessFlags().isAbstract()
-            || memberRule.getAccessFlags().isTransient()
-            || memberRule.getAccessFlags().isVolatile()) {
-          continue;
-        }
-        if (memberRule.getNegatedAccessFlags().isPublic()
-            || memberRule.getNegatedAccessFlags().isStatic()
-            || memberRule.getNegatedAccessFlags().isFinal()) {
-          continue;
-        }
-        fields.removeIf(
-            field ->
-                memberRule.getType().matches(field.getType())
-                    && memberRule.getName().matches(field.getName().toString()));
-        if (fields.isEmpty()) {
-          return;
+        switch (memberRule.getRuleType()) {
+          case ALL:
+          case ALL_FIELDS:
+            fields.clear();
+            return;
+          case FIELD:
+            fields.removeIf(
+                field ->
+                    memberRule.getType().matches(field.getType())
+                        && memberRule.getName().matches(field.getName().toString()));
+            if (fields.isEmpty()) {
+              return;
+            }
+            break;
+          case ALL_METHODS:
+          case CLINIT:
+          case INIT:
+          case CONSTRUCTOR:
+          case METHOD:
+            break;
         }
       }
     }

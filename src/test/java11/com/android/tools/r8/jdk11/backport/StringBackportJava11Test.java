@@ -149,7 +149,17 @@ public final class StringBackportJava11Test extends AbstractBackportTest {
 
     private static void assertEquals(Object expected, Object actual) {
       if (expected != actual && (expected == null || !expected.equals(actual))) {
-        throw new AssertionError("Expected <" + expected + "> but was <" + actual + '>');
+        throw new AssertionError(
+            // Avoid string concatenation, as javac can insert additional String.valueOf calls
+            // when using StringConcatFactory, and we don't want to deal with them in the exclude
+            // count.
+            new StringBuilder()
+                .append("Expected <")
+                .append(expected)
+                .append("> but was <")
+                .append(actual)
+                .append(">")
+                .toString());
       }
     }
   }

@@ -207,7 +207,8 @@ def partition_kotlin_files(files):
     kotlin_files = []
     google_files = []
     for p in files:
-        if get_repo_rel_path(p).startswith('src/keepanno/'):
+        if get_repo_rel_path(p).startswith(
+                'src/keepanno_annotations_androidx/'):
             kotlin_files.append(p)
         else:
             google_files.append(p)

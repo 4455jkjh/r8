@@ -20,6 +20,17 @@ import java.util.concurrent.ConcurrentHashMap;
 
 public class AbstractValueFactory {
 
+  private static final int SMALL_SINGLE_NUMBER_MIN = -1;
+  private static final int SMALL_SINGLE_NUMBER_MAX = 256;
+  private static final SingleNumberValue[] SMALL_SINGLE_NUMBER_VALUES =
+      new SingleNumberValue[SMALL_SINGLE_NUMBER_MAX - SMALL_SINGLE_NUMBER_MIN + 1];
+
+  static {
+    for (int i = SMALL_SINGLE_NUMBER_MIN; i <= SMALL_SINGLE_NUMBER_MAX; i++) {
+      SMALL_SINGLE_NUMBER_VALUES[i - SMALL_SINGLE_NUMBER_MIN] = new SingleNumberValue(i);
+    }
+  }
+
   private final ConcurrentHashMap<DexType, SingleConstClassValue> singleConstClassValues =
       new ConcurrentHashMap<>();
   private final ConcurrentHashMap<Long, SingleNumberValue> singleNumberValues =
@@ -103,10 +114,18 @@ public class AbstractValueFactory {
   }
 
   public SingleConstClassValue createSingleConstClassValue(DexType type) {
+    SingleConstClassValue existing = singleConstClassValues.get(type);
+    if (existing != null) {
+      return existing;
+    }
     return singleConstClassValues.computeIfAbsent(type, SingleConstClassValue::new);
   }
 
   public KnownLengthArrayState createKnownLengthArrayState(int length) {
+    KnownLengthArrayState existing = knownArrayLengthStates.get(length);
+    if (existing != null) {
+      return existing;
+    }
     return knownArrayLengthStates.computeIfAbsent(length, KnownLengthArrayState::new);
   }
 
@@ -135,10 +154,21 @@ public class AbstractValueFactory {
   }
 
   public SingleResourceNumberValue createSingleResourceNumberValue(int value) {
+    SingleResourceNumberValue existing = singleResourceNumberValues.get(value);
+    if (existing != null) {
+      return existing;
+    }
     return singleResourceNumberValues.computeIfAbsent(value, SingleResourceNumberValue::new);
   }
 
   public SingleNumberValue createUncheckedSingleNumberValue(long value) {
+    if (SMALL_SINGLE_NUMBER_MIN <= value && value <= SMALL_SINGLE_NUMBER_MAX) {
+      return SMALL_SINGLE_NUMBER_VALUES[(int) value - SMALL_SINGLE_NUMBER_MIN];
+    }
+    SingleNumberValue existing = singleNumberValues.get(value);
+    if (existing != null) {
+      return existing;
+    }
     return singleNumberValues.computeIfAbsent(value, SingleNumberValue::new);
   }
 
@@ -161,6 +191,10 @@ public class AbstractValueFactory {
   }
 
   public SingleStringValue createSingleStringValue(DexString string) {
+    SingleStringValue existing = singleStringValues.get(string);
+    if (existing != null) {
+      return existing;
+    }
     return singleStringValues.computeIfAbsent(string, SingleStringValue::new);
   }
 

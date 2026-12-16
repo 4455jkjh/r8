@@ -14,7 +14,6 @@ import static com.android.tools.r8.utils.codeinspector.Matchers.isPresentAndRena
 import static org.hamcrest.CoreMatchers.not;
 import static org.hamcrest.MatcherAssert.assertThat;
 import static org.junit.Assert.assertEquals;
-import static org.junit.Assert.assertFalse;
 import static org.junit.Assume.assumeFalse;
 import static org.junit.Assume.assumeTrue;
 
@@ -76,8 +75,6 @@ public class InlineConstructorWithFinalFieldsTest extends TestBase {
         .addOptionsModification(
             options -> {
               InlinerOptions inlinerOptions = options.inlinerOptions();
-              assertFalse(inlinerOptions.enableConstructorInliningWithFinalFieldsPreAndroidT);
-              inlinerOptions.enableConstructorInliningWithFinalFieldsPreAndroidT = true;
               inlinerOptions.skipStoreStoreFenceInConstructorInlining =
                   skipStoreStoreFenceInConstructorInlining;
             })
@@ -99,8 +96,7 @@ public class InlineConstructorWithFinalFieldsTest extends TestBase {
               assertThat(
                   initMethodSubject,
                   isAbsentIf(
-                      parameters.canUseJavaLangInvokeVarHandleStoreStoreFence()
-                          || parameters.canUseUnsafeStoreFence()
+                      parameters.canInlineConstructorsWithFinalFields()
                           || (parameters.canInitNewInstanceUsingSuperclassConstructor()
                               && skipStoreStoreFenceInConstructorInlining)));
 
@@ -207,9 +203,7 @@ public class InlineConstructorWithFinalFieldsTest extends TestBase {
   public void testFeatureSplit() throws Exception {
     parameters.assumeDexRuntime();
     assumeFalse(skipStoreStoreFenceInConstructorInlining);
-    assumeTrue(
-        parameters.canUseUnsafeStoreFence()
-            && !parameters.canUseJavaLangInvokeVarHandleStoreStoreFence());
+    assumeTrue(parameters.inliningOfConstructorsWithFinalFieldsUsingUnsafeStoreFence());
     R8TestCompileResultBase<?> compileResult =
         testForR8(parameters)
             .addProgramClasses(Main.class)
@@ -218,12 +212,6 @@ public class InlineConstructorWithFinalFieldsTest extends TestBase {
             .addLibraryFiles(ToolHelper.getMostRecentAndroidJar())
             .addKeepMainRule(Main.class)
             .addKeepClassRules(AFeatureClass.class)
-            .addOptionsModification(
-                options -> {
-                  InlinerOptions inlinerOptions = options.inlinerOptions();
-                  assertFalse(inlinerOptions.enableConstructorInliningWithFinalFieldsPreAndroidT);
-                  inlinerOptions.enableConstructorInliningWithFinalFieldsPreAndroidT = true;
-                })
             .enableAlwaysInliningAnnotations()
             .collectSyntheticItems()
             .compile();
@@ -257,9 +245,7 @@ public class InlineConstructorWithFinalFieldsTest extends TestBase {
   public void testAndroidxApi34ImplContext() throws Exception {
     parameters.assumeDexRuntime();
     assumeFalse(skipStoreStoreFenceInConstructorInlining);
-    assumeTrue(
-        parameters.canUseUnsafeStoreFence()
-            && !parameters.canUseJavaLangInvokeVarHandleStoreStoreFence());
+    assumeTrue(parameters.inliningOfConstructorsWithFinalFieldsUsingUnsafeStoreFence());
     ClassReference androidxApi34Impl =
         Reference.classFromDescriptor("Landroidx/activity/Api34Impl;");
     testForR8(parameters)
@@ -272,12 +258,6 @@ public class InlineConstructorWithFinalFieldsTest extends TestBase {
         .addLibraryFiles(ToolHelper.getMostRecentAndroidJar())
         .addKeepMainRule(Main.class)
         .addKeepClassRules(androidxApi34Impl.getTypeName())
-        .addOptionsModification(
-            options -> {
-              InlinerOptions inlinerOptions = options.inlinerOptions();
-              assertFalse(inlinerOptions.enableConstructorInliningWithFinalFieldsPreAndroidT);
-              inlinerOptions.enableConstructorInliningWithFinalFieldsPreAndroidT = true;
-            })
         .enableAlwaysInliningAnnotations()
         .collectSyntheticItems()
         .compile()

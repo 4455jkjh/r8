@@ -12,7 +12,7 @@ plugins {
 dependencies {
   // CLASS-retained keep annotations on ThreadingModule/ThreadingModuleProvider must be visible on
   // downstream compile classpaths under -Werror.
-  compileOnlyApi(project(":keepanno"))
+  compileOnlyApi(project(":keepanno_annotations"))
 }
 
 java { sourceSets.main.configure { java.srcDir(getRoot().resolveAll("src", "threading", "java")) } }

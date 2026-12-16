@@ -445,8 +445,9 @@ public class PrivateInterfaceMethodStaticizerRegressionTest
             .addProgramFiles(dexInput)
             .addOptionsModification(
                 options -> {
+                  assertTrue(
+                      options.getTestingOptions().enableShareDebugInfoForDifferentParameterSizes);
                   options.getTestingOptions().enableDexVersion35UpToApi30 = true;
-                  options.getTestingOptions().enableShareDebugInfoForDifferentParameterSizes = true;
                 })
             .release()
             .compile();

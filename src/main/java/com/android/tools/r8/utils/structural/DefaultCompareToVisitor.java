@@ -13,12 +13,22 @@ import com.android.tools.r8.utils.structural.StructuralItem.CompareToAccept;
  */
 public class DefaultCompareToVisitor {
 
+  private static final CompareToVisitorWithSyntheticEquivalence INSTANCE =
+      new CompareToVisitorWithSyntheticEquivalence(t -> t, m -> m);
+
+  @SuppressWarnings("ReferenceEquality")
   public static <T> int run(T item1, T item2, StructuralMapping<T> visit) {
-    return run(item1, item2, (i1, i2, visitor) -> visitor.visit(i1, i2, visit));
+    if (item1 == item2) {
+      return 0;
+    }
+    return INSTANCE.visit(item1, item2, visit);
   }
 
+  @SuppressWarnings("ReferenceEquality")
   public static <T> int run(T item1, T item2, CompareToAccept<T> compareToAccept) {
-    return CompareToVisitorWithSyntheticEquivalence.run(
-        item1, item2, t -> t, m -> m, compareToAccept);
+    if (item1 == item2) {
+      return 0;
+    }
+    return compareToAccept.acceptCompareTo(item1, item2, INSTANCE);
   }
 }

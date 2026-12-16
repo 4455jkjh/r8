@@ -90,14 +90,11 @@ public class TraceReferencesLoadTest extends TestBase {
       Consumer<Origin> originConsumer)
       throws Exception {
     Path jarPath = dir.resolve(filename);
-    Path classFile = ToolHelper.getClassFileForTestClass(clazz);
+    String entryName = ZipUtils.zipEntryNameForClass(clazz);
     ZipBuilder.builder(jarPath)
-        .addFilesRelative(ToolHelper.getClassPathForTests(), classFile)
+        .addFile(entryName, ToolHelper.getClassFileForTestClass(clazz))
         .build();
-    Origin origin =
-        new ArchiveEntryOrigin(
-            ZipUtils.zipEntryFromPath(ToolHelper.getClassPathForTests().relativize(classFile)),
-            new PathOrigin(jarPath));
+    Origin origin = new ArchiveEntryOrigin(entryName, new PathOrigin(jarPath));
     pathConsumer.accept(jarPath);
     originConsumer.accept(origin);
   }

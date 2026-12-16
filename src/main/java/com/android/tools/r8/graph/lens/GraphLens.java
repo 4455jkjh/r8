@@ -338,13 +338,7 @@ public abstract class GraphLens {
       DexMethod context,
       InvokeType type,
       OptionalBool isInterface,
-      GraphLens codeLens,
-      LookupMethodContinuation continuation);
-
-  public interface LookupMethodContinuation {
-
-    MethodLookupResult lookupMethod(MethodLookupResult previous);
-  }
+      GraphLens codeLens);
 
   @Deprecated
   @SuppressWarnings("InlineMeSuggester")
@@ -380,16 +374,10 @@ public abstract class GraphLens {
   /** Lookup a rebound or non-rebound field reference using the current graph lens. */
   public final FieldLookupResult lookupFieldResult(DexField field, GraphLens codeLens) {
     // Lookup the field using the graph lens and return the lookup result.
-    return internalLookupField(field, codeLens, x -> x);
+    return internalLookupField(field, codeLens);
   }
 
-  protected abstract FieldLookupResult internalLookupField(
-      DexField reference, GraphLens codeLens, LookupFieldContinuation continuation);
-
-  interface LookupFieldContinuation {
-
-    FieldLookupResult lookupField(FieldLookupResult previous);
-  }
+  protected abstract FieldLookupResult internalLookupField(DexField reference, GraphLens codeLens);
 
   // The method lookupMethod() maps a pair INVOKE=(method signature, invoke type) to a new pair
   // INVOKE'=(method signature', invoke type'). This mapping can be context sensitive, meaning that

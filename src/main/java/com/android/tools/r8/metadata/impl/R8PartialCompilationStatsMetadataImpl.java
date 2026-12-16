@@ -23,23 +23,23 @@ public class R8PartialCompilationStatsMetadataImpl implements R8PartialCompilati
 
   @Expose
   @SerializedName("dexCodeSizeOfExcludedClassesInBytes")
-  private final int dexCodeSizeOfExcludedClassesInBytes;
+  private int dexCodeSizeOfExcludedClassesInBytes;
 
   @Expose
   @SerializedName("dexCodeSizeOfIncludedClassesInBytes")
-  private final int dexCodeSizeOfIncludedClassesInBytes;
+  private int dexCodeSizeOfIncludedClassesInBytes;
 
   @Expose
   @SerializedName("numberOfExcludedClassesInInput")
-  private final int numberOfExcludedClassesInInput;
+  private int numberOfExcludedClassesInInput;
 
   @Expose
   @SerializedName("numberOfIncludedClassesInInput")
-  private final int numberOfIncludedClassesInInput;
+  private int numberOfIncludedClassesInInput;
 
   @Expose
   @SerializedName("numberOfIncludedClassesInOutput")
-  private final int numberOfIncludedClassesInOutput;
+  private int numberOfIncludedClassesInOutput;
 
   R8PartialCompilationStatsMetadataImpl(
       int dexCodeSizeOfExcludedClassesInBytes,

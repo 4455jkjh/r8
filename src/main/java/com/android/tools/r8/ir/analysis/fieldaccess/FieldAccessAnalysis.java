@@ -30,8 +30,16 @@ public class FieldAccessAnalysis {
   private final FieldReadForInvokeReceiverAnalysis fieldReadForInvokeReceiverAnalysis;
   private final FieldReadForWriteAnalysis fieldReadForWriteAnalysis;
 
-  public FieldAccessAnalysis(AppView<AppInfoWithLiveness> appView) {
+  public static FieldAccessAnalysis create(AppView<AppInfoWithLiveness> appView) {
+    if (!appView.options().isOptimizing()) {
+      return null;
+    }
+    return new FieldAccessAnalysis(appView);
+  }
+
+  private FieldAccessAnalysis(AppView<AppInfoWithLiveness> appView) {
     InternalOptions options = appView.options();
+    assert options.isOptimizing();
     this.appView = appView;
     this.fieldBitAccessAnalysis =
         options.enableFieldBitAccessAnalysis ? new FieldBitAccessAnalysis() : null;

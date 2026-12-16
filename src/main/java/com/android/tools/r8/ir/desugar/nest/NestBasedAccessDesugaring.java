@@ -464,6 +464,10 @@ public class NestBasedAccessDesugaring implements CfInstructionDesugaring {
           constructor.isProgramMethod()
               ? constructor.asProgramMethod().getHolder().getNestHost()
               : constructor.asClasspathMethod().getHolder().getNestHost();
+      DexClass existing = syntheticNestConstructorTypes.get(hostType);
+      if (existing != null) {
+        return existing;
+      }
       DexClass host = appView.definitionFor(hostType);
       return syntheticNestConstructorTypes.computeIfAbsent(
           hostType,
@@ -489,8 +493,13 @@ public class NestBasedAccessDesugaring implements CfInstructionDesugaring {
             }
           });
     } else {
+      DexType holderType = constructor.getHolderType();
+      DexClass existing = syntheticNestConstructorTypes.get(holderType);
+      if (existing != null) {
+        return existing;
+      }
       return syntheticNestConstructorTypes.computeIfAbsent(
-          constructor.getHolderType(),
+          holderType,
           holder -> {
             if (constructor.isProgramMethod()) {
               return appView

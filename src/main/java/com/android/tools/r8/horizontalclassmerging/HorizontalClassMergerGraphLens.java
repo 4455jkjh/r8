@@ -78,7 +78,8 @@ public class HorizontalClassMergerGraphLens extends ClassMergerGraphLens {
         fieldMap,
         methodMap.getForwardMap(),
         mergedClasses.getBidirectionalMap(),
-        newMethodSignatures);
+        newMethodSignatures,
+        Collections.emptyMap());
     this.methodExtraParameters = methodExtraParameters;
     this.methodArgumentPermutations = methodArgumentPermutations;
     this.mergedClasses = mergedClasses;
@@ -163,8 +164,7 @@ public class HorizontalClassMergerGraphLens extends ClassMergerGraphLens {
       DexMethod context,
       InvokeType type,
       OptionalBool isInterface,
-      GraphLens codeLens,
-      LookupMethodContinuation continuation) {
+      GraphLens codeLens) {
     if (this == codeLens) {
       // We sometimes create code objects that have the HorizontalClassMergerGraphLens as code lens.
       // When using this lens as a code lens there is no lens that will insert the rebound reference
@@ -173,16 +173,13 @@ public class HorizontalClassMergerGraphLens extends ClassMergerGraphLens {
       // the code objects created during horizontal class merging are guaranteed not to contain
       // any non-rebound method references.
       // TODO(b/315284255): Actually guarantee the above!
-      MethodLookupResult lookupResult =
-          MethodLookupResult.builder(this, codeLens)
-              .setReboundReference(reference)
-              .setReference(reference)
-              .setType(type)
-              .build();
-      return continuation.lookupMethod(lookupResult);
+      return MethodLookupResult.builder(this, codeLens)
+          .setReboundReference(reference)
+          .setReference(reference)
+          .setType(type)
+          .build();
     }
-    return super.internalLookupMethod(
-        reference, context, type, isInterface, codeLens, continuation);
+    return super.internalLookupMethod(reference, context, type, isInterface, codeLens);
   }
 
   /**
@@ -417,6 +414,8 @@ public class HorizontalClassMergerGraphLens extends ClassMergerGraphLens {
     }
 
     void mapMethod(DexMethod oldMethodSignature, DexMethod newMethodSignature) {
+      assert !methodMap.containsKey(oldMethodSignature)
+          || methodMap.get(oldMethodSignature).isIdenticalTo(newMethodSignature);
       methodMap.put(oldMethodSignature, newMethodSignature);
     }
 
@@ -466,7 +465,10 @@ public class HorizontalClassMergerGraphLens extends ClassMergerGraphLens {
     private void fixupMethodMap(DexMethod oldMethodSignature, DexMethod newMethodSignature) {
       Set<DexMethod> originalMethodSignatures = methodMap.getKeys(oldMethodSignature);
       if (originalMethodSignatures.isEmpty()) {
-        pendingMethodMapUpdates.put(oldMethodSignature, newMethodSignature);
+        if (!newMethodSignatures.containsValue(oldMethodSignature)) {
+          assert !methodMap.containsKey(oldMethodSignature);
+          pendingMethodMapUpdates.put(oldMethodSignature, newMethodSignature);
+        }
       } else {
         pendingMethodMapUpdates.put(originalMethodSignatures, newMethodSignature);
       }

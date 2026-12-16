@@ -72,12 +72,15 @@ public class DebugByteCodeWriterTest {
   public void testEmptyDebugInfo() {
     DexDebugInfo debugInfo =
         new EventBasedDebugInfo(1, DexString.EMPTY_ARRAY, DexDebugEvent.EMPTY_ARRAY);
-    DebugBytecodeWriter writer =
-        new DebugBytecodeWriter(
-            DexDebugInfo.convertToWritable(debugInfo),
-            emptyObjectTObjectMapping(),
-            GraphLens.getIdentityLens(),
-            GraphLens.getIdentityLens());
-    Assert.assertEquals(3, writer.generate().length);
+    ObjectToOffsetMapping mapping = emptyObjectTObjectMapping();
+    DexOutputBuffer outputBuffer = new DexOutputBuffer();
+    DebugBytecodeWriter writer = new DebugBytecodeWriter(outputBuffer, mapping);
+    DexDebugInfo.convertToWritable(debugInfo)
+        .write(writer, mapping, GraphLens.getIdentityLens(), GraphLens.getIdentityLens());
+    Assert.assertEquals(3, outputBuffer.position());
+    // Verify the writer can be reused for subsequent debug info items in the same buffer.
+    DexDebugInfo.convertToWritable(debugInfo)
+        .write(writer, mapping, GraphLens.getIdentityLens(), GraphLens.getIdentityLens());
+    Assert.assertEquals(6, outputBuffer.position());
   }
 }

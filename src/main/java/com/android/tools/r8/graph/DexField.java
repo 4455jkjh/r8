@@ -41,6 +41,7 @@ public class DexField extends DexMember<DexEncodedField, DexField> {
 
   DexField(DexType holder, DexType type, DexString name, boolean skipNameValidationForTesting) {
     super(holder, name);
+    assert type != null;
     this.type = type;
     if (!skipNameValidationForTesting && !name.isValidFieldName()) {
       throw new CompilationError(
@@ -141,20 +142,6 @@ public class DexField extends DexMember<DexEncodedField, DexField> {
       BiConsumer<DexMethod, T> methodConsumer,
       T arg) {
     fieldConsumer.accept(this, arg);
-  }
-
-  @Override
-  public int computeHashCode() {
-    return holder.hashCode() + type.hashCode() * 7 + name.hashCode() * 31;
-  }
-
-  @Override
-  public boolean computeEquals(Object other) {
-    if (other instanceof DexField) {
-      DexField o = (DexField) other;
-      return holder.equals(o.holder) && type.equals(o.type) && name.equals(o.name);
-    }
-    return false;
   }
 
   @Override

@@ -17,12 +17,10 @@ import com.android.tools.r8.references.Reference;
 import com.android.tools.r8.references.TypeReference;
 import com.android.tools.r8.utils.internal.CompareResult;
 import com.google.common.collect.ImmutableList;
-import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
 import java.util.Comparator;
 import java.util.Iterator;
-import java.util.List;
 
 public class MethodReferenceUtils {
 
@@ -115,16 +113,20 @@ public class MethodReferenceUtils {
     }
   }
 
-  public static MethodReference parseSmaliString(String classAndMethodDescriptor) {
+  public static MethodReference parseSmaliDescriptor(String classAndMethodDescriptor) {
     int arrowStartIndex = classAndMethodDescriptor.indexOf("->");
     if (arrowStartIndex >= 0) {
-      return parseSmaliString(classAndMethodDescriptor, arrowStartIndex);
+      return parseSmaliDescriptor(classAndMethodDescriptor, arrowStartIndex);
     }
     return null;
   }
 
-  public static MethodReference parseSmaliString(
+  public static MethodReference parseSmaliDescriptor(
       String classAndMethodDescriptor, int arrowStartIndex) {
+    if (arrowStartIndex < 3 || arrowStartIndex + 2 >= classAndMethodDescriptor.length()) {
+      return null;
+    }
+    assert classAndMethodDescriptor.startsWith("->", arrowStartIndex);
     String classDescriptor = classAndMethodDescriptor.substring(0, arrowStartIndex);
     ClassReference methodHolder = ClassReferenceUtils.parseClassDescriptor(classDescriptor);
     if (methodHolder == null) {
@@ -132,27 +134,54 @@ public class MethodReferenceUtils {
     }
 
     int methodNameStartIndex = arrowStartIndex + 2;
-    String protoWithNameDescriptor = classAndMethodDescriptor.substring(methodNameStartIndex);
-    int methodNameEndIndex = protoWithNameDescriptor.indexOf('(');
-    if (methodNameEndIndex <= 0) {
+    int protoStartIndex = classAndMethodDescriptor.indexOf('(', methodNameStartIndex);
+    if (protoStartIndex <= methodNameStartIndex) {
       return null;
     }
-    String methodName = protoWithNameDescriptor.substring(0, methodNameEndIndex);
+    String methodName = classAndMethodDescriptor.substring(methodNameStartIndex, protoStartIndex);
+    if (!DescriptorUtils.isValidMethodName(methodName)) {
+      return null;
+    }
 
-    String protoDescriptor = protoWithNameDescriptor.substring(methodNameEndIndex);
-    return parseMethodProto(methodHolder, methodName, protoDescriptor);
+    return parseMethodProto(methodHolder, methodName, classAndMethodDescriptor, protoStartIndex);
   }
 
   private static MethodReference parseMethodProto(
-      ClassReference methodHolder, String methodName, String protoDescriptor) {
-    List<TypeReference> parameterTypes = new ArrayList<>();
-    for (String parameterTypeDescriptor :
-        DescriptorUtils.getArgumentTypeDescriptors(protoDescriptor)) {
-      parameterTypes.add(Reference.typeFromDescriptor(parameterTypeDescriptor));
+      ClassReference methodHolder,
+      String methodName,
+      String classAndMethodDescriptor,
+      int protoStartIndex) {
+    int length = classAndMethodDescriptor.length();
+    if (length - protoStartIndex < 3 || classAndMethodDescriptor.charAt(protoStartIndex) != '(') {
+      return null;
     }
-    String returnTypeDescriptor = DescriptorUtils.getReturnTypeDescriptor(protoDescriptor);
-    TypeReference returnType = Reference.returnTypeFromDescriptor(returnTypeDescriptor);
-    return Reference.method(methodHolder, methodName, parameterTypes, returnType);
+    ImmutableList.Builder<TypeReference> parameterTypes = ImmutableList.builder();
+    int index = protoStartIndex + 1;
+    while (index < length && classAndMethodDescriptor.charAt(index) != ')') {
+      TypeReference parameterType =
+          TypeReferenceUtils.parseTypeDescriptorPrefix(classAndMethodDescriptor, index);
+      if (parameterType == null) {
+        return null;
+      }
+      parameterTypes.add(parameterType);
+      index += parameterType.getDescriptor().length();
+    }
+    if (index >= length || classAndMethodDescriptor.charAt(index) != ')') {
+      return null;
+    }
+    int returnTypeStartIndex = index + 1;
+    TypeReference returnType;
+    if (returnTypeStartIndex + 1 == length
+        && classAndMethodDescriptor.charAt(returnTypeStartIndex) == 'V') {
+      returnType = null;
+    } else {
+      returnType =
+          TypeReferenceUtils.parseTypeDescriptor(classAndMethodDescriptor, returnTypeStartIndex);
+      if (returnType == null) {
+        return null;
+      }
+    }
+    return Reference.method(methodHolder, methodName, parameterTypes.build(), returnType);
   }
 
   public static DexMethod toDexMethod(
@@ -165,10 +194,7 @@ public class MethodReferenceUtils {
   }
 
   public static String toSmaliString(MethodReference methodReference) {
-    return methodReference.getHolderClass().getDescriptor()
-        + "->"
-        + methodReference.getMethodName()
-        + methodReference.getMethodDescriptor();
+    return methodReference.toSmaliDescriptor();
   }
 
   public static String toSourceStringWithoutHolderAndReturnType(MethodReference methodReference) {

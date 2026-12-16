@@ -74,7 +74,8 @@ public class PartialDesugaringTest extends DesugaredLibraryTestBase {
         AndroidApiLevel.BAKLAVA_1,
         AndroidApiLevel.CINNAMON_BUN,
         AndroidApiLevel.CINNAMON_BUN_1,
-        AndroidApiLevel.CINNAMON_BUN_2);
+        AndroidApiLevel.CINNAMON_BUN_2,
+        AndroidApiLevel.ANDROID_18);
   }
 
   // TODO(b/268425188): Fix remaining failures.

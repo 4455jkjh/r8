@@ -15,7 +15,7 @@ java { sourceSets.main.configure { java.srcDir(srcDir) } }
 
 dependencies {
   apiInternal(project(":keepradius_proto"))
-  implementationInternal(project(":keepanno"))
+  implementationInternal(project(":keepanno_annotations"))
   implementationExternal(libs.protobuf)
   implementationExternal(libs.protobufUtil)
 }

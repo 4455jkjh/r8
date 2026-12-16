@@ -433,11 +433,11 @@ public final class LambdaClass {
       case INVOKE_CONSTRUCTOR:
         return createConstructorTarget(accessedFrom);
       case INVOKE_STATIC:
-        return canAccessModifyLambdaImplMethod()
+        return canAccessModifyLambdaImplMethod(accessedFrom)
             ? createLambdaImplMethodTarget(accessedFrom)
             : createStaticMethodTarget(accessedFrom);
       case INVOKE_DIRECT:
-        return canAccessModifyLambdaImplMethod()
+        return canAccessModifyLambdaImplMethod(accessedFrom)
             ? createLambdaImplMethodTarget(accessedFrom)
             : createInstanceMethodTarget(accessedFrom);
       case INVOKE_INSTANCE:
@@ -451,7 +451,7 @@ public final class LambdaClass {
     if (appView.testing().forceLambdaAccessorInD8) {
       return false;
     }
-    return canAccessModifyLambdaImplMethod()
+    return canAccessModifyLambdaImplMethod(accessedFrom)
         || isPrivateOrStaticInterfaceMethodInvokeThatWillBeDesugared()
         || !descriptor.needsAccessor(accessedFrom);
   }
@@ -463,16 +463,18 @@ public final class LambdaClass {
             || descriptor.implHandle.type.isInvokeStatic());
   }
 
-  private boolean canAccessModifyLambdaImplMethod() {
+  private boolean canAccessModifyLambdaImplMethod(ProgramMethod accessedFrom) {
     return appView.options().canAccessModifyLambdaImplementationMethods(appView)
-        && canAccessModifyLambdaImplMethodInD8()
+        && canAccessModifyLambdaImplMethodInD8(accessedFrom.getHolder())
         && !desugaring.isDirectTargetedLambdaImplementationMethod(descriptor.implHandle);
   }
 
-  public boolean canAccessModifyLambdaImplMethodInD8() {
+  public boolean canAccessModifyLambdaImplMethodInD8(DexProgramClass accessedFrom) {
     MethodHandleType invokeType = descriptor.implHandle.type;
     return !isPrivateOrStaticInterfaceMethodInvokeThatWillBeDesugared()
         && (invokeType.isInvokeDirect() || invokeType.isInvokeStatic())
+        && descriptor.implHandle.asMethod().getHolderType().isIdenticalTo(accessedFrom.getType())
+        && descriptor.verifyTargetFoundInClass(accessedFrom.getType())
         && descriptor.delegatesToLambdaImplMethod(appView.dexItemFactory());
   }
 

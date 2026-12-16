@@ -74,6 +74,7 @@ public class SupportedClassesTest extends TestBase {
     assertCannotCombineMethod(AndroidApiLevel.BAKLAVA, AndroidApiLevel.CINNAMON_BUN);
     assertCannotCombineMethod(AndroidApiLevel.CINNAMON_BUN, AndroidApiLevel.CINNAMON_BUN_2);
     assertCannotCombineMethod(AndroidApiLevel.CINNAMON_BUN_1, AndroidApiLevel.MAIN);
+    assertCannotCombineMethod(AndroidApiLevel.CINNAMON_BUN_2, AndroidApiLevel.MAIN);
 
     // Non-contiguous multi-element ranges.
     MethodAnnotation distantUpper =

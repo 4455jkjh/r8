@@ -15,11 +15,8 @@ java { sourceSets.main.configure { java.srcDir(srcDir) } }
 
 dependencies {
   apiInternal(project(":libanalyzer_proto"))
-  implementationInternal(project(":keepanno"))
+  implementationInternal(project(":keepanno_annotations"))
   apiInternal(project(":main"))
   implementationInternal(project(":utils"))
   implementationExternal(libs.guava)
-  // Compile-only dependency of Guava 32.1.2-jre whose CLASS-retained annotations are referenced in
-  // Guava bytecode.
-  implementationExternal(libs.j2objcAnnotations)
 }

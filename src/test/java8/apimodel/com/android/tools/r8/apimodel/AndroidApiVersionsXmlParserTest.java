@@ -196,6 +196,8 @@ public class AndroidApiVersionsXmlParserTest extends TestBase {
     assertEquals(AndroidApiLevel.BAKLAVA, ApiLevelParser.parse("36.0"));
     assertEquals(AndroidApiLevel.BAKLAVA_1, ApiLevelParser.parse("36.1"));
     assertEquals(AndroidApiLevel.CINNAMON_BUN_2, ApiLevelParser.parse("37.2"));
+    assertEquals(AndroidApiLevel.ANDROID_18, ApiLevelParser.parse("38"));
+    assertEquals(AndroidApiLevel.ANDROID_18, ApiLevelParser.parse("38.0"));
 
     assertThrows(ApiDatabaseGeneratorException.class, () -> ApiLevelParser.parse("0"));
     assertThrows(ApiDatabaseGeneratorException.class, () -> ApiLevelParser.parse("-1"));
@@ -224,8 +226,14 @@ public class AndroidApiVersionsXmlParserTest extends TestBase {
       ApiLevelParser.parse("37.3");
       fail();
     } catch (ApiDatabaseGeneratorException e) {
+      assertEquals("Invalid Android API level: 37.3", e.getMessage());
+    }
+    try {
+      ApiLevelParser.parse("38.1");
+      fail();
+    } catch (ApiDatabaseGeneratorException e) {
       assertEquals(
-          "Unsupported Android API level '37.3': versions above "
+          "Unsupported Android API level '38.1': versions above "
               + AndroidApiLevel.LATEST.getNumericString()
               + " are not supported",
           e.getMessage());
@@ -233,7 +241,7 @@ public class AndroidApiVersionsXmlParserTest extends TestBase {
     assertThrows(
         ApiDatabaseGeneratorException.class,
         () -> ApiLevelParser.parse(AndroidApiLevel.MAIN.getNumericString()));
-    assertThrows(ApiDatabaseGeneratorException.class, () -> ApiLevelParser.parse("38.1"));
+    assertThrows(ApiDatabaseGeneratorException.class, () -> ApiLevelParser.parse("39.1"));
     assertThrows(ApiDatabaseGeneratorException.class, () -> ApiLevelParser.parse("65.65"));
     assertThrows(
         ApiDatabaseGeneratorException.class,

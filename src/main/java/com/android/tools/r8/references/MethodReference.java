@@ -85,6 +85,10 @@ public final class MethodReference {
     return getHolderClass() + getMethodName() + getMethodDescriptor();
   }
 
+  public String toSmaliDescriptor() {
+    return getHolderClass().getDescriptor() + "->" + getMethodName() + getMethodDescriptor();
+  }
+
   public String toSourceString() {
     StringBuilder sb = new StringBuilder();
     sb.append(returnType == null ? "void" : returnType.getTypeName());

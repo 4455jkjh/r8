@@ -46,8 +46,11 @@ public enum class TestRuntimeData(
 
   // Project-built test data artifacts.
   JAVA_BASE_EXTENSION(":tests_java_8:desugar", "javaBaseExtension"),
-  KEEPANNO_ANNOTATIONS_JAR(":keepanno", "keepannoAnnotationsJar"),
-  KEEPANNO_ANDROIDX_ANNOTATIONS_JAR(":keepanno", "keepannoAndroidXAnnotationsJar"),
+  KEEPANNO_ANNOTATIONS_JAR(":keepanno_annotations", "keepannoAnnotationsJar"),
+  KEEPANNO_ANDROIDX_ANNOTATIONS_JAR(
+    ":keepanno_annotations_androidx",
+    "keepannoAndroidXAnnotationsJar",
+  ),
 
   // Third-party test data artifacts.
   DEPENDENCIES(":third_party", "dependenciesBucket"),
@@ -76,6 +79,7 @@ public enum class TestRuntimeData(
   ANDROID_JAR_37(":third_party", "androidJar37"),
   ANDROID_JAR_37_1(":third_party", "androidJar37_1"),
   ANDROID_JAR_37_2(":third_party", "androidJar37_2"),
+  ANDROID_JAR_38(":third_party", "androidJar38"),
   ANDROID_JAR_LIBCORE_LATEST(":third_party", "androidJarLibcoreLatest"),
   ANDROID_JAR_MAIN(":third_party", "androidJarMain"),
   API_DATABASE(":third_party", "apiDatabase"),

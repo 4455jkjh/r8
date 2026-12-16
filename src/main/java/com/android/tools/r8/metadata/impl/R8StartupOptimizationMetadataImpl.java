@@ -25,11 +25,11 @@ public class R8StartupOptimizationMetadataImpl implements R8StartupOptimizationM
 
   @Expose
   @SerializedName("isDexLayoutOptimizationEnabled")
-  private final boolean isDexLayoutOptimizationEnabled;
+  private boolean isDexLayoutOptimizationEnabled;
 
   @Expose
   @SerializedName("isProfileGuidedOptimizationEnabled")
-  private final boolean isProfileGuidedOptimizationEnabled;
+  private boolean isProfileGuidedOptimizationEnabled;
 
   private R8StartupOptimizationMetadataImpl(StartupOptions startupOptions) {
     this.isDexLayoutOptimizationEnabled = startupOptions.isStartupLayoutOptimizationEnabled();

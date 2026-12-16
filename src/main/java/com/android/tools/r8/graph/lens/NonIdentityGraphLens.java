@@ -98,8 +98,7 @@ public abstract class NonIdentityGraphLens extends GraphLens {
           .build();
     }
     assert method.getHolderType().isClassType();
-    return internalLookupMethod(
-        method, context, invokeType, isInterface, codeLens, result -> result);
+    return internalLookupMethod(method, context, invokeType, isInterface, codeLens);
   }
 
   @Override
@@ -124,15 +123,12 @@ public abstract class NonIdentityGraphLens extends GraphLens {
 
   @SuppressWarnings("ReferenceEquality")
   @Override
-  protected FieldLookupResult internalLookupField(
-      DexField reference, GraphLens codeLens, LookupFieldContinuation continuation) {
+  protected FieldLookupResult internalLookupField(DexField reference, GraphLens codeLens) {
     if (this == codeLens) {
-      return getIdentityLens().internalLookupField(reference, codeLens, continuation);
+      return getIdentityLens().internalLookupField(reference, codeLens);
     }
-    return previousLens.internalLookupField(
-        reference,
-        codeLens,
-        previous -> continuation.lookupField(internalDescribeLookupField(previous)));
+    FieldLookupResult previous = previousLens.internalLookupField(reference, codeLens);
+    return internalDescribeLookupField(previous);
   }
 
   @SuppressWarnings("ReferenceEquality")
@@ -142,21 +138,15 @@ public abstract class NonIdentityGraphLens extends GraphLens {
       DexMethod context,
       InvokeType type,
       OptionalBool isInterface,
-      GraphLens codeLens,
-      LookupMethodContinuation continuation) {
+      GraphLens codeLens) {
     if (this == codeLens) {
       GraphLens identityLens = getIdentityLens();
-      return identityLens.internalLookupMethod(
-          reference, context, type, isInterface, identityLens, continuation);
+      return identityLens.internalLookupMethod(reference, context, type, isInterface, identityLens);
     }
-    return previousLens.internalLookupMethod(
-        reference,
-        getPreviousMethodSignature(context),
-        type,
-        isInterface,
-        codeLens,
-        previous ->
-            continuation.lookupMethod(internalDescribeLookupMethod(previous, context, codeLens)));
+    MethodLookupResult previous =
+        previousLens.internalLookupMethod(
+            reference, getPreviousMethodSignature(context), type, isInterface, codeLens);
+    return internalDescribeLookupMethod(previous, context, codeLens);
   }
 
   protected abstract FieldLookupResult internalDescribeLookupField(FieldLookupResult previous);

@@ -60,10 +60,7 @@ public class AssertionConfigurationAssertionHandlerMissingClassTest extends Test
           .writeToZip(jar);
       return jar;
     } else {
-      return ZipBuilder.builder(jar)
-          .addFilesRelative(
-              ToolHelper.getClassPathForTests(),
-              ToolHelper.getClassFileForTestClass(AssertionHandlers.class))
+      return ToolHelper.addTestClassesToZip(ZipBuilder.builder(jar), AssertionHandlers.class)
           .build();
     }
   }

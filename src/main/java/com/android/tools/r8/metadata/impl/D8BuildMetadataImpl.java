@@ -29,15 +29,15 @@ public class D8BuildMetadataImpl implements D8BuildMetadata {
 
   @Expose
   @SerializedName("dexFiles")
-  private final List<D8DexFileMetadata> dexFilesMetadata;
+  private List<D8DexFileMetadata> dexFilesMetadata;
 
   @Expose
   @SerializedName("options")
-  private final D8OptionsMetadata options;
+  private D8OptionsMetadata options;
 
   @Expose
   @SerializedName("version")
-  private final String version;
+  private String version;
 
   public D8BuildMetadataImpl(
       List<D8DexFileMetadata> dexFilesMetadata, D8OptionsMetadata options, String version) {

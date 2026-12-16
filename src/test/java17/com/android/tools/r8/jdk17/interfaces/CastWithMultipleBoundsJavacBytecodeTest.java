@@ -36,21 +36,19 @@ public class CastWithMultipleBoundsJavacBytecodeTest extends TestBase {
   @Test
   public void testR8JavacCode() throws Exception {
     parameters.assumeIsOrSimulateNoneRuntime();
-    // javac from JDK-17 generates the following code for getLambda with three checkcasts to
-    // the two interface types and then to the static return type:
+    // javac from JDK-17 (17.0.2+, JDK-8268885 / JDK-8274905) generates the following code for
+    // getLambda with just one checkcast to the static return type:
     //
     // static java.io.Serializable getLambda();
     //   descriptor: ()Ljava/io/Serializable;
     //   flags: (0x0008) ACC_STATIC
     //   Code:
     //     stack=1, locals=0, args_size=0
-    //        0: invokedynamic #7,  0              // InvokeDynamic #0:run:()Ljava/lang/Runnable;
-    //        5: checkcast     #11                 // class java/io/Serializable
-    //        8: checkcast     #13                 // class java/lang/Runnable
-    //       11: checkcast     #11                 // class java/io/Serializable
-    //       14: areturn
+    //        0: invokedynamic #25,  0             // InvokeDynamic #0:run:()Ljava/lang/Runnable;
+    //        5: checkcast     #28                 // class java/io/Serializable
+    //        8: areturn
     assertEquals(
-        3,
+        1,
         new CodeInspector(ToolHelper.getClassFileForTestClass(TestClass.class))
             .clazz(TestClass.class)
             .uniqueMethodWithOriginalName("getLambda")

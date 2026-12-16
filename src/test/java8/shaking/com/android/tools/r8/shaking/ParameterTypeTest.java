@@ -116,7 +116,8 @@ public class ParameterTypeTest extends TestBase {
   private void test_fromJavac(
       boolean enableUnusedInterfaceRemoval, boolean enableVerticalClassMerging) throws Exception {
     String mainName = B112452064TestMain.class.getCanonicalName();
-    ProcessResult javaResult = ToolHelper.runJava(ToolHelper.getClassPathForTests(), mainName);
+    ProcessResult javaResult =
+        ToolHelper.runJava(ToolHelper.getClassPathForTests(B112452064TestMain.class), mainName);
     assertEquals(0, javaResult.exitCode);
     assertThat(javaResult.stdout, containsString("Anonymous"));
     assertThat(javaResult.stdout, containsString("::foo"));

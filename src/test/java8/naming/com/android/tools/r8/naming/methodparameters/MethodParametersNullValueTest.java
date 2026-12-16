@@ -9,11 +9,9 @@ import com.android.tools.r8.TestBase;
 import com.android.tools.r8.TestParameters;
 import com.android.tools.r8.TestParametersCollection;
 import com.android.tools.r8.TestRunResult;
-import com.android.tools.r8.TestRuntime.CfVm;
 import com.android.tools.r8.ToolHelper.DexVm.Version;
 import com.android.tools.r8.transformers.ClassFileTransformer.MethodPredicate;
 import com.android.tools.r8.utils.internal.StringUtils;
-import java.lang.reflect.MalformedParametersException;
 import java.lang.reflect.Method;
 import java.lang.reflect.Parameter;
 import org.junit.Test;
@@ -76,12 +74,7 @@ public class MethodParametersNullValueTest extends TestBase {
   private void checkExpected(TestRunResult<?> result) {
     result.applyIf(
         parameters.isCfRuntime(),
-        r ->
-            r.applyIfCfRuntime(
-                vm -> vm == CfVm.JDK8,
-                // JDK8 will throw when accessing a null valued method parameter name.
-                rr -> rr.assertFailureWithErrorThatThrows(MalformedParametersException.class),
-                rr -> rr.assertSuccessWithOutput(EXPECTED)),
+        r -> r.assertSuccessWithOutput(EXPECTED),
         r ->
             r.applyIfDexRuntime(
                 version -> version.isOlderThanOrEqual(Version.V7_0_0),

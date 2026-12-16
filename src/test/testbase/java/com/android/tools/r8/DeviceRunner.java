@@ -288,7 +288,7 @@ public class DeviceRunner {
     executeShellCommand("mkdir " + testsRootDir, device);
     executeShellCommand("rm " + testsRootDir + FileListingService.FILE_SEPARATOR + "*", device);
     executePushCommand(TEST_SCRIPT_FILE.getAbsolutePath(), testScriptPathOnTarget, device);
-    executeShellCommand("chmod 777 " + testScriptPathOnTarget, device);
+    executeShellCommand("chmod 755 " + testScriptPathOnTarget, device);
 
     int i = 0;
     for (File f : bootClasspath) {

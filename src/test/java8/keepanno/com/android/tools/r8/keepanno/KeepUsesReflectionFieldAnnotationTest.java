@@ -7,6 +7,8 @@ import static com.android.tools.r8.utils.codeinspector.Matchers.isAbsent;
 import static com.android.tools.r8.utils.codeinspector.Matchers.isPresent;
 import static org.hamcrest.MatcherAssert.assertThat;
 
+import com.android.tools.r8.NeverInline;
+import com.android.tools.r8.TestShrinkerBuilder;
 import com.android.tools.r8.keepanno.annotations.KeepTarget;
 import com.android.tools.r8.keepanno.annotations.UsesReflection;
 import com.android.tools.r8.utils.codeinspector.CodeInspector;
@@ -36,6 +38,15 @@ public class KeepUsesReflectionFieldAnnotationTest extends KeepAnnoTestBase {
     testForKeepAnno(parameters)
         .addProgramClasses(getInputClasses())
         .addKeepMainRule(TestClass.class)
+        .applyIfShrinker(TestShrinkerBuilder::addInliningAnnotations)
+        .applyIfR8Current(
+            b -> {
+              if (b.isR8TestBuilder()) {
+                b.asR8TestBuilder().enableInliningAnnotations();
+              } else {
+                b.asR8PartialTestBuilder().enableInliningAnnotations();
+              }
+            })
         .setExcludedOuterClass(getClass())
         .run(TestClass.class)
         .assertSuccessWithOutput(EXPECTED)
@@ -75,17 +86,18 @@ public class KeepUsesReflectionFieldAnnotationTest extends KeepAnnoTestBase {
             ? null
             : "com.android.tools.r8.keepanno.KeepUsesReflectionFieldAnnotationTest$B";
 
+    @NeverInline
     public B foo() throws Exception {
       return (B) Class.forName(classNameForB).getDeclaredConstructor().newInstance();
     }
   }
 
-  static class B {
-    B() {
+  public static class B {
+    public B() {
       // Used.
     }
 
-    B(int unused) {
+    public B(int unused) {
       // Unused.
     }
 

@@ -24,7 +24,6 @@ import com.android.tools.r8.references.MethodReference;
 import com.android.tools.r8.references.Reference;
 import com.android.tools.r8.synthesis.SyntheticItemsTestUtils;
 import com.android.tools.r8.utils.AndroidApiLevel;
-import com.android.tools.r8.utils.InternalOptions;
 import com.android.tools.r8.utils.codeinspector.CodeInspector;
 import com.android.tools.r8.utils.codeinspector.CodeMatchers;
 import com.android.tools.r8.utils.codeinspector.FoundClassSubject;
@@ -39,7 +38,6 @@ import java.lang.reflect.Method;
 import java.util.Collections;
 import java.util.List;
 import java.util.function.BiConsumer;
-import java.util.function.Consumer;
 import java.util.function.Function;
 import java.util.stream.Collectors;
 import org.hamcrest.Matcher;
@@ -49,7 +47,7 @@ public abstract class ApiModelingTestHelper {
   public static <T extends TestCompilerBuilder<?, ?, ?, ?, ?>>
       ThrowableConsumer<T> setMockApiLevelForMethod(Method method, AndroidApiLevel apiLevel) {
     return compilerBuilder ->
-        compilerBuilder.addOptionsModification(
+        compilerBuilder.addGlobalOptionsModification(
             options ->
                 options
                     .apiModelingOptions()
@@ -61,7 +59,7 @@ public abstract class ApiModelingTestHelper {
       ThrowableConsumer<T> setMockApiLevelForMethod(
           MethodReference method, AndroidApiLevel apiLevel) {
     return compilerBuilder ->
-        compilerBuilder.addOptionsModification(
+        compilerBuilder.addGlobalOptionsModification(
             options -> options.apiModelingOptions().methodApiMapping.put(method, apiLevel));
   }
 
@@ -69,7 +67,7 @@ public abstract class ApiModelingTestHelper {
       ThrowableConsumer<T> setMockApiLevelForMethod(
           Constructor<?> constructor, AndroidApiLevel apiLevel) {
     return compilerBuilder ->
-        compilerBuilder.addOptionsModification(
+        compilerBuilder.addGlobalOptionsModification(
             options ->
                 options
                     .apiModelingOptions()
@@ -81,7 +79,7 @@ public abstract class ApiModelingTestHelper {
       ThrowableConsumer<T> setMockApiLevelForDefaultInstanceInitializer(
           Class<?> clazz, AndroidApiLevel apiLevel) {
     return compilerBuilder ->
-        compilerBuilder.addOptionsModification(
+        compilerBuilder.addGlobalOptionsModification(
             options ->
                 options
                     .apiModelingOptions()
@@ -95,7 +93,7 @@ public abstract class ApiModelingTestHelper {
   static <T extends TestCompilerBuilder<?, ?, ?, ?, ?>>
       ThrowableConsumer<T> setMockApiLevelForField(Field field, AndroidApiLevel apiLevel) {
     return compilerBuilder ->
-        compilerBuilder.addOptionsModification(
+        compilerBuilder.addGlobalOptionsModification(
             options ->
                 options
                     .apiModelingOptions()
@@ -105,29 +103,23 @@ public abstract class ApiModelingTestHelper {
 
   public static <T extends TestCompilerBuilder<?, ?, ?, ?, ?>>
       ThrowableConsumer<T> setMockApiLevelForClass(Class<?> clazz, AndroidApiLevel apiLevel) {
-    return compilerBuilder -> {
-      if (compilerBuilder.isR8PartialTestBuilder()) {
-        compilerBuilder
-            .asR8PartialTestBuilder()
-            .addR8PartialD8OptionsModification(getMockApiLevelForClassModification(clazz, apiLevel))
-            .addR8PartialR8OptionsModification(
-                getMockApiLevelForClassModification(clazz, apiLevel));
-      } else {
-        compilerBuilder.addOptionsModification(
-            getMockApiLevelForClassModification(clazz, apiLevel));
-      }
-    };
+    return compilerBuilder ->
+        compilerBuilder.addGlobalOptionsModification(
+            options ->
+                options
+                    .apiModelingOptions()
+                    .classApiMapping
+                    .put(Reference.classFromClass(clazz), apiLevel));
   }
 
-  public static Consumer<InternalOptions> getMockApiLevelForClassModification(
-      Class<?> clazz, AndroidApiLevel apiLevel) {
-    return options ->
-        options.apiModelingOptions().classApiMapping.put(Reference.classFromClass(clazz), apiLevel);
-  }
-
+  /**
+   * @deprecated API modeling and API caller identification are enabled by default in DEX test
+   *     builders (D8TestBuilder and R8TestBuilder).
+   */
+  @Deprecated
   public static void enableApiCallerIdentification(
       TestCompilerBuilder<?, ?, ?, ?, ?> compilerBuilder) {
-    compilerBuilder.addOptionsModification(
+    compilerBuilder.addGlobalOptionsModification(
         options ->
             options
                 .apiModelingOptions()
@@ -153,20 +145,13 @@ public abstract class ApiModelingTestHelper {
                 }));
   }
 
-  public static void disableGlobalSyntheticCheckx(
-      TestCompilerBuilder<?, ?, ?, ?, ?> compilerBuilder) {
-    compilerBuilder.addOptionsModification(
-        options -> {
-          if (options.isGeneratingDex()) {
-            // Our tests rely on us amending the library path with additional classes that are not
-            // in the library.
-            options.testing.globalSyntheticCreatedCallback = null;
-          }
-        });
-  }
-
+  /**
+   * @deprecated API modeling and stubbing of classes are enabled by default in DEX test builders
+   *     (D8TestBuilder and R8TestBuilder).
+   */
+  @Deprecated
   public static void enableStubbingOfClasses(TestCompilerBuilder<?, ?, ?, ?, ?> compilerBuilder) {
-    compilerBuilder.addOptionsModification(
+    compilerBuilder.addGlobalOptionsModification(
         options ->
             options
                 .apiModelingOptions()
@@ -174,8 +159,13 @@ public abstract class ApiModelingTestHelper {
                 .setEnableStubbingOfClasses(true));
   }
 
+  /**
+   * @deprecated API modeling and outlining of methods are enabled by default in DEX test builders
+   *     (D8TestBuilder and R8TestBuilder).
+   */
+  @Deprecated
   public static void enableOutliningOfMethods(TestCompilerBuilder<?, ?, ?, ?, ?> compilerBuilder) {
-    compilerBuilder.addOptionsModification(
+    compilerBuilder.addGlobalOptionsModification(
         options ->
             options
                 .apiModelingOptions()
@@ -185,7 +175,7 @@ public abstract class ApiModelingTestHelper {
 
   static void disableCheckAllApiReferencesAreNotUnknown(
       TestCompilerBuilder<?, ?, ?, ?, ?> compilerBuilder) {
-    compilerBuilder.addOptionsModification(
+    compilerBuilder.addGlobalOptionsModification(
         options ->
             options
                 .apiModelingOptions()
@@ -200,25 +190,25 @@ public abstract class ApiModelingTestHelper {
   }
 
   public static void disableStubbingOfClasses(TestCompilerBuilder<?, ?, ?, ?, ?> compilerBuilder) {
-    compilerBuilder.addOptionsModification(
+    compilerBuilder.addGlobalOptionsModification(
         options -> options.apiModelingOptions().disableStubbingOfClasses());
   }
 
   public static void disableOutlining(TestCompilerBuilder<?, ?, ?, ?, ?> compilerBuilder) {
-    compilerBuilder.addOptionsModification(
+    compilerBuilder.addGlobalOptionsModification(
         options -> options.apiModelingOptions().disableOutlining());
   }
 
   public static void disableApiCallerIdentification(
       TestCompilerBuilder<?, ?, ?, ?, ?> compilerBuilder) {
-    compilerBuilder.addOptionsModification(
+    compilerBuilder.addGlobalOptionsModification(
         options -> options.apiModelingOptions().disableApiCallerIdentification());
   }
 
   public static void disableApiModeling(TestCompilerBuilder<?, ?, ?, ?, ?> compilerBuilder) {
     disableOutliningAndStubbing(compilerBuilder);
     disableApiCallerIdentification(compilerBuilder);
-    compilerBuilder.addOptionsModification(
+    compilerBuilder.addGlobalOptionsModification(
         options -> options.apiModelingOptions().disableApiModeling());
   }
 
@@ -226,7 +216,7 @@ public abstract class ApiModelingTestHelper {
       ThrowableConsumer<T> addTracedApiReferenceLevelCallBack(
           BiConsumer<MethodReference, AndroidApiLevel> consumer) {
     return compilerBuilder -> {
-      compilerBuilder.addOptionsModification(
+      compilerBuilder.addGlobalOptionsModification(
           options -> {
             options.apiModelingOptions().tracedMethodApiLevelCallback =
                 (methodReference, computedApiLevel) ->

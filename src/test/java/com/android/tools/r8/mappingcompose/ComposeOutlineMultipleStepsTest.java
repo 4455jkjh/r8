@@ -64,8 +64,8 @@ public class ComposeOutlineMultipleStepsTest extends TestBase {
           "outline.Callsite -> z:",
           "    10:10:int outlineCaller(int):0:0 -> p",
           "    # {'id':'com.android.tools.r8.outlineCallsite',"
-              + "'positions':{'4':11,'5':12},"
-              + "'outline':'Lc;m()I'}",
+              + "'positions':{'6':11,'7':12},"
+              + "'outline':'Lc;n()I'}",
           "    11:11:int outlineCaller(int):23:23 -> p",
           "    12:12:int foo.bar.baz.outlineCaller(int):98:98 -> p",
           "    12:12:int outlineCaller(int):24 -> p",

@@ -3,7 +3,6 @@
 // BSD-style license that can be found in the LICENSE file.
 package com.android.tools.r8.naming.applymapping;
 
-import static com.android.tools.r8.CollectorsUtils.toSingle;
 import static com.android.tools.r8.utils.codeinspector.Matchers.isPresentAndRenamed;
 import static junit.framework.TestCase.assertEquals;
 import static junit.framework.TestCase.assertNotSame;
@@ -14,7 +13,7 @@ import com.android.tools.r8.R8TestCompileResult;
 import com.android.tools.r8.TestBase;
 import com.android.tools.r8.TestParameters;
 import com.android.tools.r8.TestParametersCollection;
-import com.android.tools.r8.utils.codeinspector.FoundClassSubject;
+import com.android.tools.r8.utils.codeinspector.ClassSubject;
 import com.android.tools.r8.utils.internal.FileUtils;
 import java.io.IOException;
 import java.nio.file.Path;
@@ -81,15 +80,16 @@ public class ApplyMappingDesugarLambdaTest extends TestBase {
         .addApplyMapping(libraryResult.getProguardMap())
         .addOptionsModification(internalOptions -> internalOptions.enableClassInlining = false)
         .addKeepRules("-classobfuscationdictionary " + dictionary.toString())
+        .collectSyntheticItems()
         .compile()
-        .inspect(
-            inspector -> {
+        .inspectWithSyntheticItems(
+            (inspector, syntheticItems) -> {
               // Assert that there is a lambda class created.
-              assertEquals(3, inspector.allClasses().size());
-              FoundClassSubject lambdaClass =
-                  inspector.allClasses().stream()
-                      .filter(FoundClassSubject::isSynthetic)
-                      .collect(toSingle());
+              assertEquals(
+                  parameters.inliningOfConstructorsWithFinalFieldsUsingUnsafeStoreFence() ? 5 : 3,
+                  inspector.allClasses().size());
+              ClassSubject lambdaClass =
+                  inspector.clazz(syntheticItems.syntheticLambdaClass(Main.class, 0));
               assertNotSame(finalName, lambdaClass.getFinalName());
             })
         .addRunClasspathFiles(libraryPath)

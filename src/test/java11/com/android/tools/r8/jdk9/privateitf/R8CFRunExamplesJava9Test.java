@@ -90,7 +90,7 @@ public class R8CFRunExamplesJava9Test extends RunExamplesJava9Test<R8Command.Bui
       execute(
           testName,
           qualifiedMainClass,
-          new Path[] {ToolHelper.getClassPathForTests()},
+          ToolHelper.getClassPathForTests(R8CFRunExamplesJava9Test.class).toArray(new Path[0]),
           new Path[] {out},
           args);
     }

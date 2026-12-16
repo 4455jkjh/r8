@@ -13,7 +13,6 @@ import org.gradle.api.tasks.CacheableTask
 import org.gradle.api.tasks.Classpath
 import org.gradle.api.tasks.Input
 import org.gradle.api.tasks.InputFile
-import org.gradle.api.tasks.InputFiles
 import org.gradle.api.tasks.Internal
 import org.gradle.api.tasks.Optional
 import org.gradle.api.tasks.OutputFile
@@ -67,9 +66,6 @@ public abstract class SwissArmyKnifeTask : DefaultTask() {
   @get:[Optional Classpath]
   public abstract val classpath: ConfigurableFileCollection
 
-  @get:[Optional InputFiles PathSensitive(PathSensitivity.NONE)]
-  public abstract val pgConfigs: ConfigurableFileCollection
-
   @get:Input public abstract val pgRules: ListProperty<String>
 
   @get:[Optional InputFile PathSensitive(PathSensitivity.NONE)]
@@ -88,8 +84,10 @@ public abstract class SwissArmyKnifeTask : DefaultTask() {
 
   @TaskAction
   public fun relocate() {
+    val rules = pgRules.get()
+    validatePgRules(rules)
     val generatedPgConfLines = buildList {
-      addAll(pgRules.get())
+      addAll(rules)
       if (applyMapping.isPresent) {
         add("-applymapping ${applyMapping.get().asFile.absolutePath}")
       }
@@ -124,7 +122,6 @@ public abstract class SwissArmyKnifeTask : DefaultTask() {
       myArgs.addAll(
         this@SwissArmyKnifeTask.classpath.flatMap { listOf("--classpath", it.absolutePath) }
       )
-      myArgs.addAll(pgConfigs.flatMap { listOf("--pg-conf", it.absolutePath) })
       if (generatedPgConf != null) {
         myArgs.addAll(listOf("--pg-conf", generatedPgConf.absolutePath))
       }
@@ -136,5 +133,30 @@ public abstract class SwissArmyKnifeTask : DefaultTask() {
       }
       args = myArgs
     }
+  }
+
+  private fun validatePgRules(rules: List<String>) {
+    for (rawRule in rules) {
+      for (rawLine in rawRule.lineSequence()) {
+        val line = rawLine.substringBefore('#').trim()
+        check(!UNTRACKED_PG_DIRECTIVE.containsMatchIn(line)) {
+          "Rejected '$line' in pgRules because it may reference an untracked file " +
+            "(use a task input property such as SwissArmyKnifeTask.applyMapping instead). " +
+            "Note: this guard is intentionally basic and fail-closed (for example, it rejects " +
+            "all '@' characters, including annotations); extend it in SwissArmyKnifeTask if " +
+            "a legitimate non-file rule is blocked."
+        }
+      }
+    }
+  }
+
+  public companion object {
+    private val UNTRACKED_PG_DIRECTIVE =
+      Regex(
+        "(?:^|[\\s}])-(" +
+          "include|applymapping|injars|libraryjars|" +
+          "obfuscationdictionary|classobfuscationdictionary|packageobfuscationdictionary" +
+          ")|@"
+      )
   }
 }

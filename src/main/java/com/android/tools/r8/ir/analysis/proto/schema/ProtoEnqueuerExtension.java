@@ -478,7 +478,9 @@ public class ProtoEnqueuerExtension
               continue;
             }
 
-            if (appView.options().enableFieldBitAccessAnalysis && appView.isAllCodeProcessed()) {
+            if (appView.options().isOptimizing()
+                && appView.options().enableFieldBitAccessAnalysis
+                && appView.isAllCodeProcessed()) {
               FieldOptimizationInfo optimizationInfo =
                   hazzerBitField.getDefinition().getOptimizationInfo();
               int hazzerBitIndex = protoFieldInfo.getHazzerBitFieldIndex(protoMessageInfo);

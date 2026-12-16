@@ -34,9 +34,8 @@ public class ClearCodeRewritingGraphLens extends DefaultNonIdentityGraphLens {
   }
 
   @Override
-  protected FieldLookupResult internalLookupField(
-      DexField reference, GraphLens codeLens, LookupFieldContinuation continuation) {
-    return getIdentityLens().internalLookupField(reference, codeLens, continuation);
+  protected FieldLookupResult internalLookupField(DexField reference, GraphLens codeLens) {
+    return getIdentityLens().internalLookupField(reference, codeLens);
   }
 
   @Override
@@ -51,12 +50,10 @@ public class ClearCodeRewritingGraphLens extends DefaultNonIdentityGraphLens {
       DexMethod context,
       InvokeType type,
       OptionalBool isInterface,
-      GraphLens codeLens,
-      LookupMethodContinuation continuation) {
+      GraphLens codeLens) {
     assert codeLens == null || codeLens == this;
     GraphLens identityLens = getIdentityLens();
-    return identityLens.internalLookupMethod(
-        reference, context, type, isInterface, identityLens, continuation);
+    return identityLens.internalLookupMethod(reference, context, type, isInterface, identityLens);
   }
 
   @Override

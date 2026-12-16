@@ -2020,7 +2020,7 @@ public class InternalOptions implements GlobalKeepInfoConfiguration {
             "com.android.tools.r8.enableConstructorInliningWithFinalFields", true);
     public boolean enableConstructorInliningWithFinalFieldsPreAndroidT =
         parseSystemPropertyOrDefault(
-            "com.android.tools.r8.enableConstructorInliningWithFinalFieldsPreAndroidT", false);
+            "com.android.tools.r8.enableConstructorInliningWithFinalFieldsPreAndroidT", true);
     public boolean skipStoreStoreFenceInConstructorInlining =
         parseSystemPropertyOrDefault(
             "com.android.tools.r8.skipStoreStoreFenceInConstructorInlining", false);
@@ -2127,7 +2127,9 @@ public class InternalOptions implements GlobalKeepInfoConfiguration {
 
     // Used in tests to enable horizontal class merging when compiling to class files.
     public void enableForTesting() {
-      disable = OptionalBool.FALSE;
+      if (disable.isUnknown()) {
+        disable = OptionalBool.FALSE;
+      }
     }
 
     public void disableForTesting() {
@@ -2700,9 +2702,10 @@ public class InternalOptions implements GlobalKeepInfoConfiguration {
     public boolean invertConditionals = false;
     public boolean placeExceptionalBlocksLast = false;
     public boolean forceJumboStringProcessing = false;
+    // TODO(b/559469137): Remove this flag after landing in all release channels.
     public boolean enableShareDebugInfoForDifferentParameterSizes =
         SystemPropertyUtils.parseSystemPropertyOrDefault(
-            "com.android.tools.r8.enableShareDebugInfoForDifferentParameterSizes", false);
+            "com.android.tools.r8.enableShareDebugInfoForDifferentParameterSizes", true);
 
     public boolean enableShareDebugInfoForDifferentParameterSizes(InternalOptions options) {
       return enableShareDebugInfoForDifferentParameterSizes
@@ -2748,6 +2751,10 @@ public class InternalOptions implements GlobalKeepInfoConfiguration {
         System.getProperty("com.android.tools.r8.disableMarkingMethodsFinal") != null;
     public boolean disableMarkingClassesFinal =
         System.getProperty("com.android.tools.r8.disableMarkingClassesFinal") != null;
+    public boolean disableMinification =
+        parseSystemPropertyOrDefault("com.android.tools.r8.disableMinification", false);
+    public boolean disableRepackaging =
+        parseSystemPropertyOrDefault("com.android.tools.r8.disableRepackaging", false);
     public boolean testEnableTestAssertions = false;
     public boolean keepMetadataInR8IfNotRewritten = true;
 
@@ -3162,8 +3169,8 @@ public class InternalOptions implements GlobalKeepInfoConfiguration {
   }
 
   public boolean enableConstString20() {
-    // TODO(b/556098237): This should check hasMinApi(AndroidApiLevel.D) when MAIN is bumped.
-    assert AndroidApiLevel.MAIN.getMajor() == 38;
+    // TODO(b/556098237): Enable for API level 38 when const-string/20 is enabled in platform.
+    assert AndroidApiLevel.MAIN.getMajor() == 39;
     return enableContainerDex()
         && hasMinApi(AndroidApiLevel.MAIN)
         && getTestingOptions().enableDexConstString20;

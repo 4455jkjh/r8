@@ -63,10 +63,8 @@ public class TraceReferenceNonReboundConstructorCallTest extends TestBase {
   public void testCf() throws Throwable {
     MissingReferencesConsumer consumer =
         runTest(
-            ZipBuilder.builder(temp.newFile("source.jar").toPath())
-                .addFilesRelative(
-                    ToolHelper.getClassPathForTests(),
-                    ToolHelper.getClassFileForTestClass(Main.class))
+            ToolHelper.addTestClassesToZip(
+                    ZipBuilder.builder(temp.newFile("source.jar").toPath()), Main.class)
                 .build());
     ImmutableSet<MethodReference> expectedFoundMethods = ImmutableSet.of();
     ImmutableSet<MethodReference> expectedMissingMethods =
@@ -95,10 +93,8 @@ public class TraceReferenceNonReboundConstructorCallTest extends TestBase {
   private MissingReferencesConsumer runTest(Path sourceFile) throws Throwable {
     Path dir = temp.newFolder().toPath();
     Path targetJar =
-        ZipBuilder.builder(dir.resolve("target.jar"))
-            .addFilesRelative(
-                ToolHelper.getClassPathForTests(),
-                ToolHelper.getClassFileForTestClass(SuperClass.class))
+        ToolHelper.addTestClassesToZip(
+                ZipBuilder.builder(dir.resolve("target.jar")), SuperClass.class)
             .addBytes(
                 binaryName(SubClass.class) + CLASS_EXTENSION,
                 transformer(SubClass.class).removeMethodsWithName("<init>").transform())

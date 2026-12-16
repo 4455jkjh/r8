@@ -64,7 +64,7 @@ public class StringConcatFactoryArtArrayTest extends StringConcatFactoryTestBase
             b -> b.addProgramClasses(MAIN))
         .run(parameters.getRuntime(), MAIN)
         .inspect(inspector -> checkInvokeDynamic(inspector, !makeConcatFromJavac))
-        .inspect(inspector -> checkValueOf(inspector, MAIN, "testArrays", 0))
+        .inspect(inspector -> checkValueOf(inspector, MAIN, "testArrays", 10))
         .inspectStdOut(s -> assertTrue(EXPECTED.matcher(s).matches()));
   }
 

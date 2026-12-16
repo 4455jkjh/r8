@@ -79,9 +79,8 @@ public class TraceReferencesTestBuilder {
   public TraceReferencesTestBuilder addInnerClassesAsSourceClasses(Class<?> clazz)
       throws IOException {
     builder.addSourceFiles(
-        ZipBuilder.builder(state.getNewTempFolder().resolve("source.jar"))
-            .addFilesRelative(
-                ToolHelper.getClassPathForTests(), ToolHelper.getClassFilesForInnerClasses(clazz))
+        ToolHelper.addTestClassInnerClassesToZip(
+                ZipBuilder.builder(state.getNewTempFolder().resolve("source.jar")), clazz)
             .build());
     return this;
   }
@@ -89,9 +88,8 @@ public class TraceReferencesTestBuilder {
   public TraceReferencesTestBuilder addInnerClassesAsTargetClasses(Class<?> clazz)
       throws IOException {
     builder.addTargetFiles(
-        ZipBuilder.builder(state.getNewTempFolder().resolve("target.jar"))
-            .addFilesRelative(
-                ToolHelper.getClassPathForTests(), ToolHelper.getClassFilesForInnerClasses(clazz))
+        ToolHelper.addTestClassInnerClassesToZip(
+                ZipBuilder.builder(state.getNewTempFolder().resolve("target.jar")), clazz)
             .build());
     return this;
   }

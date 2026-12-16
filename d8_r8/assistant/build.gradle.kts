@@ -8,12 +8,13 @@ plugins {
   id("dependencies-plugin")
 }
 
-dependencies { compileOnly(project(":keepanno")) }
+dependencies { compileOnly(project(":keepanno_annotations")) }
 
 val srcDir = getRoot().resolveAll("src", "assistant", "java")
 
 java {
-  // Compiled with --release 8 for dexing at min-api 1, while depending on Java 11 :keepanno.
+  // Compiled with --release 8 for dexing at min-api 1, while depending on Java 11
+  // :keepanno_annotations.
   disableAutoTargetJvm()
   sourceSets.main.configure { java.srcDir(srcDir) }
   tasks.withType<JavaCompile>().configureEach { options.release.set(8) }

@@ -12,7 +12,6 @@ import sys
 import time
 import zipfile
 
-import archive
 import compiledump
 import dex2oat
 import git_utils
@@ -28,48 +27,30 @@ MAX_SUMMARY_BYTES = 4000
 
 SIZE_BENCHMARKS = [
     'NowInAndroidAppWithResourceShrinking',
-    'NowInAndroidAppPartial',
     'JetNewsApp',
-    'ReplyApp',
     'TiviApp',
     'ChromeApp',
     'FeederApp',
-    'FeederAppPartial',
-    'BookStoryApp',
-    'BookStoryAppPartial',
-    'ReadYouApp',
-    'ReadYouAppPartial',
-    'FossifyFileManagerApp',
-    'FossifyFileManagerAppPartial',
     'NewPipeKotlinApp',
-    'NewPipeKotlinAppPartial',
-    'TuskyApp',
-    'TuskyAppPartial',
-    'KeePassDXApp',
-    'KeePassDXAppPartial',
-    'OmniNotesApp',
-    'OmniNotesAppPartial',
-    'OpenTracksApp',
-    'OpenTracksAppPartial',
 ]
 
 SIZE_COMPILEDUMPS = {
     'Tachiyomi': 'tachiyomi',
     'Signal': 'signal-android',
-    'NewPipe': 'newpipe',
 }
 
 # The internal benchmarks in perf.py with enable_perf_size are measured with
-# --internal instead of the above.
+# --include-internal. Put the slow ones first so parallel workers start the
+# longest runs immediately.
 INTERNAL_SIZE_BENCHMARKS = [
-    benchmark for benchmarks in (perf.INTERNAL_BENCHMARKS,
-                                 perf.INTERNAL_SLOW_BENCHMARKS,
+    benchmark for benchmarks in (perf.INTERNAL_SLOW_BENCHMARKS,
+                                 perf.INTERNAL_BENCHMARKS,
                                  perf.LOCAL_BENCHMARKS)
     for benchmark, info in benchmarks.items()
     if info.get('enable_perf_size', False)
 ]
 
-COMPILEDUMP_COMPILERS = ('r8full', 'd8-debug', 'd8-release')
+COMPILEDUMP_COMPILERS = ('r8full', 'd8-release')
 
 
 def get_compiledump_key(dump_name, compiler):
@@ -134,17 +115,17 @@ def parse_options(argv=None):
                         help='Enable verbose logging.',
                         action='store_true',
                         default=False)
-    parser.add_argument('--internal',
-                        help='Measure the internal app dumps instead.',
-                        action='store_true',
-                        default=False)
+    parser.add_argument(
+        '--include-internal',
+        help='Include internal app dumps alongside the default suite.',
+        action='store_true',
+        default=False)
     options, args = parser.parse_known_args(argv)
-    if options.internal:
-        all_benchmarks = list(INTERNAL_SIZE_BENCHMARKS)
-        all_compiledumps = []
+    if options.include_internal:
+        all_benchmarks = list(INTERNAL_SIZE_BENCHMARKS) + list(SIZE_BENCHMARKS)
     else:
         all_benchmarks = list(SIZE_BENCHMARKS)
-        all_compiledumps = list(SIZE_COMPILEDUMPS.keys())
+    all_compiledumps = list(SIZE_COMPILEDUMPS.keys())
     if options.benchmark is not None or options.compiledump is not None:
         options.benchmarks = list(dict.fromkeys(options.benchmark or []))
         options.compiledumps = list(dict.fromkeys(options.compiledump or []))
@@ -223,7 +204,7 @@ def tag_local_r8_jar(src_jar, commit_sha, temp_dir, label='patch'):
 
 def get_gradle_args(tasks, options):
     gradle_args = list(tasks)
-    if not options.internal:
+    if not options.include_internal:
         gradle_args.append('-Pno_internal')
     utils.append_gradle_user_home_for_worktree(False, True, gradle_args)
     if utils.is_bot() and '--no-daemon' not in gradle_args:
@@ -384,13 +365,12 @@ def run_suite(r8_jar, version_label, temp_dir, options):
     return {k: results_dict[k] for k in get_expected_result_keys(options)}
 
 
-def get_baseline_gs_location(commit_hash, options):
-    name = 'baseline_internal.json' if options.internal else 'baseline.json'
-    return f'gs://{BUCKET}/{commit_hash}/{name}'
+def get_baseline_gs_location(commit_hash):
+    return f'gs://{BUCKET}/{commit_hash}/baseline.json'
 
 
-def try_load_baseline_from_gcs(commit_hash, required_keys, temp_dir, options):
-    gs_loc = get_baseline_gs_location(commit_hash, options)
+def try_load_baseline_from_gcs(commit_hash, required_keys, temp_dir):
+    gs_loc = get_baseline_gs_location(commit_hash)
     if not utils.cloud_storage_exists(gs_loc):
         return None
     local_path = os.path.join(temp_dir, f'baseline_{commit_hash}.json')
@@ -419,7 +399,7 @@ def try_upload_baseline_to_gcs(commit_hash, items, temp_dir, options):
     }
     with open(local_path, 'w') as f:
         json.dump(payload, f, indent=2)
-    gs_loc = get_baseline_gs_location(commit_hash, options)
+    gs_loc = get_baseline_gs_location(commit_hash)
     try:
         utils.upload_file_to_cloud_storage(local_path, gs_loc)
         print(f'Uploaded size baseline to {gs_loc}')
@@ -488,41 +468,20 @@ def resolve_baseline_results(options,
     # Check GCS cache for any candidate commit.
     for commit_hash in candidates:
         cached = try_load_baseline_from_gcs(commit_hash, required_keys,
-                                            temp_dir, options)
+                                            temp_dir)
         if cached is not None:
             return commit_hash, cached, False
 
     if cache_only:
         return candidates[0], None, False
 
-    # Download prebuilt r8.jar from gs://r8-releases/raw/main/<hash>/r8.jar.
-    selected_hash = None
-    downloaded_jar = None
-    for commit_hash in candidates:
-        gs_r8_jar = archive.get_upload_destination(commit_hash, 'r8.jar', True)
-        if utils.file_exists_on_cloud_storage(gs_r8_jar):
-            dest_jar = os.path.join(temp_dir, f'r8_{commit_hash}.jar')
-            print(
-                f'Downloading baseline r8.jar for {commit_hash} from {gs_r8_jar}'
-            )
-            utils.download_file_from_cloud_storage(gs_r8_jar,
-                                                   dest_jar,
-                                                   quiet=True)
-            selected_hash = commit_hash
-            downloaded_jar = dest_jar
-            break
-
-    if downloaded_jar is None:
-        print('Warning: no cached baseline or archived r8.jar found in GCS')
-        return candidates[0], None, False
-
+    base_sha = candidates[0]
     try:
-        items = run_suite(downloaded_jar, selected_hash, temp_dir, options)
-        return selected_hash, items, False
+        items = compute_commit_baseline(base_sha, temp_dir, options)
+        return base_sha, items, False
     except Exception as e:
-        print(
-            f'Warning: live baseline fallback failed for {selected_hash}: {e}')
-        return selected_hash, None, False
+        print(f'Warning: live baseline fallback failed for {base_sha}: {e}')
+        return base_sha, None, False
 
 
 def format_bytes(num_bytes):

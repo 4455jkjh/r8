@@ -109,6 +109,15 @@ public class DexType extends DexReference implements NamingLensComparable<DexTyp
     return TypeElement.fromDexType(this, nullability, appView);
   }
 
+  // Direct fast-path equivalent to StructuralItem.compareTo to avoid visitor dispatch overhead.
+  @Override
+  public int compareTo(DexType other) {
+    if (isIdenticalTo(other)) {
+      return 0;
+    }
+    return descriptor.compareTo(other.descriptor);
+  }
+
   @Override
   public int compareTo(DexReference other) {
     if (other.isDexType()) {
@@ -168,16 +177,6 @@ public class DexType extends DexReference implements NamingLensComparable<DexTyp
   public int getRequiredRegisters() {
     assert !isVoidType();
     return isWideType() ? 2 : 1;
-  }
-
-  @Override
-  public final int hashCode() {
-    return System.identityHashCode(this);
-  }
-
-  @Override
-  public final boolean equals(Object other) {
-    return this == other;
   }
 
   public boolean classInitializationMayHaveSideEffectsInContext(

@@ -25,14 +25,7 @@ configurations.consumableFlavor("externalElements", R8Flavor.EXTERNAL, compilerM
 
 val jarTask =
   tasks.register<Jar>("jar") {
-    from(zipTrees(internalJars)) {
-      exclude("META-INF/*.kotlin_module")
-      exclude("**/*.kotlin_metadata")
-      exclude("LICENSE")
-      exclude("androidx/")
-      exclude("androidx/annotation/")
-      exclude("androidx/annotation/keep/**")
-    }
+    from(zipTrees(internalJars)) { exclude("LICENSE") }
     from(File(getRootDir(), "LICENSE"))
     entryCompression = ZipEntryCompression.STORED
     manifest { attributes["Main-Class"] = "com.android.tools.r8.SwissArmyKnife" }

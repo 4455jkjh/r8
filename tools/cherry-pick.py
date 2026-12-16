@@ -16,7 +16,7 @@ VERSION_PREFIX = 'String LABEL = "'
 
 
 def sed(old, new, file):
-    subprocess.run(['sed', '-i', 's/%s/%s/' % (old, new), file])
+    subprocess.check_call(['sed', '-i', 's/%s/%s/' % (old, new), file])
 
 
 def git_new_branch(name, upstream=None):
@@ -25,7 +25,59 @@ def git_new_branch(name, upstream=None):
         cmd += ['--upstream', upstream]
     else:
         cmd += ['--upstream-current']
-    subprocess.run(cmd)
+    subprocess.check_call(cmd)
+
+
+def get_remote_url(remote):
+    result = subprocess.run(['git', 'remote', 'get-url', remote],
+                            capture_output=True,
+                            text=True)
+    if result.returncode == 0:
+        return result.stdout.strip()
+    return remote
+
+
+def verify_commits_exist(hashes, remote):
+    missing = []
+    for commit in hashes:
+        result = subprocess.run(
+            ['git', 'rev-parse', '--verify', '--quiet', f'{commit}^{{commit}}'],
+            stdout=subprocess.DEVNULL,
+            stderr=subprocess.DEVNULL)
+        if result.returncode != 0:
+            missing.append(commit)
+    if missing:
+        remote_url = get_remote_url(remote)
+        print(
+            'Error: The following commit(s) were not found in %s (remote %s):' %
+            (os.getcwd(), remote_url),
+            file=sys.stderr)
+        for commit in missing:
+            print('  %s' % commit, file=sys.stderr)
+        print(
+            'Make sure you are using commit hashes from this remote '
+            '(not from a mirrored repository).',
+            file=sys.stderr)
+        sys.exit(1)
+
+
+def get_upload_readiness_error(local_branch_name):
+    cherry_pick_in_progress = subprocess.run(
+        ['git', 'rev-parse', '--verify', '--quiet', 'CHERRY_PICK_HEAD'],
+        stdout=subprocess.DEVNULL,
+        stderr=subprocess.DEVNULL).returncode == 0
+    if cherry_pick_in_progress:
+        return ('Cherry-pick is still in progress in %s. '
+                'Finish with `git cherry-pick --continue` before uploading.' %
+                os.getcwd())
+    commits_ahead = int(
+        subprocess.check_output(
+            ['git', 'rev-list', '--count', '@{upstream}..HEAD'],
+            text=True).strip())
+    if commits_ahead == 0:
+        return ('Branch %s has no new commits ahead of upstream in %s.' %
+                (local_branch_name, os.getcwd()))
+    return None
 
 
 def git_commit(message):
@@ -92,6 +144,8 @@ def version_from_version_file():
 
 
 def run(args, branch):
+    verify_commits_exist(args.hashes, args.remote)
+
     if args.current_checkout:
         for i in range(len(args.hashes) + 1):
             local_branch_name = 'cherry-%s-%d' % (branch, i + 1)
@@ -110,7 +164,18 @@ def run(args, branch):
         else:
             git_new_branch(local_branch_name)
 
-        subprocess.run(['git', 'cherry-pick', hash])
+        result = subprocess.run(['git', 'cherry-pick', hash])
+        if result.returncode != 0:
+            if args.yes:
+                print('Error: git cherry-pick %s failed with exit code %d.' %
+                      (hash, result.returncode),
+                      file=sys.stderr)
+                sys.exit(result.returncode)
+            print('git cherry-pick %s failed (exit code %d). '
+                  'Resolve any conflicts and complete the cherry-pick in %s '
+                  'before typing "yes", or type "abort".' %
+                  (hash, result.returncode, os.getcwd()),
+                  file=sys.stderr)
         confirm_and_upload(local_branch_name, args, bugs)
         count = count + 1
 
@@ -163,12 +228,21 @@ def confirm_and_upload(local_branch_name, args, bugs):
             try:
                 answer = input(question + ' [yes/abort]? ')
                 if answer == 'yes':
+                    error = get_upload_readiness_error(local_branch_name)
+                    if error:
+                        print('Error: %s' % error, file=sys.stderr)
+                        continue
                     break
                 if answer == 'abort':
                     print('Aborting new branch for %s' % local_branch_name)
                     sys.exit(1)
             except KeyboardInterrupt:
                 pass
+    else:
+        error = get_upload_readiness_error(local_branch_name)
+        if error:
+            print('Error: %s' % error, file=sys.stderr)
+            sys.exit(1)
 
     # Compute the set of bug refs from the commit message after confirmation.
     # If done before a conflicting cherry-pick status will potentially include
@@ -195,7 +269,7 @@ def confirm_and_upload(local_branch_name, args, bugs):
         cmd.append('-f')
     git_utils.git_cl_append_reviewers(cmd, args.reviewer, args.send_mail)
     if not args.no_upload:
-        subprocess.run(cmd)
+        subprocess.check_call(cmd)
     else:
         print('Not uploading, upload command was "%s"' % cmd)
 
@@ -212,7 +286,9 @@ def promote_dev(args):
 
     with utils.TempDir() as temp:
         print("Performing promote dev in %s" % temp)
-        subprocess.check_call(['git', 'clone', utils.REPO_SOURCE, temp])
+        subprocess.check_call(
+            ['git', 'clone',
+             utils.get_origin_remote_url(), temp])
         with utils.ChangedWorkingDirectory(temp):
             local_branch_name = 'promote-dev-%s' % branch
             subprocess.run(
@@ -262,13 +338,15 @@ def main():
         if not args.current_checkout:
             with utils.TempDir() as temp:
                 print("Performing cherry-picking in %s" % temp)
-                subprocess.check_call(['git', 'clone', utils.REPO_SOURCE, temp])
+                subprocess.check_call(
+                    ['git', 'clone',
+                     utils.get_origin_remote_url(), temp])
                 with utils.ChangedWorkingDirectory(temp):
                     run(args, branch)
         else:
             # Run in current directory.
             print("Performing cherry-picking in %s" % os.getcwd())
-            subprocess.check_output(['git', 'fetch', 'origin'])
+            subprocess.check_output(['git', 'fetch', args.remote])
             run(args, branch)
 
 

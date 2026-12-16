@@ -31,6 +31,7 @@ import com.android.tools.r8.utils.ProgramClassCollection;
 import com.android.tools.r8.utils.ProgramResourceProviderUtils;
 import com.android.tools.r8.utils.Reporter;
 import com.android.tools.r8.utils.StringDiagnostic;
+import com.android.tools.r8.utils.SystemPropertyUtils;
 import com.android.tools.r8.utils.internal.Box;
 import com.google.common.collect.ImmutableList;
 import com.google.common.collect.ImmutableSet;
@@ -480,6 +481,13 @@ public class TraceReferencesCommand {
     // IR building used for tracing native references needs a program consumer to derive output
     // format.
     options.programConsumer = DexIndexedConsumer.emptyConsumer();
+
+    // Compile-time (CLASS-retention) annotations are not observable at runtime and are dropped by
+    // D8; skip them so CF inputs match DEX inputs unless explicitly retained.
+    assert options.retainCompileTimeAnnotations;
+    options.retainCompileTimeAnnotations =
+        SystemPropertyUtils.parseSystemPropertyOrDefault(
+            "com.android.tools.r8.retainCompileTimeAnnotations", false);
 
     return options;
   }

@@ -58,6 +58,7 @@ public class AndroidApiLevel implements Ordered<AndroidApiLevel> {
   public static final AndroidApiLevel CINNAMON_BUN;
   public static final AndroidApiLevel CINNAMON_BUN_1;
   public static final AndroidApiLevel CINNAMON_BUN_2;
+  public static final AndroidApiLevel ANDROID_18;
   public static final AndroidApiLevel MAIN;
   // Used for API modeling of Android extension APIs.
   public static final AndroidApiLevel EXTENSION;
@@ -118,14 +119,16 @@ public class AndroidApiLevel implements Ordered<AndroidApiLevel> {
     builder.add(CINNAMON_BUN = new AndroidApiLevel(37, 0, "CINNAMON_BUN"));
     builder.add(CINNAMON_BUN_1 = new AndroidApiLevel(37, 1, "CINNAMON_BUN_1"));
     builder.add(CINNAMON_BUN_2 = new AndroidApiLevel(37, 2, "CINNAMON_BUN_2"));
-    builder.add(MAIN = new AndroidApiLevel(38, 0, "MAIN"));
+    builder.add(ANDROID_18 = new AndroidApiLevel(38, 0, "ANDROID_18"));
+    builder.add(MAIN = new AndroidApiLevel(39, 0, "MAIN"));
     builder.add(EXTENSION = new AndroidApiLevel(Integer.MAX_VALUE, 0, "EXTENSION"));
     valuesSorted = builder.build();
-    assert valuesSorted.size() == 42;
+    assert valuesSorted.size() == 43;
     assert checkValuesSorted();
 
-    LATEST = CINNAMON_BUN_2;
-    API_DATABASE_LEVEL = LATEST;
+    LATEST = ANDROID_18;
+    // TODO(b/597239301): Update API_DATABASE_LEVEL to LATEST once SDK 38 is finalized.
+    API_DATABASE_LEVEL = CINNAMON_BUN_2;
     UNKNOWN = MAIN;
     assert UNKNOWN.isGreaterThan(LATEST);
     assert EXTENSION.isGreaterThan(LATEST);
@@ -220,7 +223,8 @@ public class AndroidApiLevel implements Ordered<AndroidApiLevel> {
         assert InternalOptions.containerDexApiLevel().isEqualTo(AndroidApiLevel.BAKLAVA);
         return AndroidApiLevel.BAKLAVA;
       case V42:
-        assert AndroidApiLevel.MAIN.getMajor() == 38;
+        // TODO(b/556098237): Enable for API level 38 when const-string/20 is enabled in platform.
+        assert AndroidApiLevel.MAIN.getMajor() == 39;
         return AndroidApiLevel.MAIN;
       default:
         throw new Unreachable();

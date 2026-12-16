@@ -17,6 +17,7 @@ import com.android.tools.r8.graph.DexField;
 import com.android.tools.r8.graph.DexMethod;
 import com.android.tools.r8.graph.DexProgramClass;
 import com.android.tools.r8.graph.DexReference;
+import com.android.tools.r8.graph.DexString;
 import com.android.tools.r8.graph.DexType;
 import com.android.tools.r8.graph.ProgramMethod;
 import com.android.tools.r8.graph.lens.GraphLens;
@@ -90,13 +91,15 @@ public class VerticalClassMergerGraphLens extends ClassMergerGraphLens {
       Map<DexType, Map<DexMethod, DexMethod>> contextualSuperToImplementationInContexts,
       BidirectionalManyToOneRepresentativeMap<DexMethod, DexMethod> newMethodSignatures,
       BidirectionalOneToOneMap<DexMethod, DexMethod> extraNewMethodSignatures,
-      Set<DexMethod> staticizedMethods) {
+      Set<DexMethod> staticizedMethods,
+      Map<DexType, DexString> sourceFilesForMergedClasses) {
     super(
         appView,
         fieldMap,
         Collections.emptyMap(),
         mergedClasses.getBidirectionalMap(),
-        newMethodSignatures);
+        newMethodSignatures,
+        sourceFilesForMergedClasses);
     this.mergedClasses = mergedClasses;
     this.contextualSuperToImplementationInContexts = contextualSuperToImplementationInContexts;
     this.extraNewMethodSignatures = extraNewMethodSignatures;
@@ -189,19 +192,15 @@ public class VerticalClassMergerGraphLens extends ClassMergerGraphLens {
       DexMethod context,
       InvokeType type,
       OptionalBool isInterface,
-      GraphLens codeLens,
-      LookupMethodContinuation continuation) {
+      GraphLens codeLens) {
     if (this == codeLens) {
-      MethodLookupResult lookupResult =
-          MethodLookupResult.builder(this, codeLens)
-              .setReboundReference(reference)
-              .setReference(reference)
-              .setType(type)
-              .build();
-      return continuation.lookupMethod(lookupResult);
+      return MethodLookupResult.builder(this, codeLens)
+          .setReboundReference(reference)
+          .setReference(reference)
+          .setType(type)
+          .build();
     }
-    return super.internalLookupMethod(
-        reference, context, type, isInterface, codeLens, continuation);
+    return super.internalLookupMethod(reference, context, type, isInterface, codeLens);
   }
 
   @Override
@@ -437,6 +436,8 @@ public class VerticalClassMergerGraphLens extends ClassMergerGraphLens {
     private final Map<DexMethod, DexMethod> pendingStaticizedMethodUpdates =
         new IdentityHashMap<>();
 
+    private Map<DexType, DexString> sourceFilesForMergedClasses;
+
     static Builder createBuilderForFixup(VerticalClassMergerResult verticalClassMergerResult) {
       return verticalClassMergerResult.getLensBuilder();
     }
@@ -543,6 +544,8 @@ public class VerticalClassMergerGraphLens extends ClassMergerGraphLens {
         AppView<?> appView, VerticallyMergedClasses mergedClasses) {
       // Build new graph lens.
       assert !mergedClasses.isEmpty();
+      assert sourceFilesForMergedClasses == null
+          || sourceFilesForMergedClasses.keySet().stream().allMatch(mergedClasses::isMergeSource);
       return new VerticalClassMergerGraphLens(
           appView,
           mergedClasses,
@@ -550,7 +553,27 @@ public class VerticalClassMergerGraphLens extends ClassMergerGraphLens {
           contextualSuperToImplementationInContexts,
           newMethodSignatures,
           extraNewMethodSignatures,
-          staticizedMethods);
+          staticizedMethods,
+          sourceFilesForMergedClasses != null
+              ? sourceFilesForMergedClasses
+              : Collections.emptyMap());
+    }
+
+    /** Records the original SourceFile of a source class being merged away into a target class. */
+    public void recordSourceFileForMergedClass(DexProgramClass mergedClass) {
+      if (mergedClass.hasSourceFile()) {
+        recordSourceFileForMergedClass(mergedClass.getType(), mergedClass.getSourceFile());
+      }
+    }
+
+    private void recordSourceFileForMergedClass(DexType mergedClass, DexString sourceFile) {
+      assert mergedClass != null;
+      assert sourceFile != null;
+      if (sourceFilesForMergedClasses == null) {
+        sourceFilesForMergedClasses = new IdentityHashMap<>();
+      }
+      DexString existing = sourceFilesForMergedClasses.put(mergedClass, sourceFile);
+      assert existing == null || existing.isIdenticalTo(sourceFile);
     }
 
     public void recordMove(DexEncodedField from, DexEncodedField to) {
@@ -637,6 +660,14 @@ public class VerticalClassMergerGraphLens extends ClassMergerGraphLens {
               contextualSuperToImplementationInContexts
                   .computeIfAbsent(key, ignoreKey(IdentityHashMap::new))
                   .putAll(value));
+      if (builder.sourceFilesForMergedClasses != null
+          && !builder.sourceFilesForMergedClasses.isEmpty()) {
+        if (sourceFilesForMergedClasses == null) {
+          sourceFilesForMergedClasses =
+              new IdentityHashMap<>(builder.sourceFilesForMergedClasses.size());
+        }
+        builder.sourceFilesForMergedClasses.forEach(this::recordSourceFileForMergedClass);
+      }
     }
   }
 }
