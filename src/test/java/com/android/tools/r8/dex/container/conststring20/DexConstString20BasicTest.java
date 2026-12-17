@@ -3,7 +3,6 @@
 // BSD-style license that can be found in the LICENSE file.
 package com.android.tools.r8.dex.container.conststring20;
 
-import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertTrue;
 
 import com.android.tools.r8.TestParameters;
@@ -40,15 +39,10 @@ public class DexConstString20BasicTest extends DexConstString20TestBase {
 
   @Test
   public void testEnabled() throws Exception {
-    // TODO(b/556098237): Enable for API level 38 when const-string/20 is enabled in platform.
-    assertEquals(39, AndroidApiLevel.MAIN.getMajor());
     byte[] dex =
         build(
-            AndroidApiLevel.MAIN,
-            options -> {
-              options.testing.enableDexConstString20 = true;
-              options.testing.forceDexContainerFormat = true;
-            },
+            AndroidApiLevel.ANDROID_18,
+            options -> {},
             constString -> assertTrue(constString.isConstString20()));
 
     // Check dex version.
@@ -61,59 +55,11 @@ public class DexConstString20BasicTest extends DexConstString20TestBase {
   }
 
   @Test
-  public void testContainerFormatDisabled() throws Exception {
-    // TODO(b/556098237): Enable for API level 38 when const-string/20 is enabled in platform.
-    assertEquals(39, AndroidApiLevel.MAIN.getMajor());
-    byte[] dex =
-        build(
-            AndroidApiLevel.MAIN,
-            options -> {
-              options.testing.enableDexConstString20 = true;
-              options.testing.forceDexContainerFormat = false;
-            },
-            constString -> assertTrue(constString.isJumboString()));
-
-    // Check dex version.
-    validate(dex, DexVersion.V39);
-
-    // Check string index.
-    List<DexString> strings = parseStringPool(dex);
-    int zIndex = ListUtils.firstIndexMatching(strings, string -> string.isEqualTo("z"));
-    assertTrue(zIndex > Constants.U16BIT_MAX);
-  }
-
-  @Test
-  public void testConstString20Disabled() throws Exception {
-    // TODO(b/556098237): Enable for API level 38 when const-string/20 is enabled in platform.
-    assertEquals(39, AndroidApiLevel.MAIN.getMajor());
-
-    byte[] dex =
-        build(
-            AndroidApiLevel.MAIN,
-            options -> {
-              options.testing.enableDexConstString20 = false;
-              options.testing.forceDexContainerFormat = true;
-            },
-            constString -> assertTrue(constString.isJumboString()));
-
-    // Check dex version.
-    validate(dex, DexVersion.V41);
-
-    // Check string index.
-    List<DexString> strings = parseStringPool(dex);
-    int zIndex = ListUtils.firstIndexMatching(strings, string -> string.isEqualTo("z"));
-    assertTrue(zIndex > Constants.U16BIT_MAX);
-  }
-
-  @Test
   public void testUnsupportedMinApi() throws Exception {
     byte[] dex =
         build(
             AndroidApiLevel.CINNAMON_BUN,
-            options -> {
-              options.testing.enableDexConstString20 = true;
-              options.testing.forceDexContainerFormat = true;
-            },
+            options -> options.getTestingOptions().forceDexContainerFormat = true,
             constString -> assertTrue(constString.isJumboString()));
 
     // Check dex version.

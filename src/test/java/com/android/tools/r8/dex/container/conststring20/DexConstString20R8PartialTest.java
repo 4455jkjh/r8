@@ -3,14 +3,11 @@
 // BSD-style license that can be found in the LICENSE file.
 package com.android.tools.r8.dex.container.conststring20;
 
-import static com.android.tools.r8.DiagnosticsMatcher.diagnosticType;
-import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertTrue;
 
 import com.android.tools.r8.TestParameters;
 import com.android.tools.r8.TestParametersCollection;
 import com.android.tools.r8.dex.Constants;
-import com.android.tools.r8.errors.UnsupportedAndroidApiLevelDiagnostic;
 import com.android.tools.r8.graph.DexString;
 import com.android.tools.r8.utils.AndroidApiLevel;
 import com.android.tools.r8.utils.DexVersion;
@@ -34,15 +31,11 @@ public class DexConstString20R8PartialTest extends DexConstString20TestBase {
 
   @Parameters(name = "{0}")
   public static TestParametersCollection data() {
-    assertEquals(39, AndroidApiLevel.MAIN.getMajor());
     return getTestParameters().withDefaultDexRuntime().withPartialCompilation().build();
   }
 
   @Test
   public void test() throws Exception {
-    // TODO(b/556098237): Enable for API level 38 when const-string/20 is enabled in platform.
-    assertEquals(39, AndroidApiLevel.MAIN.getMajor());
-
     parameters.getPartialCompilationTestParameters().assumeIsSome();
     Path output =
         testForR8(parameters)
@@ -51,23 +44,10 @@ public class DexConstString20R8PartialTest extends DexConstString20TestBase {
             .addDontOptimize()
             .addDontShrink()
             .addProgramClassFileData(get32KClassesWith64KStrings())
-            .addR8PartialOptionsModification(
-                options -> {
-                  options.testing.enableDexConstString20 = true;
-                  options.testing.forceDexContainerFormat = true;
-                })
             .addKeepAttributeSourceFile()
-            .allowDiagnosticWarningMessages()
             .release()
-            .setMinApi(AndroidApiLevel.MAIN)
-            .compileWithExpectedDiagnostics(
-                diagnostics ->
-                    diagnostics
-                        .assertOnlyWarnings()
-                        .assertWarningsMatch(
-                            diagnosticType(UnsupportedAndroidApiLevelDiagnostic.class),
-                            diagnosticType(UnsupportedAndroidApiLevelDiagnostic.class),
-                            diagnosticType(UnsupportedAndroidApiLevelDiagnostic.class)))
+            .setMinApi(AndroidApiLevel.ANDROID_18)
+            .compile()
             .inspect(
                 inspector -> {
                   MethodSubject mainMethod = inspector.clazz(Main.class).mainMethod();

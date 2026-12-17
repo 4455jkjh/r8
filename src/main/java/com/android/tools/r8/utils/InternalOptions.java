@@ -2506,8 +2506,6 @@ public class InternalOptions implements GlobalKeepInfoConfiguration {
         System.getProperty("com.android.tools.r8.enableDexVersion35UpToApi30") != null;
     public boolean forceDexContainerFormat =
         System.getProperty("com.android.tools.r8.dexContainerExperiment") != null;
-    public boolean enableDexConstString20 =
-        System.getProperty("com.android.tools.r8.enableDexConstString20") != null;
 
     public boolean enableIntLongArithmeticRewriter = true;
 
@@ -3159,21 +3157,23 @@ public class InternalOptions implements GlobalKeepInfoConfiguration {
     return intermediate || hasMinApi(AndroidApiLevel.L);
   }
 
-  public static AndroidApiLevel containerDexApiLevel() {
+  public static AndroidApiLevel containerDexMinApiLevel() {
     return AndroidApiLevel.BAKLAVA;
+  }
+
+  public static AndroidApiLevel containerDexEnabledFromApiLevel() {
+    return AndroidApiLevel.ANDROID_18;
   }
 
   public boolean enableContainerDex() {
     assert isGeneratingDex();
-    return getTestingOptions().forceDexContainerFormat;
+    return isGeneratingDexIndexed()
+        && (hasMinApi(containerDexEnabledFromApiLevel())
+            || getTestingOptions().forceDexContainerFormat);
   }
 
   public boolean enableConstString20() {
-    // TODO(b/556098237): Enable for API level 38 when const-string/20 is enabled in platform.
-    assert AndroidApiLevel.MAIN.getMajor() == 39;
-    return enableContainerDex()
-        && hasMinApi(AndroidApiLevel.MAIN)
-        && getTestingOptions().enableDexConstString20;
+    return enableContainerDex() && hasMinApi(AndroidApiLevel.ANDROID_18);
   }
 
   public boolean canUseJavaLangVarHandleStoreStoreFence(DexDefinitionSupplier definitions) {

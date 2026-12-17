@@ -33,7 +33,7 @@ public class DexContainerFormatBasicTest extends DexContainerFormatTestBase {
   public static List<Object[]> data() {
     return buildParameters(
         getTestParameters().withNoneRuntime().withPartialCompilation().build(),
-        BooleanUtils.falseValues());
+        BooleanUtils.values());
   }
 
   private static Path inputA;
@@ -89,7 +89,7 @@ public class DexContainerFormatBasicTest extends DexContainerFormatTestBase {
                 diagnostics ->
                     checkContainerApiLevelWarning(diagnostics, parameters, useContainerDexApiLevel))
             .writeToZip();
-    validateSingleContainerDex(outputFromDexing);
+    validateSingleContainerDex(outputFromDexing, useContainerDexApiLevel);
 
     // Merge using D8.
     Path outputFromMerging =
@@ -100,7 +100,7 @@ public class DexContainerFormatBasicTest extends DexContainerFormatTestBase {
                 diagnostics ->
                     checkContainerApiLevelWarning(diagnostics, parameters, useContainerDexApiLevel))
             .writeToZip();
-    validateSingleContainerDex(outputFromMerging);
+    validateSingleContainerDex(outputFromMerging, useContainerDexApiLevel);
 
     // Identical DEX after re-merging.
     // TODO(b/414366630): Fix this.
@@ -124,7 +124,7 @@ public class DexContainerFormatBasicTest extends DexContainerFormatTestBase {
                 diagnostics ->
                     checkContainerApiLevelWarning(diagnostics, parameters, useContainerDexApiLevel))
             .writeToZip();
-    validateSingleContainerDex(outputA);
+    validateSingleContainerDex(outputA, useContainerDexApiLevel);
 
     Path outputB =
         testForD8(Backend.DEX, parameters)
@@ -134,7 +134,7 @@ public class DexContainerFormatBasicTest extends DexContainerFormatTestBase {
                 diagnostics ->
                     checkContainerApiLevelWarning(diagnostics, parameters, useContainerDexApiLevel))
             .writeToZip();
-    validateSingleContainerDex(outputB);
+    validateSingleContainerDex(outputB, useContainerDexApiLevel);
 
     Path outputBoth =
         testForD8(Backend.DEX, parameters)
@@ -144,7 +144,7 @@ public class DexContainerFormatBasicTest extends DexContainerFormatTestBase {
                 diagnostics ->
                     checkContainerApiLevelWarning(diagnostics, parameters, useContainerDexApiLevel))
             .writeToZip();
-    validateSingleContainerDex(outputBoth);
+    validateSingleContainerDex(outputBoth, useContainerDexApiLevel);
 
     // Merge using D8.
     Path outputMerged =
@@ -155,7 +155,7 @@ public class DexContainerFormatBasicTest extends DexContainerFormatTestBase {
                 diagnostics ->
                     checkContainerApiLevelWarning(diagnostics, parameters, useContainerDexApiLevel))
             .writeToZip();
-    validateSingleContainerDex(outputMerged);
+    validateSingleContainerDex(outputMerged, useContainerDexApiLevel);
 
     // TODO(b/414366630): Fix this.
     if (parameters.getPartialCompilationTestParameters().isSome()) {
@@ -179,6 +179,6 @@ public class DexContainerFormatBasicTest extends DexContainerFormatTestBase {
                 diagnostics ->
                     checkContainerApiLevelWarning(diagnostics, parameters, useContainerDexApiLevel))
             .writeToZip();
-    validateSingleContainerDex(output);
+    validateSingleContainerDex(output, useContainerDexApiLevel);
   }
 }

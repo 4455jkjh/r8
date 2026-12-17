@@ -79,8 +79,11 @@ public class ReadDexV040Test extends TestBase {
         if (apiLevel.isEqualTo(AndroidApiLevel.B) || apiLevel.isEqualTo(AndroidApiLevel.R)) {
           DexContainerFormatTestBase.validateDex(
               dex, 1, enableDexVersion35UpToApi30 ? DexVersion.V35 : DexVersion.V39);
+        } else if (apiLevel.isGreaterThanOrEqualTo(AndroidApiLevel.ANDROID_18)) {
+          // Container DEX is enabled by default from Android 18 (min API 38).
+          DexContainerFormatTestBase.validateDex(dex, 1, DexVersion.V42);
         } else if (apiLevel.isGreaterThanOrEqualTo(AndroidApiLevel.BAKLAVA)) {
-          // No API levels will currently set container DEX.
+          // API levels with compiler support for container DEX but where we don't emit by default.
           DexContainerFormatTestBase.validateDex(dex, 1, DexVersion.V39);
         } else {
           DexContainerFormatTestBase.validateDex(dex, 1, apiLevel.getDexVersion());

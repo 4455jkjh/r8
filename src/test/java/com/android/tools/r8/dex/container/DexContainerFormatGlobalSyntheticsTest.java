@@ -14,7 +14,6 @@ import com.android.tools.r8.TestParameters;
 import com.android.tools.r8.ToolHelper;
 import com.android.tools.r8.apimodel.ApiModelingTestHelper;
 import com.android.tools.r8.utils.AndroidApiLevel;
-import com.android.tools.r8.utils.DexVersion;
 import com.android.tools.r8.utils.InternalOptions;
 import com.android.tools.r8.utils.codeinspector.ClassSubject;
 import com.android.tools.r8.utils.internal.BooleanUtils;
@@ -39,12 +38,12 @@ public class DexContainerFormatGlobalSyntheticsTest extends DexContainerFormatTe
   public static List<Object[]> data() {
     return buildParameters(
         getTestParameters().withNoneRuntime().withPartialCompilation().build(),
-        BooleanUtils.falseValues());
+        BooleanUtils.values());
   }
 
   private void configure(TestCompilerBuilder<?, ?, ?, ?, ?> builder) {
     builder
-        .addLibraryFiles(ToolHelper.getAndroidJar(InternalOptions.containerDexApiLevel()))
+        .addLibraryFiles(ToolHelper.getAndroidJar(InternalOptions.containerDexMinApiLevel()))
         .addLibraryClasses(ExceptionNotPresent.class)
         .addProgramClasses(TestClass.class)
         .apply(b -> enableContainer(b, useContainerDexApiLevel))
@@ -66,8 +65,7 @@ public class DexContainerFormatGlobalSyntheticsTest extends DexContainerFormatTe
                   assertThat(globalSyntheticClass, isPresent());
                 })
             .writeToZip();
-    validateDex(
-        outputFromDexing, 1, DexVersion.getDexVersion(InternalOptions.containerDexApiLevel()));
+    validateDex(outputFromDexing, 1, expectedContainerDexVersion(useContainerDexApiLevel));
   }
 
   @Test
@@ -84,8 +82,7 @@ public class DexContainerFormatGlobalSyntheticsTest extends DexContainerFormatTe
                     checkContainerApiLevelWarning(diagnostics, parameters, useContainerDexApiLevel))
             .writeToZip();
     assertTrue(globals.isSingleGlobal());
-    validateDex(
-        outputFromDexing, 1, DexVersion.getDexVersion(InternalOptions.containerDexApiLevel()));
+    validateDex(outputFromDexing, 1, expectedContainerDexVersion(useContainerDexApiLevel));
   }
 
   @Test
@@ -99,8 +96,7 @@ public class DexContainerFormatGlobalSyntheticsTest extends DexContainerFormatTe
                 diagnostics ->
                     checkContainerApiLevelWarning(diagnostics, parameters, useContainerDexApiLevel))
             .writeToZip();
-    validateDex(
-        outputFromDexing, 1, DexVersion.getDexVersion(InternalOptions.containerDexApiLevel()));
+    validateDex(outputFromDexing, 1, expectedContainerDexVersion(useContainerDexApiLevel));
   }
 
   static class ExceptionNotPresent extends RuntimeException {}

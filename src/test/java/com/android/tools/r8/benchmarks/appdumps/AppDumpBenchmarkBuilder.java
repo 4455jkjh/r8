@@ -35,6 +35,7 @@ import com.android.tools.r8.keepanno.annotations.AnnotationPattern;
 import com.android.tools.r8.keepanno.annotations.KeepEdge;
 import com.android.tools.r8.keepanno.annotations.KeepItemKind;
 import com.android.tools.r8.keepanno.annotations.KeepTarget;
+import com.android.tools.r8.utils.AndroidApiLevel;
 import com.android.tools.r8.utils.internal.FileUtils;
 import com.android.tools.r8.utils.internal.StringUtils;
 import com.google.common.collect.ImmutableSet;
@@ -477,10 +478,13 @@ public class AppDumpBenchmarkBuilder {
                           })
                       .applyIf(
                           builder.enableContainerDex,
-                          b ->
-                              b.addOptionsModification(
-                                  options ->
-                                      options.getTestingOptions().forceDexContainerFormat = true))
+                          b -> {
+                            if (dumpProperties
+                                .getMinApi()
+                                .isLessThan(AndroidApiLevel.ANDROID_18.asUnchecked())) {
+                              b.setMinApi(AndroidApiLevel.ANDROID_18);
+                            }
+                          })
                       .apply(
                           r -> {
                             try {
@@ -574,10 +578,13 @@ public class AppDumpBenchmarkBuilder {
                           })
                       .applyIf(
                           builder.enableContainerDex,
-                          b ->
-                              b.addOptionsModification(
-                                  options ->
-                                      options.getTestingOptions().forceDexContainerFormat = true))
+                          b -> {
+                            if (dumpProperties
+                                .getMinApi()
+                                .isLessThan(AndroidApiLevel.ANDROID_18.asUnchecked())) {
+                              b.setMinApi(AndroidApiLevel.ANDROID_18);
+                            }
+                          })
                       .apply(
                           r ->
                               r.benchmarkCompile(results)
@@ -618,10 +625,13 @@ public class AppDumpBenchmarkBuilder {
                       .applyIf(builder.enableLibraryDesugaring, b -> addDesugaredLibrary(b, dump))
                       .applyIf(
                           builder.enableContainerDex,
-                          b ->
-                              b.addOptionsModification(
-                                  options ->
-                                      options.getTestingOptions().forceDexContainerFormat = true))
+                          b -> {
+                            if (dumpProperties
+                                .getMinApi()
+                                .isLessThan(AndroidApiLevel.ANDROID_18.asUnchecked())) {
+                              b.setMinApi(AndroidApiLevel.ANDROID_18);
+                            }
+                          })
                       .applyIf(
                           builder.pgMapInput != null,
                           b -> {

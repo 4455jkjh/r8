@@ -4,6 +4,7 @@
 package com.android.tools.r8.dex.container;
 
 import com.android.tools.r8.OutputMode;
+import com.android.tools.r8.TestDiagnosticMessages;
 import com.android.tools.r8.TestParameters;
 import com.android.tools.r8.ToolHelper;
 import com.android.tools.r8.utils.AndroidApiLevel;
@@ -28,8 +29,7 @@ public class DexContainerFormatDexFilePerClassFileTest extends DexContainerForma
 
   @Parameters(name = "{0}, useContainerDexApiLevel = {1}")
   public static List<Object[]> data() {
-    return buildParameters(
-        getTestParameters().withNoneRuntime().build(), BooleanUtils.falseValues());
+    return buildParameters(getTestParameters().withNoneRuntime().build(), BooleanUtils.values());
   }
 
   @Test
@@ -40,7 +40,7 @@ public class DexContainerFormatDexFilePerClassFileTest extends DexContainerForma
             .addProgramClasses(A.class, B.class)
             .apply(b -> enableContainer(b, useContainerDexApiLevel))
             .setOutputMode(OutputMode.DexFilePerClassFile)
-            .compile()
+            .compileWithExpectedDiagnostics(TestDiagnosticMessages::assertNoMessages)
             .writeToZip();
     validateDex(
         outputFromDexing,

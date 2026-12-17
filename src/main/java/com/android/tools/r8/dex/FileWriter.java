@@ -874,7 +874,8 @@ public class FileWriter {
     if (options.isDexVersion35UpToApi30Enabled()) {
       dexVersion = DexVersion.V35;
     } else if (DexVersion.getDexVersion(options.getMinApiLevel())
-        .isGreaterThanOrEqualTo(DexVersion.getDexVersion(InternalOptions.containerDexApiLevel()))) {
+        .isGreaterThanOrEqualTo(
+            DexVersion.getDexVersion(InternalOptions.containerDexMinApiLevel()))) {
       dexVersion = DexVersion.V39;
     } else {
       dexVersion = DexVersion.getDexVersion(options.getMinApiLevel());
