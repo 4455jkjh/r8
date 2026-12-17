@@ -61,6 +61,35 @@ def checkout_r8(temp, branch):
     return temp
 
 
+def find_public_main_commit(commithash, max_pages=5, page_size=200):
+    origin_rev_pattern = re.compile(
+        r'(?m)^GitOrigin-RevId:\s*([0-9a-f]{40})\s*$')
+    cursor = None
+    for _ in range(max_pages):
+        url = '%s/+log/refs/heads/main?format=JSON&n=%d' % (utils.REPO_SOURCE,
+                                                            page_size)
+        if cursor:
+            url += '&s=%s' % cursor
+        with urllib.request.urlopen(url) as response:
+            raw = response.read().decode('utf-8')
+        # Gitiles JSON responses start with an XSSI prefix line (")]}'").
+        payload = json.loads(raw.split('\n', 1)[1])
+        for commit in payload.get('log', []):
+            if commit.get('commit') == commithash:
+                return commithash
+            match = origin_rev_pattern.search(commit.get('message', ''))
+            if match and match.group(1) == commithash:
+                return commit['commit']
+        cursor = payload.get('next')
+        if not cursor:
+            break
+    print('Could not find exported public r8/r8 main commit for %s '
+          '(matching GitOrigin-RevId). Wait for Copybara export_main to '
+          'export this commit, or pick a main commit that modifies exported '
+          'files.' % commithash)
+    sys.exit(1)
+
+
 def prepare_release(args):
     if args.version:
         print("Cannot manually specify version when making a dev release.")
@@ -72,6 +101,10 @@ def prepare_release(args):
         with utils.TempDir() as temp:
             with utils.ChangedWorkingDirectory(checkout_r8(temp,
                                                            R8_DEV_BRANCH)):
+                full_commithash = git_utils.resolve_revision(commithash,
+                                                             checkout_dir=temp)
+                public_main_sha = find_public_main_commit(full_commithash)
+
                 # Compute the current and new version on the branch.
                 result = None
                 use_alpha = utils.check_basic_semver_version(
@@ -127,8 +160,12 @@ def prepare_release(args):
                             ['git', 'cherry-pick', '--no-edit', pre_commit])
 
                 # Merge the desired commit from main on to the branch.
-                subprocess.check_call(
-                    ['git', 'merge', '--no-ff', '--no-edit', commithash])
+                merge_message = ("Merge commit '%s' into dev-release\n\n"
+                                 "Copybara-Integrate-Review: %s" %
+                                 (commithash, public_main_sha))
+                subprocess.check_call([
+                    'git', 'merge', '--no-ff', '-m', merge_message, commithash
+                ])
 
                 # Rewrite the version, commit and validate.
                 sed(old_version, version, R8_VERSION_FILE)
