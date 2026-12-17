@@ -364,7 +364,6 @@ public class ProtoEnqueuerExtension
    *
    * <p>See also {@link #populateExtensionGraph}.
    */
-  @SuppressWarnings("ReferenceEquality")
   private void populateExtensionGraphWithExtensionFieldDefinition(StaticPut staticPut) {
     Value value = staticPut.value().getAliasedValue();
     if (value.isPhi()) {
@@ -386,11 +385,16 @@ public class ProtoEnqueuerExtension
       DexMethod invokedMethod = invoke.getInvokedMethod();
 
       TypeElement containerType, extensionType;
-      if (invokedMethod == references.generatedMessageLiteMethods.newRepeatedGeneratedExtension) {
+      if (invokedMethod.isIdenticalTo(
+              references.generatedMessageLiteMethods.newRepeatedGeneratedExtension)
+          || invokedMethod.isIdenticalTo(
+              references.generatedMessageLiteMethods.newRepeatedGeneratedExtensionCheckUtf8)) {
         containerType = invoke.arguments().get(0).getType();
         extensionType = invoke.arguments().get(1).getType();
-      } else if (invokedMethod
-          == references.generatedMessageLiteMethods.newSingularGeneratedExtension) {
+      } else if (invokedMethod.isIdenticalTo(
+              references.generatedMessageLiteMethods.newSingularGeneratedExtension)
+          || invokedMethod.isIdenticalTo(
+              references.generatedMessageLiteMethods.newSingularGeneratedExtensionCheckUtf8)) {
         containerType = invoke.arguments().get(0).getType();
         extensionType = invoke.arguments().get(2).getType();
       } else if (references.generatedExtensionMethods.isConstructor(invokedMethod)) {

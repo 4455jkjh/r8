@@ -313,7 +313,9 @@ public class ProtoReferences {
     public final DexMethod dynamicMethodBridgeMethodWithObject;
     public final DexMethod newMutableInstanceMethod;
     public final DexMethod newRepeatedGeneratedExtension;
+    public final DexMethod newRepeatedGeneratedExtensionCheckUtf8;
     public final DexMethod newSingularGeneratedExtension;
+    public final DexMethod newSingularGeneratedExtensionCheckUtf8;
 
     private GeneratedMessageLiteMethods(DexItemFactory dexItemFactory) {
       createBuilderMethod =
@@ -350,6 +352,20 @@ public class ProtoReferences {
                   dexItemFactory.booleanType,
                   dexItemFactory.classType),
               "newRepeatedGeneratedExtension");
+      newRepeatedGeneratedExtensionCheckUtf8 =
+          dexItemFactory.createMethod(
+              generatedMessageLiteType,
+              dexItemFactory.createProto(
+                  generatedExtensionType,
+                  messageLiteType,
+                  messageLiteType,
+                  enumLiteMapType,
+                  dexItemFactory.intType,
+                  wireFormatFieldType,
+                  dexItemFactory.booleanType,
+                  dexItemFactory.booleanType,
+                  dexItemFactory.classType),
+              "newRepeatedGeneratedExtension");
       newSingularGeneratedExtension =
           dexItemFactory.createMethod(
               generatedMessageLiteType,
@@ -363,6 +379,20 @@ public class ProtoReferences {
                   wireFormatFieldType,
                   dexItemFactory.classType),
               "newSingularGeneratedExtension");
+      newSingularGeneratedExtensionCheckUtf8 =
+          dexItemFactory.createMethod(
+              generatedMessageLiteType,
+              dexItemFactory.createProto(
+                  generatedExtensionType,
+                  messageLiteType,
+                  dexItemFactory.objectType,
+                  messageLiteType,
+                  enumLiteMapType,
+                  dexItemFactory.intType,
+                  wireFormatFieldType,
+                  dexItemFactory.booleanType,
+                  dexItemFactory.classType),
+              "newSingularGeneratedExtension");
     }
 
     public void forEachMethodReference(Consumer<DexMethod> consumer) {
@@ -370,7 +400,9 @@ public class ProtoReferences {
       consumer.accept(dynamicMethodBridgeMethod);
       consumer.accept(dynamicMethodBridgeMethodWithObject);
       consumer.accept(newRepeatedGeneratedExtension);
+      consumer.accept(newRepeatedGeneratedExtensionCheckUtf8);
       consumer.accept(newSingularGeneratedExtension);
+      consumer.accept(newSingularGeneratedExtensionCheckUtf8);
     }
   }
 
