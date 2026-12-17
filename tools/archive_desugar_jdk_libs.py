@@ -20,18 +20,19 @@
 
 import archive
 import argparse
+import create_maven_release
 import defines
 import git_utils
 import gradle
 import hashlib
 import jdk
-import luci_utils
 import os
 import shlex
 import shutil
 import subprocess
 import sys
 import utils
+import xml.etree.ElementTree as ET
 import zipfile
 
 VERSION_FILE_JDK8 = 'VERSION.txt'
@@ -76,6 +77,27 @@ MAVEN_RELEASE_ZIP = {
     'jdk11_nio': BASE_LIBRARY_NAME + '_jdk11_nio.zip'
 }
 
+MAVEN_GROUP_ID = 'com.android.tools'
+POM_NS = '{http://maven.apache.org/POM/4.0.0}'
+
+CONFIGURATION_MAP = {
+    'jdk11_minimal': (
+        'desugar_jdk_libs_configuration_minimal',
+        utils.DESUGAR_CONFIGURATION_JDK11_MINIMAL,
+        os.path.basename(utils.DESUGAR_CONFIGURATION_JDK11_MINIMAL_MAVEN_ZIP),
+    ),
+    'jdk11': (
+        'desugar_jdk_libs_configuration',
+        utils.DESUGAR_CONFIGURATION_JDK11,
+        os.path.basename(utils.DESUGAR_CONFIGURATION_JDK11_MAVEN_ZIP),
+    ),
+    'jdk11_nio': (
+        'desugar_jdk_libs_configuration_nio',
+        utils.DESUGAR_CONFIGURATION_JDK11_NIO,
+        os.path.basename(utils.DESUGAR_CONFIGURATION_JDK11_NIO_MAVEN_ZIP),
+    ),
+}
+
 DESUGAR_JDK_LIBS_HASH_FILE = os.path.join(defines.THIRD_PARTY, 'openjdk',
                                           'desugar_jdk_libs_11',
                                           'desugar_jdk_libs_hash')
@@ -90,16 +112,20 @@ def parse_options(argv):
         choices=['jdk8', 'jdk11_legacy', 'jdk11_minimal', 'jdk11', 'jdk11_nio'],
         default=[],
         action='append')
+    result.add_argument(
+        '--version',
+        metavar='<version>',
+        help='Expected version in VERSION*.txt for all requested variants.')
+    result.add_argument('--archive-dir',
+                        '--archive_dir',
+                        metavar='<output directory>',
+                        default=None,
+                        help='Directory to write archived files into.')
     result.add_argument('--dry-run',
                         '--dry_run',
-                        help='Running on bot, use third_party dependency.',
+                        help='Build only, no upload to Cloud Storage.',
                         default=False,
                         action='store_true')
-    result.add_argument('--dry-run-output',
-                        '--dry_run_output',
-                        help='Output directory for dry run.',
-                        type=str,
-                        action="store")
     result.add_argument('--github-account',
                         '--github_account',
                         help='GitHub account to clone from.',
@@ -129,22 +155,31 @@ def get_version(version_file_name):
         return version
 
 
-def upload(options, file_name, destination, is_main):
-    print('Uploading %s to %s' % (file_name, destination))
+def archive_file(src_file,
+                 storage_path,
+                 dst_file,
+                 options,
+                 include_in_archive_dir=True,
+                 upload_to_gcs=True):
+    is_main = False
+    if options.archive_dir and include_in_archive_dir:
+        local_dst = os.path.join(
+            options.archive_dir,
+            archive.get_storage_path(storage_path, is_main), dst_file)
+        os.makedirs(os.path.dirname(local_dst), exist_ok=True)
+        shutil.copyfile(src_file, local_dst)
+        print('Archived %s to %s' % (src_file, local_dst))
+    if not upload_to_gcs:
+        return
+    destination = archive.get_upload_destination(storage_path, dst_file,
+                                                 is_main)
     if options.dry_run:
-        if options.dry_run_output:
-            dry_run_destination = \
-                os.path.join(options.dry_run_output, '/'.join(destination.split('/')[-3:]))
-            print('Dry run, not actually uploading to ' + destination +
-                  '. Copying to ' + dry_run_destination)
-            os.makedirs(os.path.dirname(dry_run_destination), exist_ok=True)
-            shutil.copyfile(file_name, dry_run_destination)
-        else:
-            print('Dry run, not actually uploading')
+        print('Dry run, not uploading %s to %s' % (src_file, destination))
     else:
-        utils.upload_file_to_cloud_storage(file_name, destination)
+        print('Uploading %s to %s' % (src_file, destination))
+        utils.upload_file_to_cloud_storage(src_file, destination)
         print('File available at: %s' %
-              destination.replace('gs://', utils.CLOUD_STORAGE_URL + '/', 1))
+              archive.get_url(storage_path, dst_file, is_main))
 
 
 def clone_desugared_library(github_account, checkout_dir,
@@ -276,8 +311,8 @@ def undesugar(variant, maven_zip, version, undesugared_maven_zip):
             '--args=%s' % shlex.join([desugar_jdk_libs_jar, undesugared_jar]),
             '-Pno_internal',
         ])
-        # Copy the undesugared jar into place and update the checksums.
-        shutil.copyfile(undesugared_jar, desugar_jdk_libs_jar)
+        # Move the undesugared jar into place (avoid packing it at zip root).
+        shutil.move(undesugared_jar, desugar_jdk_libs_jar)
         write_md5_for(desugar_jdk_libs_jar)
         write_sha1_for(desugar_jdk_libs_jar)
         shutil.make_archive(undesugared_maven_zip, 'zip', tmp)
@@ -293,81 +328,123 @@ def must_be_existing_directory(path):
         raise Exception(path + ' does not exist or is not a directory')
 
 
-def build_and_upload(options, variant):
-    desugar_jdk_libs_hash = ''
-    with open(DESUGAR_JDK_LIBS_HASH_FILE, 'r') as input_hash:
-        desugar_jdk_libs_hash = input_hash.readline().strip()
+def verify_maven_zip(zip_path, artifact_id, version, expected_dependency=None):
+    artifact_prefix = 'com/android/tools/%s/' % artifact_id
+    jar_entry = '%s%s/%s-%s.jar' % (artifact_prefix, version, artifact_id,
+                                    version)
+    pom_entry = '%s%s/%s-%s.pom' % (artifact_prefix, version, artifact_id,
+                                    version)
+    with zipfile.ZipFile(zip_path, 'r') as zip_ref:
+        names = set(zip_ref.namelist())
+        found_versions = {
+            name[len(artifact_prefix):].split('/', 1)[0]
+            for name in names
+            if name.startswith(artifact_prefix) and name != artifact_prefix
+        }
+        if found_versions != {version}:
+            raise Exception(
+                '%s contains versions %s, expected [%r]' %
+                (os.path.basename(zip_path), sorted(found_versions), version))
+        for required in (jar_entry, pom_entry):
+            if required not in names:
+                raise Exception('%s is missing %s' %
+                                (os.path.basename(zip_path), required))
+        pom_root = ET.fromstring(zip_ref.read(pom_entry).strip())
+
+    coords = (pom_root.findtext(POM_NS + 'groupId'),
+              pom_root.findtext(POM_NS + 'artifactId'),
+              pom_root.findtext(POM_NS + 'version'))
+    expected_coords = (MAVEN_GROUP_ID, artifact_id, version)
+    if coords != expected_coords:
+        raise Exception('%s POM has coordinates %s, expected %s' %
+                        (os.path.basename(zip_path), coords, expected_coords))
+    if expected_dependency is not None:
+        dep_artifact, dep_version = expected_dependency
+        deps = {(dep.findtext(POM_NS + 'groupId'),
+                 dep.findtext(POM_NS + 'artifactId'),
+                 dep.findtext(POM_NS + 'version'))
+                for dep in pom_root.findall(POM_NS + 'dependencies/' + POM_NS +
+                                            'dependency')}
+        expected = (MAVEN_GROUP_ID, dep_artifact, dep_version)
+        if expected not in deps:
+            raise Exception(
+                '%s POM dependencies %s missing expected %s' %
+                (os.path.basename(zip_path), sorted(deps), expected))
+
+
+def check_configuration_versions(options):
     if options.build_only:
-        with utils.TempDir() as checkout_dir:
-            clone_desugared_library(options.github_account, checkout_dir,
-                                    desugar_jdk_libs_hash)
-            version = get_version(
-                os.path.join(checkout_dir, VERSION_MAP[variant]))
-            (library_jar,
-             maven_zip) = build_desugared_library(checkout_dir, variant,
-                                                  version)
-            shutil.copyfile(
-                library_jar,
-                os.path.join(options.build_only, os.path.basename(library_jar)))
-            shutil.copyfile(
-                maven_zip,
-                os.path.join(options.build_only, os.path.basename(maven_zip)))
-            return
+        return {}
+    config_versions = {}
+    with utils.ChangedWorkingDirectory(utils.REPO_ROOT):
+        for v in options.variant:
+            if v not in CONFIGURATION_MAP:
+                continue
+            expected_name, config_json, _ = CONFIGURATION_MAP[v]
+            (name, version) = utils.desugar_configuration_name_and_version(
+                config_json, False)
+            if name != expected_name:
+                raise Exception('Configuration %s has name %s, expected %s' %
+                                (config_json, name, expected_name))
+            if options.version and version != options.version:
+                raise Exception('Configuration %s has version %s, expected %s' %
+                                (config_json, version, options.version))
+            config_versions[v] = version
+    return config_versions
 
-    # Only handling versioned desugar_jdk_libs.
-    is_main = False
 
-    with utils.TempDir() as checkout_dir:
-        clone_desugared_library(options.github_account, checkout_dir,
-                                desugar_jdk_libs_hash)
-        version = get_version(os.path.join(checkout_dir, VERSION_MAP[variant]))
+def check_versions_and_destinations(options, checkout_dir, config_versions):
+    versions = {
+        v: get_version(os.path.join(checkout_dir, VERSION_MAP[v]))
+        for v in options.variant
+    }
+    if options.version:
+        mismatched = {
+            v: ver for v, ver in versions.items() if ver != options.version
+        }
+        if mismatched:
+            raise Exception('Version mismatch for expected %s: %s' %
+                            (options.version, mismatched))
+    config_mismatched = {
+        v: (versions[v], config_versions[v])
+        for v in config_versions
+        if versions[v] != config_versions[v]
+    }
+    if config_mismatched:
+        raise Exception('Library/configuration version mismatch: %s' %
+                        config_mismatched)
+    if not options.build_only and not options.dry_run:
+        for v in options.variant:
+            version = versions[v]
+            for storage_path in (LIBRARY_NAME_MAP[v] + '/' + version,
+                                 utils.get_maven_path(LIBRARY_NAME_MAP[v],
+                                                      version)):
+                destination = archive.get_version_destination(
+                    'gs://', storage_path, False)
+                if utils.cloud_storage_exists(destination):
+                    raise Exception(
+                        'Target archive directory %s already exists' %
+                        destination)
+    return versions
 
-        destination = archive.get_version_destination(
-            'gs://', LIBRARY_NAME_MAP[variant] + '/' + version, is_main)
-        if utils.cloud_storage_exists(destination) and not options.dry_run:
-            raise Exception('Target archive directory %s already exists' %
-                            destination)
 
-        (library_jar,
-         maven_zip) = build_desugared_library(checkout_dir, variant, version)
-
-        storage_path = LIBRARY_NAME_MAP[variant] + '/' + version
-        # Upload the jar file with the library.
-        destination = archive.get_upload_destination(
-            storage_path, LIBRARY_NAME_MAP[variant] + '.jar', is_main)
-        upload(options, library_jar, destination, is_main)
-
-        # Upload the maven zip file with the library.
-        destination = archive.get_upload_destination(storage_path,
-                                                     MAVEN_RELEASE_ZIP[variant],
-                                                     is_main)
-        upload(options, maven_zip, destination, is_main)
-
-        # Copy the maven zip file with the library to bot cwd for upload to ResultDB.
-        shutil.copyfile(maven_zip, MAVEN_RELEASE_ZIP[variant])
-
-        # Upload the jar file for accessing GCS as a maven repro.
-        maven_destination = archive.get_upload_destination(
-            utils.get_maven_path(LIBRARY_NAME_MAP[variant], version),
-            '%s-%s.jar' % (LIBRARY_NAME_MAP[variant], version), is_main)
-        if options.dry_run:
-            print('Dry run, not actually creating maven repo')
-        else:
-            utils.upload_file_to_cloud_storage(library_jar, maven_destination)
-            print('Maven repo root available at: %s' %
-                  archive.get_maven_url(is_main))
-
-        # Upload the LUCI invocation_id to reference ResultDB archived artifacts.
-        luci_invocation_id = luci_utils.get_luci_invocation_id(
-            force_invocation_id='invocations/fake-87654321' if options.
-            dry_run else None)
-        luci_invocation_id_file = os.path.join('luci_invocation_id')
-        with open(luci_invocation_id_file, 'w') as luci_invocation_id_writer:
-            luci_invocation_id_writer.write(luci_invocation_id + '\n')
-        destination = archive.get_upload_destination(storage_path,
-                                                     'luci_invocation_id',
-                                                     is_main)
-        upload(options, luci_invocation_id_file, destination, is_main)
+def build_configuration_zips(variants, versions, stage_dir):
+    config_variants = [v for v in variants if v in CONFIGURATION_MAP]
+    if not config_variants:
+        return {}
+    gradle.run_gradle([utils.GRADLE_TASK_DOWNLOAD_DEPS, '-Pno_internal'])
+    gradle.run_gradle([utils.GRADLE_TASK_R8, '-Pno_internal'])
+    config_zips = {}
+    with utils.ChangedWorkingDirectory(utils.REPO_ROOT):
+        for v in config_variants:
+            config_name, config_json, config_zip_name = CONFIGURATION_MAP[v]
+            out_zip = os.path.join(stage_dir, config_zip_name)
+            create_maven_release.generate_desugar_configuration_maven_zip(
+                out_zip, config_json, utils.DESUGAR_IMPLEMENTATION_JDK11,
+                utils.LIBRARY_DESUGAR_CONVERSIONS_ZIP)
+            verify_maven_zip(out_zip, config_name, versions[v])
+            config_zips[v] = out_zip
+    return config_zips
 
 
 def main(argv):
@@ -377,12 +454,12 @@ def main(argv):
     if not utils.is_bot() and not (options.dry_run or options.build_only):
         raise Exception('You are not a bot, don\'t archive builds. ' +
                         'Use --dry-run or --build-only to test locally')
-    if options.dry_run_output:
-        must_be_existing_directory(options.dry_run_output)
     if options.build_only:
         must_be_existing_directory(options.build_only)
     if utils.is_bot():
         archive.set_r_limit_to_max()
+
+    config_versions = check_configuration_versions(options)
 
     # Make sure bazel is extracted in third_party.
     utils.ensure_google_download(utils.BAZEL_DIR)
@@ -390,8 +467,70 @@ def main(argv):
     gradle.ensure_deps()
     utils.ensure_google_download(utils.DESUGAR_JDK_LIBS_11_DIR)
 
-    for v in options.variant:
-        build_and_upload(options, v)
+    with open(DESUGAR_JDK_LIBS_HASH_FILE, 'r') as input_hash:
+        desugar_jdk_libs_hash = input_hash.readline().strip()
+    with utils.TempDir() as checkout_dir, utils.TempDir() as stage_dir:
+        clone_desugared_library(options.github_account, checkout_dir,
+                                desugar_jdk_libs_hash)
+        versions = check_versions_and_destinations(options, checkout_dir,
+                                                   config_versions)
+        if options.build_only:
+            for v in options.variant:
+                (library_jar,
+                 maven_zip) = build_desugared_library(checkout_dir, v,
+                                                      versions[v])
+                shutil.copyfile(
+                    library_jar,
+                    os.path.join(options.build_only,
+                                 os.path.basename(library_jar)))
+                shutil.copyfile(
+                    maven_zip,
+                    os.path.join(options.build_only,
+                                 os.path.basename(maven_zip)))
+            return
+
+        # Build and verify all artifacts before uploading anything to GCS.
+        staged_libraries = {}
+        for v in options.variant:
+            version = versions[v]
+            (library_jar,
+             maven_zip) = build_desugared_library(checkout_dir, v, version)
+            lib_name = LIBRARY_NAME_MAP[v]
+            staged_jar = os.path.join(stage_dir, lib_name + '.jar')
+            staged_zip = os.path.join(stage_dir, MAVEN_RELEASE_ZIP[v])
+            shutil.copyfile(library_jar, staged_jar)
+            shutil.copyfile(maven_zip, staged_zip)
+            expected_dep = (CONFIGURATION_MAP[v][0],
+                            version) if v in CONFIGURATION_MAP else None
+            verify_maven_zip(staged_zip,
+                             lib_name,
+                             version,
+                             expected_dependency=expected_dep)
+            staged_libraries[v] = (staged_jar, staged_zip)
+
+        staged_configs = build_configuration_zips(options.variant, versions,
+                                                  stage_dir)
+
+        for v in options.variant:
+            version = versions[v]
+            lib_name = LIBRARY_NAME_MAP[v]
+            staged_jar, staged_zip = staged_libraries[v]
+            storage_path = lib_name + '/' + version
+            archive_file(staged_jar, storage_path, lib_name + '.jar', options)
+            archive_file(staged_zip, storage_path, MAVEN_RELEASE_ZIP[v],
+                         options)
+            archive_file(staged_jar,
+                         utils.get_maven_path(lib_name, version),
+                         '%s-%s.jar' % (lib_name, version),
+                         options,
+                         include_in_archive_dir=False)
+            if v in staged_configs:
+                config_name, _, config_zip_name = CONFIGURATION_MAP[v]
+                archive_file(staged_configs[v],
+                             config_name + '/' + version,
+                             config_zip_name,
+                             options,
+                             upload_to_gcs=False)
 
 
 if __name__ == '__main__':

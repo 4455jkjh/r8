@@ -6,7 +6,6 @@
 # Convenience script for triggering bots on specific commits.
 
 import argparse
-import git_utils
 import os
 import re
 import subprocess
@@ -20,7 +19,6 @@ LUCI_SCHEDULE = os.path.join(utils.REPO_ROOT, 'infra', 'config', 'global',
 #   triggers: "BUILDER_NAME"
 TRIGGERS_RE = r'^  triggers: "(\w.*)"'
 
-DESUGAR_JDK11_BOT = 'lib_desugar-archive-jdk11'
 SMALI_BOT = 'smali'
 
 
@@ -36,10 +34,6 @@ def parse_options():
                         'the full url, e.g., '
                         'https://r8-review.googlesource.com/c/r8/+/37420/1, '
                         'or the CL and patch number, e.g., 37420/1')
-    result.add_argument('--desugar-jdk11',
-                        help='Run the jdk11 library desugar and archiving bot.',
-                        default=False,
-                        action='store_true')
     result.add_argument('--smali',
                         metavar='<version>',
                         help='Build smali version <version>.')
@@ -74,7 +68,6 @@ def get_builders():
                 else:
                     assert 'release' not in builder, builder
                     main_builders.append(builder)
-    print('Desugar jdk11 builder:\n  ' + DESUGAR_JDK11_BOT)
     print('Smali builder:\n  ' + SMALI_BOT)
     print('Main builders:\n  ' + '\n  '.join(main_builders))
     print('Release builders:\n  ' + '\n  '.join(release_builders))
@@ -132,18 +125,13 @@ def trigger_cl(builders, cl_url):
 
 def main():
     (options, args) = parse_options()
-    desugar = options.desugar_jdk11
-    requires_commit = not options.cl and not desugar and not options.smali
+    requires_commit = not options.cl and not options.smali
     if len(args) != 1 and requires_commit:
         print('Takes exactly one argument, the commit to run')
         return 1
 
     if options.cl and options.release:
         print('You can\'t run cls on the release bots')
-        return 1
-
-    if options.cl and desugar:
-        print('You can\'t run cls on the desugar bot')
         return 1
 
     if options.cl and options.smali:
@@ -165,10 +153,6 @@ def main():
         builder = options.builder
         assert builder in main_builders or builder in release_builders
         builders = [options.builder]
-    if desugar:
-        assert options.desugar_jdk11
-        builders = [DESUGAR_JDK11_BOT]
-        commit = git_utils.get_head_revision(utils.REPO_ROOT, use_main=True)
     if options.cl:
         trigger_cl(builders, options.cl)
         return 0
