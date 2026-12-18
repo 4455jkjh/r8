@@ -2,11 +2,67 @@
 // for details. All rights reserved. Use of this source code is governed by a
 // BSD-style license that can be found in the LICENSE file.
 
+import org.gradle.api.GradleException
+
 rootProject.name = "d8-r8"
 
-// third_party/dependencies and third_party/dependencies_plugin
-// is downloaded and populated by running 'tools/gradle.py'.
+// third_party/gradle, third_party/dependencies, third_party/dependencies_plugin, and the bootstrap
+// JDKs are downloaded and populated by running 'tools/gradle.py'.
 pluginManagement {
+  // Verify that Python-managed bootstrap dependencies (see tools/gradle.py ensure_deps() and
+  // tools/jdk.py ALL_JDKS) match their checked-in .tar.gz.sha1 files before resolving plugins,
+  // included builds, or dependencies. Direct Gradle invocations (e.g. from IntelliJ) bypass
+  // tools/gradle.py and would otherwise fail with cryptic resolution or configuration-cache errors.
+  val osName = providers.systemProperty("os.name").orElse("").get().lowercase()
+  val jdkOsDir =
+    when {
+      "linux" in osName -> "linux"
+      "mac" in osName || "darwin" in osName -> "osx"
+      "win" in osName -> "windows"
+      else -> null
+    }
+  val bootstrapDeps = buildList {
+    add("third_party/gradle")
+    add("third_party/dependencies")
+    add("third_party/dependencies_plugin")
+    if (jdkOsDir != null) {
+      // Keep in sync with ALL_JDKS in tools/jdk.py.
+      for (jdk in listOf("openjdk-9.0.4", "jdk-11", "jdk-17", "jdk-21", "jdk-25")) {
+        add("third_party/openjdk/$jdk/$jdkOsDir")
+      }
+    }
+  }
+  val staleDeps = mutableListOf<String>()
+  for (depPath in bootstrapDeps) {
+    val sha1Path = "$depPath.tar.gz.sha1"
+    val sha1Text =
+      providers.fileContents(layout.settingsDirectory.file(sha1Path)).asText.orNull?.trim()
+        ?: continue
+    if (sha1Text.isEmpty()) {
+      throw GradleException("Empty sha1 file: $sha1Path")
+    }
+    val successPath = "$depPath.success"
+    val successText =
+      providers.fileContents(layout.settingsDirectory.file(successPath)).asText.orNull?.trim()
+    val outputDir = layout.settingsDirectory.dir(depPath).asFile
+    when {
+      successText == null -> staleDeps.add("  - $depPath (missing $successPath)")
+      successText.isEmpty() -> staleDeps.add("  - $depPath (empty $successPath)")
+      successText != sha1Text ->
+        staleDeps.add("  - $depPath (found $successText, expected $sha1Text)")
+      !outputDir.isDirectory -> staleDeps.add("  - $depPath (directory missing)")
+    }
+  }
+  if (staleDeps.isNotEmpty()) {
+    throw GradleException(
+      buildString {
+        appendLine("Bootstrap third_party dependencies are missing or out of date:")
+        staleDeps.forEach { appendLine(it) }
+        append("Run 'tools/gradle.py' (e.g. 'tools/gradle.py help') to update them.")
+      }
+    )
+  }
+
   repositories {
     maven { url = uri("third_party/dependencies") }
     maven { url = uri("third_party/dependencies_plugin") }

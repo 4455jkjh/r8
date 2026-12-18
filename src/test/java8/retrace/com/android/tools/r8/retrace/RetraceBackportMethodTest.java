@@ -14,6 +14,7 @@ import com.android.tools.r8.TestParameters;
 import com.android.tools.r8.TestParametersCollection;
 import com.android.tools.r8.TestRunResult;
 import com.android.tools.r8.TestRuntime.CfVm;
+import com.android.tools.r8.ToolHelper.DexVm.Version;
 import com.android.tools.r8.naming.retrace.StackTrace;
 import com.android.tools.r8.naming.retrace.StackTrace.StackTraceLine;
 import com.android.tools.r8.references.ClassReference;
@@ -180,28 +181,76 @@ public class RetraceBackportMethodTest extends TestBase {
       boolean doNotCheckLines,
       SyntheticItemsTestUtils syntheticItems)
       throws Exception {
-    runResult.applyIfCfRuntime(
-        vm -> vm != CfVm.JDK8,
-        r ->
-            r.inspectStackTrace(
-                stackTrace ->
-                    checkExpectedStackTrace(
-                        stackTrace,
-                        includeMathFrame,
-                        includeExternalSyntheticFrame,
-                        includeJvmModuleIfSupported,
-                        doNotCheckLines,
-                        syntheticItems)),
-        r ->
-            r.inspectStackTrace(
-                stackTrace ->
-                    checkExpectedStackTrace(
-                        stackTrace,
-                        includeMathFrame,
-                        includeExternalSyntheticFrame,
-                        false,
-                        doNotCheckLines,
-                        syntheticItems)));
+    if (parameters.isCfRuntime()) {
+      runResult.applyIfCfRuntime(
+          vm -> vm != CfVm.JDK8,
+          r ->
+              r.inspectStackTrace(
+                  stackTrace ->
+                      checkExpectedStackTrace(
+                          stackTrace,
+                          includeMathFrame,
+                          includeExternalSyntheticFrame,
+                          includeJvmModuleIfSupported,
+                          doNotCheckLines,
+                          syntheticItems,
+                          false,
+                          false)),
+          r ->
+              r.inspectStackTrace(
+                  stackTrace ->
+                      checkExpectedStackTrace(
+                          stackTrace,
+                          includeMathFrame,
+                          includeExternalSyntheticFrame,
+                          false,
+                          doNotCheckLines,
+                          syntheticItems,
+                          false,
+                          false)));
+    } else {
+      runResult.applyIfDexRuntime(
+          vm -> vm.isOlderThan(Version.V8_1_0),
+          r ->
+              r.inspectStackTrace(
+                  stackTrace ->
+                      checkExpectedStackTrace(
+                          stackTrace,
+                          includeMathFrame,
+                          includeExternalSyntheticFrame,
+                          false,
+                          doNotCheckLines,
+                          syntheticItems,
+                          false,
+                          false)),
+          r ->
+              r.applyIfDexRuntime(
+                  vm -> vm.isOlderThan(Version.V17_0_0),
+                  r2 ->
+                      r2.inspectStackTrace(
+                          stackTrace ->
+                              checkExpectedStackTrace(
+                                  stackTrace,
+                                  includeMathFrame,
+                                  includeExternalSyntheticFrame,
+                                  false,
+                                  doNotCheckLines,
+                                  syntheticItems,
+                                  true,
+                                  true)),
+                  r2 ->
+                      r2.inspectStackTrace(
+                          stackTrace ->
+                              checkExpectedStackTrace(
+                                  stackTrace,
+                                  includeMathFrame,
+                                  includeExternalSyntheticFrame,
+                                  false,
+                                  doNotCheckLines,
+                                  syntheticItems,
+                                  false,
+                                  true))));
+    }
   }
 
   private void checkExpectedStackTrace(
@@ -210,7 +259,9 @@ public class RetraceBackportMethodTest extends TestBase {
       boolean includeExternalSyntheticFrame,
       boolean includeJvmModule,
       boolean doNotCheckLines,
-      SyntheticItemsTestUtils syntheticItems) {
+      SyntheticItemsTestUtils syntheticItems,
+      boolean hasNullFileNameOnEmptyDebugInfo,
+      boolean hasLineNumberOnEmptyDebugInfo) {
     StackTrace.Builder builder = StackTrace.builder();
     if (includeMathFrame) {
       assertFalse(includeExternalSyntheticFrame);
@@ -228,10 +279,13 @@ public class RetraceBackportMethodTest extends TestBase {
       assertFalse(includeMathFrame);
       builder.add(
           StackTraceLine.builder()
-              .setFileName(SyntheticItemsTestUtils.syntheticFileNameD8())
+              .setFileName(
+                  hasNullFileNameOnEmptyDebugInfo
+                      ? "Unknown Source"
+                      : SyntheticItemsTestUtils.syntheticFileNameD8())
               .setClassName(syntheticItems.syntheticBackportClass(CLASS_A, 0).getTypeName())
               .setMethodName(SyntheticItemsTestUtils.syntheticMethodName())
-              .setLineNumber(parameters.isCfRuntime() ? -1 : 0)
+              .setLineNumber(hasLineNumberOnEmptyDebugInfo ? 0 : -1)
               .build());
     }
     String fileName = CLASS.getSimpleName() + ".java";

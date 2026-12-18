@@ -42,9 +42,9 @@ To reproduce that AOSP state, use the following commands:
   <continue with repo sync as above>
 
 
-art-main (currently from 2026/11/16)
+art-main (currently from 2026/12/16)
 ------------------------------------
-Build from main, build spec included. Art at 6c8bf7fa881a45546990676be545ff03f3b345c7.
+Build from main, build spec included. Art at 4189add2d2f5666b212daf60b6624f15132b01ac.
 
 repo sync -cq -j24
 source build/envsetup.sh
@@ -60,8 +60,8 @@ by the script for running Art.
   cd <r8 checkout>
   scripts/update-host-art.sh \
      --android-checkout <checkout> \
-     --art-dir host/art-main
-     --android-product akita
+     --art-dir host/art-main \
+     --android-product vsoc_x86_64
 
   (cd tools/linux/host; upload_to_google_storage.py -a --bucket r8-deps art-main)
 

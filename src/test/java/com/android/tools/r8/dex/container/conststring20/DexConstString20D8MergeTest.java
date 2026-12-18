@@ -41,9 +41,6 @@ public class DexConstString20D8MergeTest extends DexConstString20TestBase {
 
   @Test
   public void testConstString20ToConstString16() throws Exception {
-    // TODO(b/556098237): Enable for API level 38 when const-string/20 is enabled in platform.
-    assertEquals(39, AndroidApiLevel.MAIN.getMajor());
-
     byte[] dex = buildConstString20();
     validate(dex, DexVersion.V42);
 
@@ -59,13 +56,8 @@ public class DexConstString20D8MergeTest extends DexConstString20TestBase {
     Path mergeOutput =
         testForD8()
             .addProgramDexFileData(dex)
-            .addOptionsModification(
-                options -> {
-                  options.getTestingOptions().enableDexConstString20 = true;
-                  options.getTestingOptions().forceDexContainerFormat = true;
-                })
             .release()
-            .setMinApi(AndroidApiLevel.MAIN)
+            .setMinApi(AndroidApiLevel.ANDROID_18)
             .compile()
             .inspect(
                 inspector -> {
@@ -93,9 +85,6 @@ public class DexConstString20D8MergeTest extends DexConstString20TestBase {
 
   @Test
   public void testConstString20ToConstStringJumbo() throws Exception {
-    // TODO(b/556098237): Enable for API level 38 when const-string/20 is enabled in platform.
-    assertEquals(39, AndroidApiLevel.MAIN.getMajor());
-
     byte[] dex = buildConstString20();
     validate(dex, DexVersion.V42);
 
@@ -112,13 +101,11 @@ public class DexConstString20D8MergeTest extends DexConstString20TestBase {
             .addProgramDexFileData(dex)
             .addOptionsModification(
                 options -> {
-                  options.getTestingOptions().enableDexConstString20 = true;
-                  options.getTestingOptions().forceDexContainerFormat = true;
                   options.getTestingOptions().collectIndexedItemsCallback =
                       DexConstString20D8MergeTest::fillStringPoolJumbo;
                 })
             .release()
-            .setMinApi(AndroidApiLevel.MAIN)
+            .setMinApi(AndroidApiLevel.ANDROID_18)
             .compile()
             .inspect(
                 inspector -> {
@@ -146,13 +133,11 @@ public class DexConstString20D8MergeTest extends DexConstString20TestBase {
             .addInnerClasses(getClass())
             .addOptionsModification(
                 options -> {
-                  options.getTestingOptions().enableDexConstString20 = true;
-                  options.getTestingOptions().forceDexContainerFormat = true;
                   options.getTestingOptions().collectIndexedItemsCallback =
                       DexConstString20D8MergeTest::fillStringPool64K;
                 })
             .release()
-            .setMinApi(AndroidApiLevel.MAIN)
+            .setMinApi(AndroidApiLevel.ANDROID_18)
             .compile()
             .inspect(
                 inspector -> {

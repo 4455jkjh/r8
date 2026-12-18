@@ -36,7 +36,7 @@ public class LegacyResourceShrinkerTest extends DexContainerFormatTestBase {
   public static List<Object[]> data() {
     return buildParameters(
         getTestParameters().withNoneRuntime().withPartialCompilation().build(),
-        BooleanUtils.falseValues());
+        BooleanUtils.values());
   }
 
   @BeforeClass
@@ -58,7 +58,7 @@ public class LegacyResourceShrinkerTest extends DexContainerFormatTestBase {
             .apply(b -> enableContainer(b, useContainerDexApiLevel))
             .compile()
             .writeToZip();
-    validateSingleContainerDex(outputBoth);
+    validateSingleContainerDex(outputBoth, useContainerDexApiLevel);
     ResourceShrinker.Command command =
         new ResourceShrinker.Builder().addProgramFiles(outputBoth).build();
 

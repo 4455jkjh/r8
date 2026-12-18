@@ -10,6 +10,7 @@ JDK_DIRS = os.path.join(defines.THIRD_PARTY, 'openjdk')
 GRADLE_DAEMON_JVM_PROPERTIES = os.path.join(defines.REPO_ROOT, 'gradle',
                                             'gradle-daemon-jvm.properties')
 
+# Keep in sync with the bootstrap JDK list in settings.gradle.kts.
 ALL_JDKS = ['openjdk-9.0.4', 'jdk-11', 'jdk-17', 'jdk-21', 'jdk-25']
 
 DEFAULT_JDK_HOME = None

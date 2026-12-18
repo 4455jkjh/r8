@@ -9,8 +9,6 @@ import static org.junit.Assume.assumeTrue;
 import com.android.tools.r8.GlobalSyntheticsTestingConsumer;
 import com.android.tools.r8.TestParameters;
 import com.android.tools.r8.dex.container.DexContainerFormatTestBase;
-import com.android.tools.r8.utils.DexVersion;
-import com.android.tools.r8.utils.InternalOptions;
 import com.android.tools.r8.utils.internal.BooleanUtils;
 import java.nio.file.Path;
 import java.util.List;
@@ -33,7 +31,7 @@ public class DexContainerFormatRecordTest extends DexContainerFormatTestBase {
   public static List<Object[]> data() {
     return buildParameters(
         getTestParameters().withNoneRuntime().withPartialCompilation().build(),
-        BooleanUtils.falseValues());
+        BooleanUtils.values());
   }
 
   @Test
@@ -46,8 +44,7 @@ public class DexContainerFormatRecordTest extends DexContainerFormatTestBase {
                 diagnostics ->
                     checkContainerApiLevelWarning(diagnostics, parameters, useContainerDexApiLevel))
             .writeToZip();
-    validateDex(
-        outputFromDexing, 1, DexVersion.getDexVersion(InternalOptions.containerDexApiLevel()));
+    validateDex(outputFromDexing, 1, expectedContainerDexVersion(useContainerDexApiLevel));
   }
 
   @Test
@@ -70,8 +67,7 @@ public class DexContainerFormatRecordTest extends DexContainerFormatTestBase {
     if (!useContainerDexApiLevel) {
       assertTrue(globals.isSingleGlobal());
     }
-    validateDex(
-        outputFromDexing, 1, DexVersion.getDexVersion(InternalOptions.containerDexApiLevel()));
+    validateDex(outputFromDexing, 1, expectedContainerDexVersion(useContainerDexApiLevel));
   }
 
   @Test
@@ -86,8 +82,7 @@ public class DexContainerFormatRecordTest extends DexContainerFormatTestBase {
                 diagnostics ->
                     checkContainerApiLevelWarning(diagnostics, parameters, useContainerDexApiLevel))
             .writeToZip();
-    validateDex(
-        outputFromDexing, 1, DexVersion.getDexVersion(InternalOptions.containerDexApiLevel()));
+    validateDex(outputFromDexing, 1, expectedContainerDexVersion(useContainerDexApiLevel));
   }
 
   record Record() {}

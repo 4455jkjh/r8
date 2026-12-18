@@ -88,6 +88,8 @@ def ensure_jdk():
 
 
 def ensure_deps():
+    # Keep the checked bootstrap dependencies in settings.gradle.kts in sync with
+    # what ensure_deps() downloads here.
     utils.ensure_worktree_deps()
     ensure_gradle()
     ensure_gradle_repositories()

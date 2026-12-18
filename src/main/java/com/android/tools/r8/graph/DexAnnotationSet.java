@@ -17,7 +17,6 @@ import com.android.tools.r8.utils.structural.StructuralMapping;
 import com.android.tools.r8.utils.structural.StructuralSpecification;
 import it.unimi.dsi.fastutil.objects.ReferenceOpenHashSet;
 import java.util.Arrays;
-import java.util.List;
 import java.util.Set;
 import java.util.function.Consumer;
 import java.util.function.Function;
@@ -75,16 +74,26 @@ public class DexAnnotationSet extends CachedHashValueDexItem
   }
 
   public static DexType findDuplicateEntryType(DexAnnotation[] annotations) {
-    return findDuplicateEntryType(Arrays.asList(annotations));
-  }
-
-  public static DexType findDuplicateEntryType(List<DexAnnotation> annotations) {
-    Set<DexType> seenTypes = new ReferenceOpenHashSet<>();
+    // This is only reachable from DEX where type annotations are not supported.
+    int length = annotations.length;
+    // Avoid ReferenceOpenHashSet allocation for small sets (<= 6 pairwise identity checks).
+    if (length <= 4) {
+      for (int i = 0; i < length; i++) {
+        assert !annotations[i].isTypeAnnotation();
+        for (int j = 0; j < i; j++) {
+          if (annotations[j].annotation.type.isIdenticalTo(annotations[i].annotation.type)) {
+            return annotations[i].annotation.type;
+          }
+        }
+      }
+      return null;
+    }
+    Set<DexType> seenTypes = new ReferenceOpenHashSet<>(length);
     for (DexAnnotation annotation : annotations) {
-      // This is only reachable from DEX where type annotations are not supported.
       assert !annotation.isTypeAnnotation();
-      if (!seenTypes.add(annotation.annotation.type)) {
-        return annotation.annotation.type;
+      DexType type = annotation.annotation.type;
+      if (!seenTypes.add(type)) {
+        return type;
       }
     }
     return null;

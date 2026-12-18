@@ -5,7 +5,6 @@ package com.android.tools.r8.dex.container;
 
 import com.android.tools.r8.R8TestCompileResultBase;
 import com.android.tools.r8.TestParameters;
-import com.android.tools.r8.utils.InternalOptions;
 import com.android.tools.r8.utils.internal.BooleanUtils;
 import java.nio.file.Path;
 import java.util.List;
@@ -29,7 +28,7 @@ public class DexContainerFormatFeatureSplitTest extends DexContainerFormatTestBa
   public static List<Object[]> data() {
     return buildParameters(
         getTestParameters().withNoneRuntime().withPartialCompilation().build(),
-        BooleanUtils.falseValues());
+        BooleanUtils.values());
   }
 
   private static Path inputBase;
@@ -70,8 +69,8 @@ public class DexContainerFormatFeatureSplitTest extends DexContainerFormatTestBa
     Path feature1Path = result.getFeature(0);
     Path feature2Path = result.getFeature(1);
 
-    validateDex(basePath, 1, InternalOptions.containerDexApiLevel().getDexVersion());
-    validateDex(feature1Path, 1, InternalOptions.containerDexApiLevel().getDexVersion());
-    validateDex(feature2Path, 1, InternalOptions.containerDexApiLevel().getDexVersion());
+    validateDex(basePath, 1, expectedContainerDexVersion(useContainerDexApiLevel));
+    validateDex(feature1Path, 1, expectedContainerDexVersion(useContainerDexApiLevel));
+    validateDex(feature2Path, 1, expectedContainerDexVersion(useContainerDexApiLevel));
   }
 }

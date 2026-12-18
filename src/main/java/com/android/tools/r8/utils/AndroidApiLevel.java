@@ -220,12 +220,10 @@ public class AndroidApiLevel implements Ordered<AndroidApiLevel> {
       case V40:
         return AndroidApiLevel.R;
       case V41:
-        assert InternalOptions.containerDexApiLevel().isEqualTo(AndroidApiLevel.BAKLAVA);
+        assert InternalOptions.containerDexMinApiLevel().isEqualTo(AndroidApiLevel.BAKLAVA);
         return AndroidApiLevel.BAKLAVA;
       case V42:
-        // TODO(b/556098237): Enable for API level 38 when const-string/20 is enabled in platform.
-        assert AndroidApiLevel.MAIN.getMajor() == 39;
-        return AndroidApiLevel.MAIN;
+        return AndroidApiLevel.ANDROID_18;
       default:
         throw new Unreachable();
     }

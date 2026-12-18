@@ -3,7 +3,6 @@
 // BSD-style license that can be found in the LICENSE file.
 package com.android.tools.r8.dex.container.conststring20;
 
-import static com.android.tools.r8.DiagnosticsMatcher.diagnosticType;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertTrue;
@@ -13,7 +12,6 @@ import com.android.tools.r8.TestParameters;
 import com.android.tools.r8.TestParametersCollection;
 import com.android.tools.r8.dex.Constants;
 import com.android.tools.r8.dex.IndexedItemCollection;
-import com.android.tools.r8.errors.UnsupportedAndroidApiLevelDiagnostic;
 import com.android.tools.r8.graph.AppView;
 import com.android.tools.r8.graph.DexProgramClass;
 import com.android.tools.r8.graph.DexString;
@@ -83,14 +81,12 @@ public class DexConstString20LazyStringTest extends DexConstString20TestBase {
             .apply(b -> b.getBuilder().setProguardMapConsumer(StringConsumer.emptyConsumer()))
             .addOptionsModification(
                 options -> {
-                  options.getTestingOptions().enableDexConstString20 = true;
-                  options.getTestingOptions().forceDexContainerFormat = true;
                   options.getTestingOptions().collectIndexedItemsCallback =
                       DexConstString20LazyStringTest::fillStringPoolBeforeBoundary;
                   options.sourceFileProvider = environment -> "~source-" + environment.getMapId();
                 })
             .release()
-            .setMinApi(AndroidApiLevel.MAIN)
+            .setMinApi(AndroidApiLevel.ANDROID_18)
             .compile()
             .inspect(
                 inspector -> {
@@ -120,21 +116,13 @@ public class DexConstString20LazyStringTest extends DexConstString20TestBase {
             .addKeepAttributeSourceFile()
             .addOptionsModification(
                 options -> {
-                  options.getTestingOptions().enableDexConstString20 = true;
-                  options.getTestingOptions().forceDexContainerFormat = true;
                   options.getTestingOptions().collectIndexedItemsCallback =
                       DexConstString20LazyStringTest::fillStringPoolBeforeBoundary;
                   options.sourceFileProvider =
                       environment -> sourceFilePrefix + environment.getMapId();
                 })
-            .allowDiagnosticWarningMessages()
-            .setMinApi(AndroidApiLevel.MAIN)
-            .compileWithExpectedDiagnostics(
-                diagnostics ->
-                    diagnostics
-                        .assertOnlyWarnings()
-                        .assertWarningsMatch(
-                            diagnosticType(UnsupportedAndroidApiLevelDiagnostic.class)))
+            .setMinApi(AndroidApiLevel.ANDROID_18)
+            .compile()
             .inspect(
                 inspector -> {
                   MethodSubject mainMethod = inspector.clazz(Main.class).mainMethod();

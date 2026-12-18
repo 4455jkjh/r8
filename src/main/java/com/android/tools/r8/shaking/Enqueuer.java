@@ -4763,13 +4763,15 @@ public class Enqueuer {
                 : missingClassesBuilder.assertNoMissingClasses(appView),
             deadProtoTypes,
             SetUtils.mapReferenceOpenHashSet(liveTypes.getItems(), DexProgramClass::getType),
-            Enqueuer.toDescriptorSet(targetedMethods.getItems()),
+            SetUtils.mapReferenceOpenHashSet(
+                targetedMethods.getItems(), DexEncodedMember::getReference),
             failedClassResolutionTargets,
             failedMethodResolutionTargets,
             failedFieldResolutionTargets,
             bootstrapMethods,
             virtualMethodsTargetedByInvokeDirect,
-            toDescriptorSet(liveMethods.getItems()),
+            SetUtils.mapReferenceOpenHashSet(
+                liveMethods.getItems(), DexEncodedMember::getReference),
             // Filter out library fields and pinned fields, because these are read by default.
             fieldAccessInfoCollection,
             objectAllocationInfoCollection.build(appInfo),
@@ -4916,15 +4918,6 @@ public class Enqueuer {
       assert verifyReferencedType(type, worklist, app);
     }
     return true;
-  }
-
-  private static <D extends DexEncodedMember<D, R>, R extends DexMember<D, R>>
-      Set<R> toDescriptorSet(Set<D> set) {
-    Set<R> result = new ReferenceOpenHashSet<>();
-    for (D item : set) {
-      result.add(item.getReference());
-    }
-    return result;
   }
 
   private void trace(ExecutorService executorService, Timing timing) throws ExecutionException {

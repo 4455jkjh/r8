@@ -75,8 +75,7 @@ public enum DexVersion implements Ordered<DexVersion> {
       new ImmutableMap.Builder<AndroidApiLevel, DexVersion>()
           // MAIN is an unknown higher api version we therefore choose the highest known version.
           .put(AndroidApiLevel.MAIN, DexVersion.V42)
-          // TODO(b/597239301): Update this to V42 when Android 18 is ready for it.
-          .put(AndroidApiLevel.ANDROID_18, DexVersion.V41)
+          .put(AndroidApiLevel.ANDROID_18, DexVersion.V42)
           .put(AndroidApiLevel.CINNAMON_BUN_2, DexVersion.V41)
           .put(AndroidApiLevel.CINNAMON_BUN_1, DexVersion.V41)
           .put(AndroidApiLevel.CINNAMON_BUN, DexVersion.V41)
@@ -99,7 +98,7 @@ public enum DexVersion implements Ordered<DexVersion> {
           .build();
 
   static {
-    assert InternalOptions.containerDexApiLevel().isEqualTo(AndroidApiLevel.BAKLAVA);
+    assert InternalOptions.containerDexMinApiLevel().isEqualTo(AndroidApiLevel.BAKLAVA);
   }
 
   public static DexVersion getDexVersion(AndroidApiLevel androidApiLevel) {

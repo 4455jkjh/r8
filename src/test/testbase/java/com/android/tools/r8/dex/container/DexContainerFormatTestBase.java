@@ -68,10 +68,17 @@ public class DexContainerFormatTestBase extends TestBase {
     }
   }
 
-  static void validateSingleContainerDex(Path output) throws Exception {
+  protected static DexVersion expectedContainerDexVersion(boolean useContainerDexApiLevel) {
+    return useContainerDexApiLevel
+        ? InternalOptions.containerDexEnabledFromApiLevel().getDexVersion()
+        : InternalOptions.containerDexMinApiLevel().getDexVersion();
+  }
+
+  static void validateSingleContainerDex(Path output, boolean useContainerDexApiLevel)
+      throws Exception {
     List<byte[]> dexes = unzipContent(output);
     assertEquals(1, dexes.size());
-    validate(dexes.get(0), DexVersion.V41);
+    validate(dexes.get(0), expectedContainerDexVersion(useContainerDexApiLevel));
   }
 
   protected static void validate(byte[] dex, DexVersion expectedVersion) throws Exception {
@@ -298,7 +305,7 @@ public class DexContainerFormatTestBase extends TestBase {
       TestCompilerBuilder<?, ?, ?, ?, ?> builder, boolean useContainerDexApiLevel) {
     builder.applyIf(
         useContainerDexApiLevel,
-        b -> b.setMinApi(InternalOptions.containerDexApiLevel()),
+        b -> b.setMinApi(InternalOptions.containerDexEnabledFromApiLevel()),
         b ->
             b.setMinApi(AndroidApiLevel.L)
                 .applyIf(
