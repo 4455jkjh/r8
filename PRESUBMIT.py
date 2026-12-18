@@ -93,13 +93,14 @@ def check_deterministic_debugging_changed(input_api, output_api, branch):
     return []
 
 
-def is_main_file(file):
+def is_compiler_source_file(file):
     local_path = file.LocalPath().replace('\\', '/')
-    return local_path.startswith('src/main/')
+    return (local_path.startswith('src/') and
+            not local_path.startswith('src/test/'))
 
 
 def is_test_file(file):
-    local_path = file.LocalPath()
+    local_path = file.LocalPath().replace('\\', '/')
     return fmt_diff.is_java_file(local_path) and '/test/' in local_path
 
 
@@ -157,10 +158,11 @@ def check_for_added_headful(input_api, output_api):
 def check_for_added_new_identity_hash_set(input_api, output_api):
     results = []
     for (file, line_nr, line) in input_api.RightHandSideLines():
-        if is_main_file(file) and 'newIdentityHashSet' in line:
+        if is_compiler_source_file(file) and 'newIdentityHashSet' in line:
             results.append(
                 output_api.PresubmitError(
-                    'Use of newIdentityHashSet in src/main is not allowed '
+                    'Use of newIdentityHashSet in compiler sources (outside '
+                    'src/test) is not allowed '
                     '(use ReferenceOpenHashSet instead)\n%s:%s %s' %
                     (file.LocalPath(), line_nr, line)))
     return results
