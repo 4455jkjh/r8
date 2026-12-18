@@ -158,6 +158,38 @@ public final class AnnotationConstants {
     public static final String parameterTypeNames = "parameterTypeNames";
   }
 
+  public static final class UsesReflectionToConstructAnnotated {
+    private static final String DESCRIPTOR =
+        "Landroidx/annotation/keep/UsesReflectionToConstructAnnotated;";
+    private static final String DESCRIPTOR_CONTAINER =
+        "Landroidx/annotation/keep/UsesReflectionToConstructAnnotated$Container;";
+    private static final String DESCRIPTOR_LEGACY =
+        "Lcom/android/tools/r8/keepanno/annotations/UsesReflectionToConstructAnnotated;";
+
+    public static boolean isDescriptor(String descriptor) {
+      return DESCRIPTOR.equals(descriptor) || DESCRIPTOR_LEGACY.equals(descriptor);
+    }
+
+    public static boolean isKotlinRepeatableContainerDescriptor(String descriptor) {
+      return DESCRIPTOR_CONTAINER.equals(descriptor);
+    }
+
+    public static String getDescriptor() {
+      return DESCRIPTOR;
+    }
+
+    public static final String classAnnotatedBySelectionGroup = "class-annotated-by-selection";
+    public static final String classAnnotatedBy = "classAnnotatedBy";
+    public static final String classAnnotatedByName = "classAnnotatedByName";
+    public static final String constructorAnnotatedBySelectionGroup =
+        "constructor-annotated-by-selection";
+    public static final String constructorAnnotatedBy = "constructorAnnotatedBy";
+    public static final String constructorAnnotatedByName = "constructorAnnotatedByName";
+    public static final String classSelectionGroup = "class-selection";
+    public static final String classConstant = "classConstant";
+    public static final String className = "className";
+  }
+
   public static final class UsesReflectionToAccessMethod {
     private static final String DESCRIPTOR =
         "Landroidx/annotation/keep/UsesReflectionToAccessMethod;";
@@ -190,6 +222,37 @@ public final class AnnotationConstants {
     public static final String returnTypeName = "returnTypeName";
   }
 
+  public static final class UsesReflectionToAccessAnnotatedMethod {
+    private static final String DESCRIPTOR =
+        "Landroidx/annotation/keep/UsesReflectionToAccessAnnotatedMethod;";
+    private static final String DESCRIPTOR_CONTAINER =
+        "Landroidx/annotation/keep/UsesReflectionToAccessAnnotatedMethod$Container;";
+    private static final String DESCRIPTOR_LEGACY =
+        "Lcom/android/tools/r8/keepanno/annotations/UsesReflectionToAccessAnnotatedMethod;";
+
+    public static boolean isDescriptor(String descriptor) {
+      return DESCRIPTOR.equals(descriptor) || DESCRIPTOR_LEGACY.equals(descriptor);
+    }
+
+    public static boolean isKotlinRepeatableContainerDescriptor(String descriptor) {
+      return DESCRIPTOR_CONTAINER.equals(descriptor);
+    }
+
+    public static String getDescriptor() {
+      return DESCRIPTOR;
+    }
+
+    public static final String methodAnnotatedBySelectionGroup = "method-annotated-by-selection";
+    public static final String methodAnnotatedBy = "methodAnnotatedBy";
+    public static final String methodAnnotatedByName = "methodAnnotatedByName";
+    public static final String classAnnotatedBySelectionGroup = "class-annotated-by-selection";
+    public static final String classAnnotatedBy = "classAnnotatedBy";
+    public static final String classAnnotatedByName = "classAnnotatedByName";
+    public static final String classSelectionGroup = "class-selection";
+    public static final String classConstant = "classConstant";
+    public static final String className = "className";
+  }
+
   public static final class UsesReflectionToAccessField {
     private static final String DESCRIPTOR =
         "Landroidx/annotation/keep/UsesReflectionToAccessField;";
@@ -217,6 +280,37 @@ public final class AnnotationConstants {
     public static final String fieldTypeSelectionGroup = "field-type-selection";
     public static final String fieldType = "fieldType";
     public static final String fieldTypeName = "fieldTypeName";
+  }
+
+  public static final class UsesReflectionToAccessAnnotatedField {
+    private static final String DESCRIPTOR =
+        "Landroidx/annotation/keep/UsesReflectionToAccessAnnotatedField;";
+    private static final String DESCRIPTOR_CONTAINER =
+        "Landroidx/annotation/keep/UsesReflectionToAccessAnnotatedField$Container;";
+    private static final String DESCRIPTOR_LEGACY =
+        "Lcom/android/tools/r8/keepanno/annotations/UsesReflectionToAccessAnnotatedField;";
+
+    public static boolean isDescriptor(String descriptor) {
+      return DESCRIPTOR.equals(descriptor) || DESCRIPTOR_LEGACY.equals(descriptor);
+    }
+
+    public static boolean isKotlinRepeatableContainerDescriptor(String descriptor) {
+      return DESCRIPTOR_CONTAINER.equals(descriptor);
+    }
+
+    public static String getDescriptor() {
+      return DESCRIPTOR;
+    }
+
+    public static final String fieldAnnotatedBySelectionGroup = "field-annotated-by-selection";
+    public static final String fieldAnnotatedBy = "fieldAnnotatedBy";
+    public static final String fieldAnnotatedByName = "fieldAnnotatedByName";
+    public static final String classAnnotatedBySelectionGroup = "class-annotated-by-selection";
+    public static final String classAnnotatedBy = "classAnnotatedBy";
+    public static final String classAnnotatedByName = "classAnnotatedByName";
+    public static final String classSelectionGroup = "class-selection";
+    public static final String classConstant = "classConstant";
+    public static final String className = "className";
   }
 
   public static final class UsesReflectionToReadAnnotation {

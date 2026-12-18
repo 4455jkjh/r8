@@ -413,8 +413,11 @@ public class KeepItemAnnotationGenerator {
     final ClassReference KEEP_FOR_API;
 
     final ClassReference USES_REFLECTION_TO_CONSTRUCT;
+    final ClassReference USES_REFLECTION_TO_CONSTRUCT_ANNOTATED;
     final ClassReference USES_REFLECTION_TO_ACCESS_METHOD;
+    final ClassReference USES_REFLECTION_TO_ACCESS_ANNOTATED_METHOD;
     final ClassReference USES_REFLECTION_TO_ACCESS_FIELD;
+    final ClassReference USES_REFLECTION_TO_ACCESS_ANNOTATED_FIELD;
     final ClassReference USES_REFLECTION_TO_READ_ANNOTATION;
     final ClassReference USES_REFLECTION_TO_READ_CLASS_ANNOTATION;
     final ClassReference USES_REFLECTION_TO_READ_METHOD_ANNOTATION;
@@ -512,8 +515,12 @@ public class KeepItemAnnotationGenerator {
       KEEP_FOR_API = annoClass("KeepForApi");
 
       USES_REFLECTION_TO_CONSTRUCT = annoClass("UsesReflectionToConstruct");
+      USES_REFLECTION_TO_CONSTRUCT_ANNOTATED = annoClass("UsesReflectionToConstructAnnotated");
       USES_REFLECTION_TO_ACCESS_METHOD = annoClass("UsesReflectionToAccessMethod");
+      USES_REFLECTION_TO_ACCESS_ANNOTATED_METHOD =
+          annoClass("UsesReflectionToAccessAnnotatedMethod");
       USES_REFLECTION_TO_ACCESS_FIELD = annoClass("UsesReflectionToAccessField");
+      USES_REFLECTION_TO_ACCESS_ANNOTATED_FIELD = annoClass("UsesReflectionToAccessAnnotatedField");
       USES_REFLECTION_TO_READ_ANNOTATION = annoClass("UsesReflectionToReadAnnotation");
       USES_REFLECTION_TO_READ_CLASS_ANNOTATION = annoClass("UsesReflectionToReadClassAnnotation");
       USES_REFLECTION_TO_READ_METHOD_ANNOTATION = annoClass("UsesReflectionToReadMethodAnnotation");
@@ -524,8 +531,11 @@ public class KeepItemAnnotationGenerator {
       REPEATABLE_ANNOTATIONS =
           ImmutableList.of(
               USES_REFLECTION_TO_CONSTRUCT,
+              USES_REFLECTION_TO_CONSTRUCT_ANNOTATED,
               USES_REFLECTION_TO_ACCESS_METHOD,
+              USES_REFLECTION_TO_ACCESS_ANNOTATED_METHOD,
               USES_REFLECTION_TO_ACCESS_FIELD,
+              USES_REFLECTION_TO_ACCESS_ANNOTATED_FIELD,
               USES_REFLECTION_TO_READ_ANNOTATION,
               USES_REFLECTION_TO_READ_CLASS_ANNOTATION,
               USES_REFLECTION_TO_READ_METHOD_ANNOTATION,
@@ -1977,6 +1987,64 @@ public class KeepItemAnnotationGenerator {
           .addMember(className);
     }
 
+    private Group createAndroidXClassAnnotatedBySelection(
+        Consumer<GroupMember> classAnnotatedByConsumer,
+        Consumer<GroupMember> classAnnotatedByNameConsumer) {
+      GroupMember classAnnotatedBy = new GroupMember("classAnnotatedBy").defaultUnspecifiedClass();
+      classAnnotatedByConsumer.accept(classAnnotatedBy);
+      GroupMember classAnnotatedByName =
+          new GroupMember("classAnnotatedByName").defaultEmptyString();
+      classAnnotatedByNameConsumer.accept(classAnnotatedByName);
+      return new Group("class-annotated-by-selection")
+          .forAndroidX()
+          .addMember(classAnnotatedBy)
+          .addMember(classAnnotatedByName);
+    }
+
+    private Group createAndroidXConstructorAnnotatedBySelection(
+        Consumer<GroupMember> constructorAnnotatedByConsumer,
+        Consumer<GroupMember> constructorAnnotatedByNameConsumer) {
+      GroupMember constructorAnnotatedBy =
+          new GroupMember("constructorAnnotatedBy").defaultUnspecifiedClass();
+      constructorAnnotatedByConsumer.accept(constructorAnnotatedBy);
+      GroupMember constructorAnnotatedByName =
+          new GroupMember("constructorAnnotatedByName").defaultEmptyString();
+      constructorAnnotatedByNameConsumer.accept(constructorAnnotatedByName);
+      return new Group("constructor-annotated-by-selection")
+          .forAndroidX()
+          .addMember(constructorAnnotatedBy)
+          .addMember(constructorAnnotatedByName);
+    }
+
+    private Group createAndroidXMethodAnnotatedBySelection(
+        Consumer<GroupMember> methodAnnotatedByConsumer,
+        Consumer<GroupMember> methodAnnotatedByNameConsumer) {
+      GroupMember methodAnnotatedBy =
+          new GroupMember("methodAnnotatedBy").defaultUnspecifiedClass();
+      methodAnnotatedByConsumer.accept(methodAnnotatedBy);
+      GroupMember methodAnnotatedByName =
+          new GroupMember("methodAnnotatedByName").defaultEmptyString();
+      methodAnnotatedByNameConsumer.accept(methodAnnotatedByName);
+      return new Group("method-annotated-by-selection")
+          .forAndroidX()
+          .addMember(methodAnnotatedBy)
+          .addMember(methodAnnotatedByName);
+    }
+
+    private Group createAndroidXFieldAnnotatedBySelection(
+        Consumer<GroupMember> fieldAnnotatedByConsumer,
+        Consumer<GroupMember> fieldAnnotatedByNameConsumer) {
+      GroupMember fieldAnnotatedBy = new GroupMember("fieldAnnotatedBy").defaultUnspecifiedClass();
+      fieldAnnotatedByConsumer.accept(fieldAnnotatedBy);
+      GroupMember fieldAnnotatedByName =
+          new GroupMember("fieldAnnotatedByName").defaultEmptyString();
+      fieldAnnotatedByNameConsumer.accept(fieldAnnotatedByName);
+      return new Group("field-annotated-by-selection")
+          .forAndroidX()
+          .addMember(fieldAnnotatedBy)
+          .addMember(fieldAnnotatedByName);
+    }
+
     private Group createAndroidXParameterSelection(
         Consumer<GroupMember> paramsConsumer, Consumer<GroupMember> paramTypeNamesConsumer) {
       GroupMember params = new GroupMember("parameterTypes").defaultUnspecifiedArray();
@@ -2118,6 +2186,83 @@ public class KeepItemAnnotationGenerator {
       printCloseAnnotationClass();
     }
 
+    private void generateUsesReflectionToConstructAnnotated() {
+      printCopyRight(2026);
+      printPackage();
+      printAnnotationImports(true);
+      if (generateKotlin()) {
+        println("import kotlin.reflect.KClass");
+      }
+      DocPrinter.printer()
+          .setDocTitle(
+              "The annotated code uses reflection to indirectly invoke a constructor of classes or"
+                  + " constructors selected by annotations.")
+          .addSection(
+              "This annotation indicates to optimizers or shrinkers that matching classes and their"
+                  + " matching constructors should be kept if the annotated code is reachable in"
+                  + " the final application build.")
+          .addSection(
+              "At least one of `classAnnotatedBy`, `classAnnotatedByName`,"
+                  + " `constructorAnnotatedBy`, or `constructorAnnotatedByName` must be specified.")
+          .addSection(
+              "@see UsesReflectionToConstruct",
+              "@see UsesReflectionToAccessAnnotatedMethod",
+              "@see UsesReflectionToAccessAnnotatedField")
+          .printDoc(this::println);
+      printOpenAnnotationClassTargetingClassFieldMethodCtor(USES_REFLECTION_TO_CONSTRUCT_ANNOTATED);
+      println();
+      withIndent(
+          () -> {
+            createAndroidXClassAnnotatedBySelection(
+                    g ->
+                        g.setDocTitle("Annotation on the classes to be instantiated.")
+                            .addSection(
+                                "At least one of `classAnnotatedBy`, [classAnnotatedByName],"
+                                    + " [constructorAnnotatedBy], or [constructorAnnotatedByName]"
+                                    + " must be specified."),
+                    g ->
+                        g.setDocTitle("Annotation class name on the classes to be instantiated.")
+                            .addSection(
+                                "At least one of [classAnnotatedBy], `classAnnotatedByName`,"
+                                    + " [constructorAnnotatedBy], or [constructorAnnotatedByName]"
+                                    + " must be specified."))
+                .generate(this);
+            println();
+            createAndroidXConstructorAnnotatedBySelection(
+                    g ->
+                        g.setDocTitle("Annotation on the constructors to be kept.")
+                            .addSection(
+                                "At least one of [classAnnotatedBy], [classAnnotatedByName],"
+                                    + " `constructorAnnotatedBy`, or [constructorAnnotatedByName]"
+                                    + " must be specified."),
+                    g ->
+                        g.setDocTitle("Annotation class name on the constructors to be kept.")
+                            .addSection(
+                                "At least one of [classAnnotatedBy], [classAnnotatedByName],"
+                                    + " [constructorAnnotatedBy], or `constructorAnnotatedByName`"
+                                    + " must be specified."))
+                .generate(this);
+            println();
+            createAndroidXClassSelection(
+                    g ->
+                        g.setDocTitle(
+                                "Class (and its subclasses / interface implementers) to be"
+                                    + " instantiated.")
+                            .addSection(
+                                "If neither `classConstant` nor `className` is specified then"
+                                    + " matching constructors on any class are kept."),
+                    g ->
+                        g.setDocTitle(
+                                "Class name (and its subclasses / interface implementers) to be"
+                                    + " instantiated.")
+                            .addSection(
+                                "If neither `classConstant` nor `className` is specified then"
+                                    + " matching constructors on any class are kept."))
+                .generate(this);
+          });
+      printCloseAnnotationClass();
+    }
+
     private void generateUsesReflectionToAccessMethod() {
       printCopyRight(2025);
       printPackage();
@@ -2175,6 +2320,84 @@ public class KeepItemAnnotationGenerator {
       printCloseAnnotationClass();
     }
 
+    private void generateUsesReflectionToAccessAnnotatedMethod() {
+      printCopyRight(2026);
+      printPackage();
+      printAnnotationImports(true);
+      if (generateKotlin()) {
+        println("import kotlin.reflect.KClass");
+      }
+      DocPrinter.printer()
+          .setDocTitle(
+              "The annotated code uses reflection to indirectly access methods selected by"
+                  + " annotations.")
+          .addSection(
+              "This annotation indicates to optimizers or shrinkers that matching classes and their"
+                  + " matching annotated non-constructor methods should be preserved if the"
+                  + " annotated code is reachable in the final application build.")
+          .addSection(
+              "@see UsesReflectionToAccessMethod",
+              "@see UsesReflectionToConstructAnnotated",
+              "@see UsesReflectionToAccessAnnotatedField")
+          .printDoc(this::println);
+      printOpenAnnotationClassTargetingClassFieldMethodCtor(
+          USES_REFLECTION_TO_ACCESS_ANNOTATED_METHOD);
+      println();
+      withIndent(
+          () -> {
+            createAndroidXMethodAnnotatedBySelection(
+                    g ->
+                        g.setDocTitle("Annotation on the methods accessed by reflection.")
+                            .addSection(
+                                "Either `methodAnnotatedBy` or [methodAnnotatedByName] must be"
+                                    + " specified."),
+                    g ->
+                        g.setDocTitle(
+                                "Annotation class name on the methods accessed by reflection.")
+                            .addSection(
+                                "Either [methodAnnotatedBy] or `methodAnnotatedByName` must be"
+                                    + " specified."))
+                .generate(this);
+            println();
+            createAndroidXClassAnnotatedBySelection(
+                    g ->
+                        g.setDocTitle(
+                                "Annotation on the classes containing the methods accessed by"
+                                    + " reflection.")
+                            .addSection(
+                                "If neither `classAnnotatedBy` nor `classAnnotatedByName` is"
+                                    + " specified then matching methods are kept regardless of"
+                                    + " class annotations."),
+                    g ->
+                        g.setDocTitle(
+                                "Annotation class name on the classes containing the methods"
+                                    + " accessed by reflection.")
+                            .addSection(
+                                "If neither `classAnnotatedBy` nor `classAnnotatedByName` is"
+                                    + " specified then matching methods are kept regardless of"
+                                    + " class annotations."))
+                .generate(this);
+            println();
+            createAndroidXClassSelection(
+                    g ->
+                        g.setDocTitle(
+                                "Class (and its subclasses / interface implementers) containing the"
+                                    + " methods accessed by reflection.")
+                            .addSection(
+                                "If neither `classConstant` nor `className` is specified then"
+                                    + " matching methods on any class are kept."),
+                    g ->
+                        g.setDocTitle(
+                                "Class name (and its subclasses / interface implementers)"
+                                    + " containing the methods accessed by reflection.")
+                            .addSection(
+                                "If neither `classConstant` nor `className` is specified then"
+                                    + " matching methods on any class are kept."))
+                .generate(this);
+          });
+      printCloseAnnotationClass();
+    }
+
     private void generateUsesReflectionToAccessField() {
       printCopyRight(2025);
       printPackage();
@@ -2209,6 +2432,83 @@ public class KeepItemAnnotationGenerator {
             createAndroidXFieldNameSelection().generate(this);
             println();
             createAndroidXFieldTypeSelection().generate(this);
+          });
+      printCloseAnnotationClass();
+    }
+
+    private void generateUsesReflectionToAccessAnnotatedField() {
+      printCopyRight(2026);
+      printPackage();
+      printAnnotationImports(true);
+      if (generateKotlin()) {
+        println("import kotlin.reflect.KClass");
+      }
+      DocPrinter.printer()
+          .setDocTitle(
+              "The annotated code uses reflection to indirectly access fields selected by"
+                  + " annotations.")
+          .addSection(
+              "This annotation indicates to optimizers or shrinkers that matching classes and their"
+                  + " matching annotated fields should be preserved if the annotated code is"
+                  + " reachable in the final application build.")
+          .addSection(
+              "@see UsesReflectionToAccessField",
+              "@see UsesReflectionToConstructAnnotated",
+              "@see UsesReflectionToAccessAnnotatedMethod")
+          .printDoc(this::println);
+      printOpenAnnotationClassTargetingClassFieldMethodCtor(
+          USES_REFLECTION_TO_ACCESS_ANNOTATED_FIELD);
+      println();
+      withIndent(
+          () -> {
+            createAndroidXFieldAnnotatedBySelection(
+                    g ->
+                        g.setDocTitle("Annotation on the fields accessed by reflection.")
+                            .addSection(
+                                "Either `fieldAnnotatedBy` or [fieldAnnotatedByName] must be"
+                                    + " specified."),
+                    g ->
+                        g.setDocTitle("Annotation class name on the fields accessed by reflection.")
+                            .addSection(
+                                "Either [fieldAnnotatedBy] or `fieldAnnotatedByName` must be"
+                                    + " specified."))
+                .generate(this);
+            println();
+            createAndroidXClassAnnotatedBySelection(
+                    g ->
+                        g.setDocTitle(
+                                "Annotation on the classes containing the fields accessed by"
+                                    + " reflection.")
+                            .addSection(
+                                "If neither `classAnnotatedBy` nor `classAnnotatedByName` is"
+                                    + " specified then matching fields are kept regardless of class"
+                                    + " annotations."),
+                    g ->
+                        g.setDocTitle(
+                                "Annotation class name on the classes containing the fields"
+                                    + " accessed by reflection.")
+                            .addSection(
+                                "If neither `classAnnotatedBy` nor `classAnnotatedByName` is"
+                                    + " specified then matching fields are kept regardless of class"
+                                    + " annotations."))
+                .generate(this);
+            println();
+            createAndroidXClassSelection(
+                    g ->
+                        g.setDocTitle(
+                                "Class (and its subclasses / interface implementers) containing the"
+                                    + " fields accessed by reflection.")
+                            .addSection(
+                                "If neither `classConstant` nor `className` is specified then"
+                                    + " matching fields on any class are kept."),
+                    g ->
+                        g.setDocTitle(
+                                "Class name (and its subclasses / interface implementers)"
+                                    + " containing the fields accessed by reflection.")
+                            .addSection(
+                                "If neither `classConstant` nor `className` is specified then"
+                                    + " matching fields on any class are kept."))
+                .generate(this);
           });
       printCloseAnnotationClass();
     }
@@ -2756,8 +3056,11 @@ public class KeepItemAnnotationGenerator {
             generateCheckOptimizedOutConstants();
             // androidx annotations.
             generateUsesReflectionToConstructConstants();
+            generateUsesReflectionToConstructAnnotatedConstants();
             generateUsesReflectionToAccessMethodConstants();
+            generateUsesReflectionToAccessAnnotatedMethodConstants();
             generateUsesReflectionToAccessFieldConstants();
+            generateUsesReflectionToAccessAnnotatedFieldConstants();
             generateUsesReflectionToReadAnnotationConstants();
             generateUsesReflectionToReadClassAnnotationConstants();
             generateUsesReflectionToReadMethodAnnotationConstants();
@@ -2922,6 +3225,12 @@ public class KeepItemAnnotationGenerator {
       fn.accept(createAndroidXParameterSelection(g -> {}, g -> {}));
     }
 
+    private void forEachUsesReflectionToConstructAnnotatedGroup(Consumer<Group> fn) {
+      fn.accept(createAndroidXClassAnnotatedBySelection(g -> {}, g -> {}));
+      fn.accept(createAndroidXConstructorAnnotatedBySelection(g -> {}, g -> {}));
+      fn.accept(createAndroidXClassSelection(g -> {}, g -> {}));
+    }
+
     private void forEachUsesReflectionToAccessMethodGroup(Consumer<Group> fn) {
       fn.accept(createAndroidXClassSelection(g -> {}, g -> {}));
       fn.accept(createMethodNameSelection());
@@ -2929,10 +3238,22 @@ public class KeepItemAnnotationGenerator {
       fn.accept(createAndroidXReturnTypeSelection());
     }
 
+    private void forEachUsesReflectionToAccessAnnotatedMethodGroup(Consumer<Group> fn) {
+      fn.accept(createAndroidXMethodAnnotatedBySelection(g -> {}, g -> {}));
+      fn.accept(createAndroidXClassAnnotatedBySelection(g -> {}, g -> {}));
+      fn.accept(createAndroidXClassSelection(g -> {}, g -> {}));
+    }
+
     private void forEachUsesReflectionToAccessFieldGroup(Consumer<Group> fn) {
       fn.accept(createAndroidXClassSelection(g -> {}, g -> {}));
       fn.accept(createAndroidXFieldNameSelection());
       fn.accept(createAndroidXFieldTypeSelection());
+    }
+
+    private void forEachUsesReflectionToAccessAnnotatedFieldGroup(Consumer<Group> fn) {
+      fn.accept(createAndroidXFieldAnnotatedBySelection(g -> {}, g -> {}));
+      fn.accept(createAndroidXClassAnnotatedBySelection(g -> {}, g -> {}));
+      fn.accept(createAndroidXClassSelection(g -> {}, g -> {}));
     }
 
     private void forEachUsesReflectionToReadAnnotationGroup(Consumer<Group> fn) {
@@ -2977,12 +3298,34 @@ public class KeepItemAnnotationGenerator {
       println();
     }
 
+    private void generateUsesReflectionToConstructAnnotatedConstants() {
+      println("public static final class UsesReflectionToConstructAnnotated {");
+      withIndent(
+          () -> {
+            generateAnnotationConstants(USES_REFLECTION_TO_CONSTRUCT_ANNOTATED);
+            forEachUsesReflectionToConstructAnnotatedGroup(g -> g.generateConstants(this));
+          });
+      println("}");
+      println();
+    }
+
     private void generateUsesReflectionToAccessMethodConstants() {
       println("public static final class UsesReflectionToAccessMethod {");
       withIndent(
           () -> {
             generateAnnotationConstants(USES_REFLECTION_TO_ACCESS_METHOD);
             forEachUsesReflectionToAccessMethodGroup(g -> g.generateConstants(this));
+          });
+      println("}");
+      println();
+    }
+
+    private void generateUsesReflectionToAccessAnnotatedMethodConstants() {
+      println("public static final class UsesReflectionToAccessAnnotatedMethod {");
+      withIndent(
+          () -> {
+            generateAnnotationConstants(USES_REFLECTION_TO_ACCESS_ANNOTATED_METHOD);
+            forEachUsesReflectionToAccessAnnotatedMethodGroup(g -> g.generateConstants(this));
           });
       println("}");
       println();
@@ -3005,6 +3348,17 @@ public class KeepItemAnnotationGenerator {
           () -> {
             generateAnnotationConstants(USES_REFLECTION_TO_ACCESS_FIELD);
             forEachUsesReflectionToAccessFieldGroup(g -> g.generateConstants(this));
+          });
+      println("}");
+      println();
+    }
+
+    private void generateUsesReflectionToAccessAnnotatedFieldConstants() {
+      println("public static final class UsesReflectionToAccessAnnotatedField {");
+      withIndent(
+          () -> {
+            generateAnnotationConstants(USES_REFLECTION_TO_ACCESS_ANNOTATED_FIELD);
+            forEachUsesReflectionToAccessAnnotatedFieldGroup(g -> g.generateConstants(this));
           });
       println("}");
       println();
@@ -3497,13 +3851,28 @@ public class KeepItemAnnotationGenerator {
           write);
       writeFile(
           ANDROIDX_ANNO_PKG,
+          generator -> generator.USES_REFLECTION_TO_CONSTRUCT_ANNOTATED,
+          (generator, clazz) -> generator.generateUsesReflectionToConstructAnnotated(),
+          write);
+      writeFile(
+          ANDROIDX_ANNO_PKG,
           generator -> generator.USES_REFLECTION_TO_ACCESS_METHOD,
           (generator, clazz) -> generator.generateUsesReflectionToAccessMethod(),
           write);
       writeFile(
           ANDROIDX_ANNO_PKG,
+          generator -> generator.USES_REFLECTION_TO_ACCESS_ANNOTATED_METHOD,
+          (generator, clazz) -> generator.generateUsesReflectionToAccessAnnotatedMethod(),
+          write);
+      writeFile(
+          ANDROIDX_ANNO_PKG,
           generator -> generator.USES_REFLECTION_TO_ACCESS_FIELD,
           (generator, clazz) -> generator.generateUsesReflectionToAccessField(),
+          write);
+      writeFile(
+          ANDROIDX_ANNO_PKG,
+          generator -> generator.USES_REFLECTION_TO_ACCESS_ANNOTATED_FIELD,
+          (generator, clazz) -> generator.generateUsesReflectionToAccessAnnotatedField(),
           write);
       writeFile(
           ANDROIDX_ANNO_PKG,

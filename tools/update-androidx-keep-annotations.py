@@ -53,9 +53,12 @@ def main():
             files = (
                 'UnconditionallyKeep.kt',
                 'Unspecified.kt',
+                'UsesReflectionToAccessAnnotatedField.kt',
+                'UsesReflectionToAccessAnnotatedMethod.kt',
                 'UsesReflectionToAccessField.kt',
                 'UsesReflectionToAccessMethod.kt',
                 'UsesReflectionToConstruct.kt',
+                'UsesReflectionToConstructAnnotated.kt',
                 'UsesReflectionToReadAnnotation.kt',
             )
             if filename not in files:
