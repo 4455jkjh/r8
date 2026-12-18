@@ -240,6 +240,9 @@ public class KeepAnnotationMatcher {
           @Override
           public void onName(Name constraint) {
             joiner.disallowMinification();
+            // Prevent optimizations such as class merging, class inlining, or access-modification
+            // renaming from altering or eliminating the item's name.
+            joiner.disallowOptimization();
             if (item.isProgramClass()) {
               joiner.asClassJoiner().disallowRepackaging();
             }

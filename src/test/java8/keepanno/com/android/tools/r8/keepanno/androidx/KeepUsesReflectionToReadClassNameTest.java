@@ -13,6 +13,8 @@ import static org.junit.Assert.assertTrue;
 
 import androidx.annotation.keep.Unspecified;
 import androidx.annotation.keep.UsesReflectionToReadClassName;
+import com.android.tools.r8.R8TestCompileResult;
+import com.android.tools.r8.TestRuntime;
 import com.android.tools.r8.keepanno.KeepAnno;
 import com.android.tools.r8.keepanno.ast.KeepAnnotationParserException;
 import com.android.tools.r8.references.MethodReference;
@@ -35,7 +37,7 @@ import org.objectweb.asm.Type;
 @RunWith(Parameterized.class)
 public class KeepUsesReflectionToReadClassNameTest extends KeepAnnoTestExtractedRulesBase {
 
-  private static final String KEEP_VARIANT = "-keep,allowshrinking,allowoptimization";
+  private static final String KEEP_VARIANT = "-keep,allowshrinking";
   private static final String FINALIZE_MEMBER = "{ void finalize(); }";
 
   private static final String CONDITION_METHOD_FOO = "{ void foo(java.lang.Class); }";
@@ -393,8 +395,6 @@ public class KeepUsesReflectionToReadClassNameTest extends KeepAnnoTestExtracted
     }
   }
 
-  // Uses Class<?> references rather than instances because KeepConstraint.name() currently allows
-  // optimization, so instantiated matching classes can still be horizontally merged.
   @Test
   public void testR8PreservesLiveNamesAndShrinksUnused() throws Exception {
     byte[] annotatedMain =
@@ -435,6 +435,83 @@ public class KeepUsesReflectionToReadClassNameTest extends KeepAnnoTestExtracted
     }
   }
 
+  @Test
+  public void testR8PreservesInstantiatedLiveNamesAndDoesNotMerge() throws Exception {
+    byte[] annotatedMain =
+        setAnnotationOnMethod(
+            InstantiatedClassWithAnnotation.class,
+            MethodPredicate.onName("foo"),
+            builder -> buildUsesReflectionToReadClassName(builder, KeptClass.class));
+    StringBuilder extractedRules = new StringBuilder();
+    new ClassReader(annotatedMain)
+        .accept(
+            KeepAnno.createClassVisitorForKeepRulesExtraction(extractedRules::append),
+            ClassReader.SKIP_CODE);
+
+    for (boolean direct : ImmutableList.of(true, false)) {
+      R8TestCompileResult result =
+          testForR8(Backend.DEX)
+              .addProgramClassFileData(annotatedMain)
+              .addProgramClasses(
+                  KeptClass.class,
+                  KeptSubClass.class,
+                  KeptSubClass2.class,
+                  UnusedSubClass.class,
+                  OtherKeptClass.class)
+              .addKeepMainRule(InstantiatedClassWithAnnotation.class)
+              .addKeepRules("-repackageclasses")
+              .applyIf(
+                  direct,
+                  b ->
+                      b.enableExperimentalKeepAnnotations()
+                          .apply(rb -> rb.getBuilder().setEnableExperimentalKeepAnnotations(false))
+                          .addOptionsModification(
+                              o -> o.testing.enableEmbeddedKeepAnnotations = true),
+                  b ->
+                      b.addKeepRules(extractedRules.toString())
+                          .allowUnusedDontWarnKeepAnnotations())
+              .setMinApi(AndroidApiLevel.B)
+              .compile()
+              .inspect(
+                  inspector -> {
+                    String mode = direct ? "direct" : "rules";
+                    assertThat(mode, inspector.clazz(KeptClass.class), isPresentAndNotRenamed());
+                    assertThat(mode, inspector.clazz(KeptSubClass.class), isPresentAndNotRenamed());
+                    assertThat(
+                        mode, inspector.clazz(KeptSubClass2.class), isPresentAndNotRenamed());
+                    assertThat(mode, inspector.clazz(UnusedSubClass.class), isAbsent());
+                    assertThat(mode, inspector.clazz(OtherKeptClass.class), isPresentAndRenamed());
+                  });
+      result
+          .run(TestRuntime.getDefaultDexRuntime(), InstantiatedClassWithAnnotation.class)
+          .assertSuccessWithOutputThatMatches(containsString(KeptClass.class.getName() + ":"));
+      result
+          .run(TestRuntime.getDefaultDexRuntime(), InstantiatedClassWithAnnotation.class, "1")
+          .assertSuccessWithOutputThatMatches(containsString(KeptSubClass.class.getName() + ":"));
+      result
+          .run(TestRuntime.getDefaultDexRuntime(), InstantiatedClassWithAnnotation.class, "1", "2")
+          .assertSuccessWithOutputThatMatches(containsString(KeptSubClass2.class.getName() + ":"));
+    }
+  }
+
+  static class InstantiatedClassWithAnnotation {
+
+    public void foo(Object value) {
+      System.out.println(value.getClass().getName() + ":" + value.hashCode());
+    }
+
+    public static void main(String[] args) {
+      InstantiatedClassWithAnnotation instance = new InstantiatedClassWithAnnotation();
+      Object value =
+          args.length == 0
+              ? new KeptClass()
+              : (args.length == 1
+                  ? new KeptSubClass()
+                  : (args.length == 2 ? new KeptSubClass2() : new OtherKeptClass()));
+      instance.foo(value);
+    }
+  }
+
   static class ClassWithAnnotation {
 
     public int bar;
@@ -463,6 +540,8 @@ public class KeepUsesReflectionToReadClassNameTest extends KeepAnnoTestExtracted
   static class KeptClass {}
 
   static class KeptSubClass extends KeptClass {}
+
+  static class KeptSubClass2 extends KeptClass {}
 
   static class UnusedSubClass extends KeptClass {}
 

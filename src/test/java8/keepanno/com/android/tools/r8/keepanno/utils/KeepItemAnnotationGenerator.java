@@ -2910,7 +2910,8 @@ public class KeepItemAnnotationGenerator {
               "This annotation indicates to optimizers or shrinkers that the name of matching"
                   + " classes that remain in the final application build should not be minified or"
                   + " repackaged, if the annotated code is reachable. Matching classes may still be"
-                  + " shrunk, optimized, or have their access modified if not otherwise kept.")
+                  + " shrunk if unused or have their access modified, and their members may still"
+                  + " be shrunk, optimized, or renamed if not otherwise kept.")
           .addSection("Either `classConstant` or `className` must be specified.")
           .printDoc(this::println);
       printOpenAnnotationClassTargetingClassFieldMethodCtor(USES_REFLECTION_TO_READ_CLASS_NAME);

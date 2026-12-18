@@ -40,7 +40,7 @@ public class KeepUsesReflectionToReadFieldAnnotationTest extends KeepAnnoTestExt
       "-keepclassmembers,allowshrinking,allowoptimization,allowobfuscation";
   private static final String KEEP_VARIANT_ANNO_CLASS_CONSTANT =
       "-keep,allowoptimization,allowobfuscation";
-  private static final String KEEP_VARIANT_ANNO_CLASS_NAME = "-keep,allowoptimization";
+  private static final String KEEP_VARIANT_ANNO_CLASS_NAME = "-keep";
   private static final String FINALIZE_MEMBER = "{ void finalize(); }";
 
   private static final String CONDITION_METHOD_FOO = "{ void foo(java.lang.Class); }";

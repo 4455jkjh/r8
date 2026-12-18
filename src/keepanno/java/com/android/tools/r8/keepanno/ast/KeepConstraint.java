@@ -175,7 +175,11 @@ public abstract class KeepConstraint {
 
     @Override
     public void convertToDisallowKeepOptions(KeepOptions.Builder builder) {
+      // Disallow optimization in addition to obfuscation (matching -keepnames /
+      // -keepclassmembernames) so optimizations such as class merging, class inlining, or
+      // access-modification renaming cannot alter or eliminate the item's name.
       builder.add(KeepOption.OBFUSCATING);
+      builder.add(KeepOption.OPTIMIZING);
     }
 
     @Override

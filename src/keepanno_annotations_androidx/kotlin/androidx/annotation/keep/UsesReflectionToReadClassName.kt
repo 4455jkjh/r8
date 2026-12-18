@@ -32,8 +32,8 @@ import kotlin.reflect.KClass
  *
  * This annotation indicates to optimizers or shrinkers that the name of matching classes that
  * remain in the final application build should not be minified or repackaged, if the annotated code
- * is reachable. Matching classes may still be shrunk, optimized, or have their access modified if
- * not otherwise kept.
+ * is reachable. Matching classes may still be shrunk if unused or have their access modified, and
+ * their members may still be shrunk, optimized, or renamed if not otherwise kept.
  *
  * Either `classConstant` or `className` must be specified.
  */
