@@ -14,8 +14,7 @@ public class BenchmarkProcessRunner(
   private val execOperations: ExecOperations,
   private val jdkExecutable: String,
   private val repoRoot: File,
-  private val testDataLocation: File,
-  private val testBaseDataLocation: File,
+  private val originalTestClassesDir: File,
   private val testDepArgs: List<String>,
   private val iterations: Int?,
   private val warmupIterations: Int?,
@@ -59,8 +58,7 @@ public class BenchmarkProcessRunner(
         add("-DBENCHMARK_IGNORE_CODE_SIZE_DIFFERENCES")
       }
       add("-DREPO_ROOT=${repoRoot.absolutePath}")
-      add("-DTEST_DATA_LOCATION=${testDataLocation.absolutePath}")
-      add("-DTESTBASE_DATA_LOCATION=${testBaseDataLocation.absolutePath}")
+      add("-DTEST_ORIGINAL_CLASSES_DIR=${originalTestClassesDir.absolutePath}")
       addAll(testDepArgs)
       if (iterations != null) {
         add("-DBENCHMARK_ITERATIONS=$iterations")

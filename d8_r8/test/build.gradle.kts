@@ -402,15 +402,14 @@ tasks {
   val unzipTests =
     register<Sync>("unzipTests") {
       val injected = project.objects.newInstance<InjectedArcOps>()
-      from(packageTests.map { injected.arcOps.zipTree(it.archiveFile) })
+      from(packageTests.map { injected.arcOps.zipTree(it.archiveFile) }) {
+        exclude("META-INF/MANIFEST.MF")
+      }
+      from(packageTestBase.map { injected.arcOps.zipTree(it.archiveFile) }) {
+        exclude("META-INF/MANIFEST.MF")
+      }
+      duplicatesStrategy = DuplicatesStrategy.FAIL
       into(layout.buildDirectory.dir("unpacked/test"))
-    }
-
-  val unzipTestBase =
-    register<Sync>("unzipTestBase") {
-      val injected = project.objects.newInstance<InjectedArcOps>()
-      from(packageTestBase.map { injected.arcOps.zipTree(it.archiveFile) })
-      into(layout.buildDirectory.dir("unpacked/testbase"))
     }
 
   fun Sync.unzipRewrittenTestsForR8Lib(
@@ -453,8 +452,7 @@ tasks {
     rewrittenTestBase: File,
     r8WithRelocatedDepsJar: File,
     r8LibPartitionMapFile: File?,
-    testDataLocation: File,
-    testBaseDataLocation: File,
+    originalTestClassesDir: File,
     processKeepRulesJar: Provider<RegularFile>,
     swissArmyKnifeJar: Provider<RegularFile>,
     usePrebuiltLib: Boolean,
@@ -468,8 +466,9 @@ tasks {
     // exists in r8LibTestPath.
     classpath = files(testDeps, r8LibJar, unpackedTests, rewrittenTestBase)
     testClassesDirs = unpackedTests
-    systemProperty("TEST_DATA_LOCATION", testDataLocation.absolutePath)
-    systemProperty("TESTBASE_DATA_LOCATION", testBaseDataLocation.absolutePath)
+    systemProperty("TEST_ORIGINAL_CLASSES_DIR", originalTestClassesDir.absolutePath)
+    // Required by checked-in CompilerApiTest.getPathForClass.
+    systemProperty("TEST_DATA_LOCATION", originalTestClassesDir.absolutePath)
     systemProperty("R8_WITH_RELOCATED_DEPS", r8WithRelocatedDepsJar.absolutePath)
     addAsInputAvailableViaSystemProperty(
       "BUILD_PROP_PROCESS_KEEP_RULES_RUNTIME_PATH",
@@ -510,7 +509,6 @@ tasks {
       val r8LibNoDepsJarFile = libsDir.resolve(r8LibNoDepsArtifactName)
       val unpackedTestsDir = layout.buildDirectory.dir("unpacked/rewrittentests-r8lib").get().asFile
       val unpackedTestDir = layout.buildDirectory.dir("unpacked/test").get().asFile
-      val unpackedTestBaseDir = layout.buildDirectory.dir("unpacked/testbase").get().asFile
 
       doFirst {
         val requiredFiles =
@@ -533,7 +531,7 @@ tasks {
             )
           }
         }
-        val requiredDirs = listOf(unpackedTestsDir, unpackedTestDir, unpackedTestBaseDir)
+        val requiredDirs = listOf(unpackedTestsDir, unpackedTestDir)
         for (dir in requiredDirs) {
           if (!dir.exists() || dir.listFiles().isNullOrEmpty()) {
             throw GradleException(
@@ -551,8 +549,7 @@ tasks {
         rewrittenTestBase = rewrittenTestBaseJar,
         r8WithRelocatedDepsJar = r8WithRelocatedDepsJar,
         r8LibPartitionMapFile = r8LibPartitionMapFile,
-        testDataLocation = unpackedTestDir,
-        testBaseDataLocation = unpackedTestBaseDir,
+        originalTestClassesDir = unpackedTestDir,
         processKeepRulesJar = layout.file(provider { processKeepRulesJar }),
         swissArmyKnifeJar = layout.file(provider { swissArmyKnifeJar }),
         usePrebuiltLib = usePrebuiltLib,
@@ -566,7 +563,6 @@ tasks {
         rewriteTestBase,
         unzipRewrittenTests,
         unzipTests,
-        unzipTestBase,
       )
       if (excludingDepsVariant) {
         dependsOn(mainDepsJarFilesConfig, mainProtoJarConfig)
@@ -589,8 +585,7 @@ tasks {
         rewrittenTestBase = rewriteTestBase.getSingleOutputFile(),
         r8WithRelocatedDepsJar = r8WithRelocatedDepsJar,
         r8LibPartitionMapFile = r8LibPartitionMapFile.get().asFile,
-        testDataLocation = unzipTests.getSingleOutputFile(),
-        testBaseDataLocation = unzipTestBase.getSingleOutputFile(),
+        originalTestClassesDir = unzipTests.getSingleOutputFile(),
         processKeepRulesJar = processKeepRulesLibWithRelocatedDepsConfig.singleRegularFile(),
         swissArmyKnifeJar = swissArmyKnifeConfig.singleRegularFile(),
         usePrebuiltLib = usePrebuiltLib,
@@ -646,7 +641,6 @@ tasks {
         rewriteTestBaseForR8LibWithRelocatedDeps,
         unzipRewrittenTestsForR8LibWithRelocatedDeps,
         unzipTests,
-        unzipTestBase,
         r8LibTestDeps,
         packageStableDriver,
         processKeepRulesLibWithRelocatedDepsConfig,
@@ -730,8 +724,7 @@ tasks {
     val useStableRunner = providers.gradleProperty("runner").orNull == "stable"
     register<RunBenchmarkTask>(baseName) {
       configureCommon(project)
-      testDataLocation.set(layout.dir(unzipTests.map { it.destinationDir }))
-      testBaseDataLocation.set(layout.dir(unzipTestBase.map { it.destinationDir }))
+      originalTestClassesDir.set(layout.dir(unzipTests.map { it.destinationDir }))
       if (useCustomR8Jar) {
         configureCustomR8Jar()
       }
@@ -743,8 +736,7 @@ tasks {
 
     register<RunBenchmarkTask>("${baseName}Prebuilt") {
       configureCommon(project)
-      testDataLocation.set(unzipTests.get().destinationDir)
-      testBaseDataLocation.set(unzipTestBase.get().destinationDir)
+      originalTestClassesDir.set(unzipTests.get().destinationDir)
       if (useCustomR8Jar) {
         configureCustomR8Jar()
       }

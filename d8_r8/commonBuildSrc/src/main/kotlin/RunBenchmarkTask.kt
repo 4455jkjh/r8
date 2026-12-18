@@ -43,9 +43,7 @@ public abstract class RunBenchmarkTask : DefaultTask() {
 
   @get:Classpath public abstract val benchmarkClasspath: ConfigurableFileCollection
   @get:[InputFiles PathSensitive(PathSensitivity.RELATIVE)]
-  public abstract val testDataLocation: DirectoryProperty
-  @get:[InputFiles PathSensitive(PathSensitivity.RELATIVE)]
-  public abstract val testBaseDataLocation: DirectoryProperty
+  public abstract val originalTestClassesDir: DirectoryProperty
   @get:[Classpath Optional]
   public abstract val stableDriverJar: RegularFileProperty
 
@@ -116,14 +114,10 @@ public abstract class RunBenchmarkTask : DefaultTask() {
         throw GradleException("Benchmark classpath entry does not exist: ${cpFile.absolutePath}")
       }
     }
-    val testDataDir = testDataLocation.get().asFile
-    if (!testDataDir.isDirectory) {
-      throw GradleException("Test data directory does not exist: ${testDataDir.absolutePath}")
-    }
-    val testBaseDataDir = testBaseDataLocation.get().asFile
-    if (!testBaseDataDir.isDirectory) {
+    val originalClassesDir = originalTestClassesDir.get().asFile
+    if (!originalClassesDir.isDirectory) {
       throw GradleException(
-        "Testbase data directory does not exist: ${testBaseDataDir.absolutePath}"
+        "Original test classes directory does not exist: ${originalClassesDir.absolutePath}"
       )
     }
 
@@ -173,8 +167,7 @@ public abstract class RunBenchmarkTask : DefaultTask() {
           execOperations = execOperations,
           jdkExecutable = javaLauncher.get().executablePath.asFile.absolutePath,
           repoRoot = repoRoot.get().asFile,
-          testDataLocation = testDataDir,
-          testBaseDataLocation = testBaseDataDir,
+          originalTestClassesDir = originalClassesDir,
           testDepArgs = TestDepsCommandLineArgumentProvider(testDepsEntries).asArguments().toList(),
           iterations = iterations.orNull,
           warmupIterations = warmupIterations.orNull,

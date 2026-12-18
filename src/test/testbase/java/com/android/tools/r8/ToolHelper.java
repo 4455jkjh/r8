@@ -180,6 +180,10 @@ public class ToolHelper {
       if (testbaseDataLocation != null) {
         return Paths.get(testbaseDataLocation);
       }
+      Path originalClassesDir = getOriginalTestClassesDirOrNull();
+      if (originalClassesDir != null) {
+        return originalClassesDir;
+      }
       throw new Unreachable("TESTBASE_DATA_LOCATION not set from gradle");
     }
 
@@ -1472,11 +1476,42 @@ public class ToolHelper {
     return true;
   }
 
+  private static final String TEST_ORIGINAL_CLASSES_DIR_PROPERTY = "TEST_ORIGINAL_CLASSES_DIR";
+
+  private static Path getOriginalTestClassesDirOrNull() {
+    String value = System.getProperty(TEST_ORIGINAL_CLASSES_DIR_PROPERTY);
+    if (value == null) {
+      return null;
+    }
+    if (value.isEmpty()) {
+      throw new RuntimeException(
+          "System property " + TEST_ORIGINAL_CLASSES_DIR_PROPERTY + " must not be empty");
+    }
+    Path dir = Paths.get(value);
+    if (!Files.isDirectory(dir)) {
+      throw new RuntimeException(
+          "Original test classes directory does not exist: "
+              + dir
+              + " (from "
+              + TEST_ORIGINAL_CLASSES_DIR_PROPERTY
+              + ")");
+    }
+    return dir;
+  }
+
   public static Path getClassPathForTests() {
+    Path originalClassesDir = getOriginalTestClassesDirOrNull();
+    if (originalClassesDir != null) {
+      return originalClassesDir;
+    }
     return getClassPathForTestDataSourceSet(computeLegacyOrGradleSpecifiedLocation());
   }
 
   public static List<Path> getClassPathForTests(Class<?> anchor) {
+    Path originalClassesDir = getOriginalTestClassesDirOrNull();
+    if (originalClassesDir != null) {
+      return ImmutableList.of(originalClassesDir);
+    }
     return ImmutableList.of(
         getClassPathForTests(),
         computeLegacyOrGradleSpecifiedLocation().getTestBaseClassLocation());
@@ -1635,6 +1670,14 @@ public class ToolHelper {
   public static Path getClassFileForTestClass(Class<?> clazz, TestDataSourceSet sourceSet) {
     List<String> parts = getNamePartsForTestClass(clazz);
     Path filePath = Paths.get("", parts.toArray(StringUtils.EMPTY_ARRAY));
+    Path originalClassesDir = getOriginalTestClassesDirOrNull();
+    if (originalClassesDir != null) {
+      Path resolved = originalClassesDir.resolve(filePath);
+      if (!Files.isRegularFile(resolved)) {
+        throw new RuntimeException("Could not find test class at: " + resolved);
+      }
+      return resolved;
+    }
     Path resolveTestPath = getClassPathForTestDataSourceSet(sourceSet).resolve(filePath);
     Path resolveBasePath = sourceSet.getTestBaseClassLocation().resolve(filePath);
     boolean foundTestPath = Files.exists(resolveTestPath);

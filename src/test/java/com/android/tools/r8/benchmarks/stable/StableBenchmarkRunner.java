@@ -9,6 +9,7 @@ import com.android.tools.r8.utils.internal.FileUtils;
 import com.android.tools.r8.utils.internal.StringUtils;
 import com.google.gson.JsonArray;
 import com.google.gson.JsonObject;
+import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.Paths;
 import java.util.ArrayList;
@@ -64,6 +65,12 @@ public final class StableBenchmarkRunner {
     String javaBin = Paths.get(System.getProperty("java.home"), "bin", "java").toString();
     List<String> forwardedProps = collectForwardedJvmProperties();
     List<String> extraJavaOpts = parseJavaOptsProperty("STABLE_JAVA_OPTS");
+    String originalClassesDir = System.getProperty("TEST_ORIGINAL_CLASSES_DIR");
+    boolean addLegacyTestDataProps =
+        originalClassesDir != null
+            && !originalClassesDir.isEmpty()
+            && !originalClassesDir.equals("None")
+            && System.getProperty("TEST_DATA_LOCATION") == null;
 
     JsonArray results = new JsonArray();
     double sumLogRatio = 0.0;
@@ -97,6 +104,17 @@ public final class StableBenchmarkRunner {
         cmd.add("-ea");
       }
       cmd.addAll(forwardedProps);
+      if (addLegacyTestDataProps) {
+        // Keep pre-TEST_ORIGINAL_CLASSES_DIR baselines working under --runner stable: their
+        // ToolHelper ignores TEST_ORIGINAL_CLASSES_DIR and requires distinct TEST_DATA_LOCATION
+        // and TESTBASE_DATA_LOCATION directories. Since originalClassesDir already merges test +
+        // testbase classes, pointing TESTBASE_DATA_LOCATION at an empty directory avoids the
+        // identical-path check while still resolving both test and testbase classes.
+        Path emptyTestBaseDir = jvmDir.resolve("empty-testbase");
+        Files.createDirectories(emptyTestBaseDir);
+        cmd.add("-DTEST_DATA_LOCATION=" + originalClassesDir);
+        cmd.add("-DTESTBASE_DATA_LOCATION=" + emptyTestBaseDir);
+      }
       cmd.addAll(extraJavaOpts);
       // Both classloaders share the JDK standard library, so whichever copy runs first trains
       // HotSpot's JIT type profiles in shared JDK collections and gets a ~1.5-3.5% speed advantage
@@ -174,10 +192,7 @@ public final class StableBenchmarkRunner {
   private static List<String> collectForwardedJvmProperties() {
     List<String> props = new ArrayList<>();
     for (String key : System.getProperties().stringPropertyNames()) {
-      if (key.startsWith("TEST_")
-          || key.startsWith("TESTBASE_")
-          || key.startsWith("BUILD_PROP_")
-          || key.equals("REPO_ROOT")) {
+      if (key.startsWith("TEST_") || key.startsWith("BUILD_PROP_") || key.equals("REPO_ROOT")) {
         props.add("-D" + key + "=" + System.getProperty(key));
       }
     }
