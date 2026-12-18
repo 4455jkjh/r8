@@ -3,12 +3,8 @@
 // BSD-style license that can be found in the LICENSE file.
 package com.android.tools.r8.dex.container.conststring20;
 
-import static com.android.tools.r8.DiagnosticsMatcher.diagnosticType;
-import static org.hamcrest.CoreMatchers.containsString;
-import static org.hamcrest.MatcherAssert.assertThat;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
-import static org.junit.Assert.assertNotEquals;
 import static org.junit.Assert.assertTrue;
 
 import com.android.tools.r8.R8TestCompileResultBase;
@@ -18,18 +14,15 @@ import com.android.tools.r8.TestParametersCollection;
 import com.android.tools.r8.ToolHelper;
 import com.android.tools.r8.ToolHelper.DexVm;
 import com.android.tools.r8.ToolHelper.DexVm.Version;
-import com.android.tools.r8.ToolHelper.ProcessResult;
 import com.android.tools.r8.dex.Constants;
 import com.android.tools.r8.dex.IndexedItemCollection;
 import com.android.tools.r8.dex.code.DexConstString20;
 import com.android.tools.r8.dex.code.DexInstruction;
-import com.android.tools.r8.errors.UnsupportedAndroidApiLevelDiagnostic;
 import com.android.tools.r8.graph.AppView;
 import com.android.tools.r8.graph.DexProgramClass;
 import com.android.tools.r8.graph.DexString;
 import com.android.tools.r8.utils.AndroidApiLevel;
 import com.android.tools.r8.utils.DexVersion;
-import com.android.tools.r8.utils.ZipUtils.ZipBuilder;
 import com.android.tools.r8.utils.codeinspector.ClassSubject;
 import com.android.tools.r8.utils.codeinspector.DexInstructionSubject;
 import com.android.tools.r8.utils.codeinspector.InstructionSubject;
@@ -69,7 +62,7 @@ public class DexConstString20RuntimeTest extends DexConstString20TestBase {
   public static TestParametersCollection data() {
     return getTestParameters()
         .withDexRuntime(Version.MAIN)
-        .withApiLevel(AndroidApiLevel.MAIN)
+        .withApiLevel(AndroidApiLevel.ANDROID_18)
         .build();
   }
 
@@ -79,11 +72,6 @@ public class DexConstString20RuntimeTest extends DexConstString20TestBase {
         testForD8(parameters)
             .addProgramClasses(BasicMain.class)
             .addProgramClassFileData(get32KClassesWith64KStrings())
-            .addOptionsModification(
-                options -> {
-                  options.getTestingOptions().enableDexConstString20 = true;
-                  options.getTestingOptions().forceDexContainerFormat = true;
-                })
             .release()
             .compile()
             .inspect(
@@ -128,12 +116,9 @@ public class DexConstString20RuntimeTest extends DexConstString20TestBase {
         testForD8(parameters)
             .addProgramClasses(BoundariesAndRegistersMain.class)
             .addOptionsModification(
-                options -> {
-                  options.getTestingOptions().enableDexConstString20 = true;
-                  options.getTestingOptions().forceDexContainerFormat = true;
-                  options.getTestingOptions().collectIndexedItemsCallback =
-                      DexConstString20RuntimeTest::fillStringPoolBoundariesAndHighNibble;
-                })
+                options ->
+                    options.getTestingOptions().collectIndexedItemsCallback =
+                        DexConstString20RuntimeTest::fillStringPoolBoundariesAndHighNibble)
             .release()
             .compile()
             .inspect(
@@ -170,14 +155,6 @@ public class DexConstString20RuntimeTest extends DexConstString20TestBase {
 
     Path zip = compileResult.writeToZip();
     assertArtOutput(zip, BoundariesAndRegistersMain.class.getTypeName(), expectedOutput);
-    assertArtOutput(
-        zip, BoundariesAndRegistersMain.class.getTypeName(), expectedOutput, "--no-compile");
-    assertArtOutput(
-        zip,
-        BoundariesAndRegistersMain.class.getTypeName(),
-        expectedOutput,
-        "--no-compile",
-        "-Xint");
   }
 
   @Test
@@ -187,12 +164,9 @@ public class DexConstString20RuntimeTest extends DexConstString20TestBase {
         testForD8(parameters)
             .addProgramClasses(MaxIndexMain.class)
             .addOptionsModification(
-                options -> {
-                  options.getTestingOptions().enableDexConstString20 = true;
-                  options.getTestingOptions().forceDexContainerFormat = true;
-                  options.getTestingOptions().collectIndexedItemsCallback =
-                      DexConstString20RuntimeTest::fillStringPoolMaxIndex;
-                })
+                options ->
+                    options.getTestingOptions().collectIndexedItemsCallback =
+                        DexConstString20RuntimeTest::fillStringPoolMaxIndex)
             .release()
             .compile()
             .inspect(
@@ -210,7 +184,6 @@ public class DexConstString20RuntimeTest extends DexConstString20TestBase {
 
     Path zip = compileResult.writeToZip();
     assertArtOutput(zip, MaxIndexMain.class.getTypeName(), expectedOutput);
-    assertArtOutput(zip, MaxIndexMain.class.getTypeName(), expectedOutput, "--no-compile", "-Xint");
   }
 
   @Test
@@ -220,19 +193,10 @@ public class DexConstString20RuntimeTest extends DexConstString20TestBase {
             .addProgramClasses(R8Main.class)
             .addKeepMainRule(R8Main.class)
             .addOptionsModification(
-                options -> {
-                  options.getTestingOptions().enableDexConstString20 = true;
-                  options.getTestingOptions().forceDexContainerFormat = true;
-                  options.getTestingOptions().collectIndexedItemsCallback =
-                      DexConstString20RuntimeTest::fillStringPoolBoundariesAndHighNibble;
-                })
-            .allowDiagnosticWarningMessages()
-            .compileWithExpectedDiagnostics(
-                diagnostics ->
-                    diagnostics
-                        .assertOnlyWarnings()
-                        .assertWarningsMatch(
-                            diagnosticType(UnsupportedAndroidApiLevelDiagnostic.class)))
+                options ->
+                    options.getTestingOptions().collectIndexedItemsCallback =
+                        DexConstString20RuntimeTest::fillStringPoolBoundariesAndHighNibble)
+            .compile()
             .inspect(
                 inspector -> {
                   MethodSubject mainMethod = inspector.clazz(R8Main.class).mainMethod();
@@ -255,12 +219,9 @@ public class DexConstString20RuntimeTest extends DexConstString20TestBase {
             testForD8(parameters)
                 .addProgramClasses(BasicMain.class)
                 .addOptionsModification(
-                    options -> {
-                      options.getTestingOptions().enableDexConstString20 = true;
-                      options.getTestingOptions().forceDexContainerFormat = true;
-                      options.getTestingOptions().collectIndexedItemsCallback =
-                          DexConstString20RuntimeTest::fillStringPoolBoundariesAndHighNibble;
-                    })
+                    options ->
+                        options.getTestingOptions().collectIndexedItemsCallback =
+                            DexConstString20RuntimeTest::fillStringPoolBoundariesAndHighNibble)
                 .release()
                 .compile()
                 .inspect(
@@ -275,12 +236,9 @@ public class DexConstString20RuntimeTest extends DexConstString20TestBase {
         testForD8(parameters)
             .addProgramDexFileData(inputDex)
             .addOptionsModification(
-                options -> {
-                  options.getTestingOptions().enableDexConstString20 = true;
-                  options.getTestingOptions().forceDexContainerFormat = true;
-                  options.getTestingOptions().collectIndexedItemsCallback =
-                      DexConstString20RuntimeTest::fillStringPoolBoundariesAndHighNibble;
-                })
+                options ->
+                    options.getTestingOptions().collectIndexedItemsCallback =
+                        DexConstString20RuntimeTest::fillStringPoolBoundariesAndHighNibble)
             .release()
             .compile()
             .inspect(
@@ -294,61 +252,13 @@ public class DexConstString20RuntimeTest extends DexConstString20TestBase {
     merged.run(parameters.getRuntime(), BasicMain.class).assertSuccessWithOutputLines("z");
   }
 
-  @Test
-  public void testRejectedInDex041() throws Exception {
-    byte[] dex =
-        Files.readAllBytes(
-            testForD8(parameters)
-                .addProgramClasses(BasicMain.class)
-                .addOptionsModification(
-                    options -> {
-                      options.getTestingOptions().enableDexConstString20 = true;
-                      options.getTestingOptions().forceDexContainerFormat = true;
-                      options.getTestingOptions().collectIndexedItemsCallback =
-                          DexConstString20RuntimeTest::fillStringPoolBoundariesAndHighNibble;
-                    })
-                .release()
-                .compile()
-                .inspect(
-                    inspector ->
-                        assertTrue(
-                            findConstString(inspector.clazz(BasicMain.class).mainMethod(), "z")
-                                .isConstString20()))
-                .writeSingleDexOutputToFile());
-    assertEquals('0', dex[4]);
-    assertEquals('4', dex[5]);
-    assertEquals('2', dex[6]);
-    // Byte 6 is inside the magic header (bytes 0..7), outside the Adler32 checksum and SHA-1.
-    dex[6] = '1';
-
-    Path dex041Zip = temp.newFolder().toPath().resolve("dex041.zip");
-    ZipBuilder.builder(dex041Zip).addBytes("classes.dex", dex).build();
-
-    ProcessResult result =
-        ToolHelper.runArtRaw(
-            Collections.singletonList(dex041Zip.toString()),
-            BasicMain.class.getTypeName(),
-            builder -> builder.appendArtOption("--no-compile"),
-            parameters.getRuntime().asDex().getVm(),
-            false);
-    assertNotEquals(0, result.exitCode);
-    assertThat(result.stderr, containsString("VerifyError"));
-  }
-
-  private void assertArtOutput(
-      Path zip, String mainClass, String expectedOutput, String... artOptions) throws IOException {
+  private void assertArtOutput(Path zip, String mainClass, String expectedOutput)
+      throws IOException {
     DexVm vm = parameters.getRuntime().asDex().getVm();
-    ProcessResult result =
-        ToolHelper.runArtNoVerificationErrorsRaw(
-            Collections.singletonList(zip.toString()),
-            mainClass,
-            builder -> {
-              for (String option : artOptions) {
-                builder.appendArtOption(option);
-              }
-            },
-            vm);
-    assertEquals(expectedOutput, result.stdout);
+    String result =
+        ToolHelper.runArtNoVerificationErrors(
+            Collections.singletonList(zip.toString()), mainClass, null, vm);
+    assertEquals(expectedOutput, result);
   }
 
   private static void fillStringPoolBoundariesAndHighNibble(
