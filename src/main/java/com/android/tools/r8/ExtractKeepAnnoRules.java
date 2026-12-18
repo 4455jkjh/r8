@@ -43,6 +43,8 @@ public class ExtractKeepAnnoRules {
       Reporter reporter)
       throws ResourceException {
     // TODO(b/425252849): Parallelize.
+    KeepRuleExtractor extractor =
+        new KeepRuleExtractor(rule -> consumer.accept(rule, reporter), extractorOptions);
     for (ProgramResourceProvider provider : app.getProgramResourceProviders()) {
       ProgramResourceProviderUtils.forEachProgramResourceCompat(
           provider,
@@ -52,9 +54,6 @@ public class ExtractKeepAnnoRules {
                   KeepEdgeReader.readKeepEdges(
                       ProgramResourceUtils.getBytesUnchecked(programResource));
               if (!declarations.isEmpty()) {
-                KeepRuleExtractor extractor =
-                    new KeepRuleExtractor(
-                        rule -> consumer.accept(rule, reporter), extractorOptions);
                 declarations.forEach(extractor::extract);
               }
             }

@@ -47,6 +47,7 @@ public class KeepRuleExtractor {
 
   private final KeepRuleExtractorOptions extractorOptions;
   private final Consumer<String> ruleConsumer;
+  private final Set<String> emittedDontWarnPackages = new HashSet<>();
 
   public KeepRuleExtractor(Consumer<String> ruleConsumer) {
     this(ruleConsumer, KeepRuleExtractorOptions.getR8Options());
@@ -59,14 +60,25 @@ public class KeepRuleExtractor {
   }
 
   public void extract(KeepDeclaration declaration) {
+    KeepEdgeMetaInfo metaInfo = declaration.getMetaInfo();
+    StringBuilder builder = new StringBuilder();
+    if (metaInfo.hasAnnotationPackage()
+        && emittedDontWarnPackages.add(metaInfo.getAnnotationPackage())) {
+      builder
+          .append(RulePrintingUtils.DONT_WARN)
+          .append(' ')
+          .append(metaInfo.getAnnotationPackage())
+          .append(".**\n");
+    }
     List<PgRule> rules = split(declaration);
     PgRule.groupByKinds(rules);
-    StringBuilder builder = new StringBuilder();
     for (PgRule rule : rules) {
       rule.printRule(builder, extractorOptions);
       builder.append("\n");
     }
-    ruleConsumer.accept(builder.toString());
+    if (builder.length() > 0) {
+      ruleConsumer.accept(builder.toString());
+    }
   }
 
   private List<PgRule> split(KeepDeclaration declaration) {

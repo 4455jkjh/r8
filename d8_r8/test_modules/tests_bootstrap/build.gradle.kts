@@ -37,7 +37,6 @@ dependencies {
   distSwissArmyKnifeScope(project(":swissarmyknife", "swissArmyKnifeJar"))
   distDepsFilesScope(project(":dist", "filteredDepsJarConfig"))
   implementationInternal(project(":main"))
-  runtimeOnlyData(TestRuntimeData.KEEPANNO_ANDROIDX_ANNOTATIONS_JAR)
   runtimeOnlyData(TestRuntimeData.JAVA_8_RUNTIME)
 }
 

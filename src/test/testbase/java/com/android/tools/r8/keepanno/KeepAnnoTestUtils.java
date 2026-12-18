@@ -79,9 +79,9 @@ public class KeepAnnoTestUtils {
   public static List<String> extractRulesFromBytes(
       List<byte[]> inputClasses, KeepRuleExtractorOptions extractorOptions) {
     List<String> rules = new ArrayList<>();
+    KeepRuleExtractor extractor = new KeepRuleExtractor(rules::add, extractorOptions);
     for (byte[] bytes : inputClasses) {
       List<KeepDeclaration> declarations = KeepEdgeReader.readKeepEdges(bytes);
-      KeepRuleExtractor extractor = new KeepRuleExtractor(rules::add, extractorOptions);
       declarations.forEach(extractor::extract);
     }
     return rules;

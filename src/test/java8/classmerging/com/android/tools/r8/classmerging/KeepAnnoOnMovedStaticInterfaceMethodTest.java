@@ -9,7 +9,6 @@ import static org.junit.Assert.assertFalse;
 import com.android.tools.r8.CompilationFailedException;
 import com.android.tools.r8.NeverInline;
 import com.android.tools.r8.R8FullTestBuilder;
-import com.android.tools.r8.R8TestBuilder;
 import com.android.tools.r8.TestBase;
 import com.android.tools.r8.TestParameters;
 import com.android.tools.r8.TestParametersCollection;
@@ -48,7 +47,7 @@ public class KeepAnnoOnMovedStaticInterfaceMethodTest extends TestBase {
             .addKeepClassAndMembersRules(MyAnnotation.class)
             .enableInliningAnnotations()
             .addKeepRuntimeVisibleAnnotations()
-            .enableExperimentalKeepAnnotations(R8TestBuilder.KeepAnnotationLibrary.LEGACY)
+            .enableExperimentalKeepAnnotations()
             .addVerticallyMergedClassesInspector(
                 inspector -> inspector.assertMergedIntoSubtype(MergeSource.class));
     try {

@@ -16,7 +16,6 @@ import com.android.tools.r8.KotlinCompilerTool;
 import com.android.tools.r8.LibraryDesugaringTestConfiguration;
 import com.android.tools.r8.NeverInline;
 import com.android.tools.r8.R8TestBuilder;
-import com.android.tools.r8.R8TestBuilder.KeepAnnotationLibrary;
 import com.android.tools.r8.TestBase;
 import com.android.tools.r8.TestParameters;
 import com.android.tools.r8.TestParametersCollection;
@@ -146,7 +145,7 @@ public class R8BuildMetadataTest extends TestBase {
                             LibraryDesugaringSpecification.JDK11.getSpecification()))
                     .enableIsolatedSplits(true)
                     .enableOptimizedShrinking())
-        .enableExperimentalKeepAnnotations(KeepAnnotationLibrary.LEGACY)
+        .enableExperimentalKeepAnnotations()
         .collectBuildMetadata();
   }
 

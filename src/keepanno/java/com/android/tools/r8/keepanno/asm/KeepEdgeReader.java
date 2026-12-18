@@ -423,7 +423,7 @@ public class KeepEdgeReader implements Opcodes {
         Consumer<KeepDeclaration> parent,
         AnnotationParsingContext parsingContext,
         String className,
-        Consumer<KeepEdgeMetaInfo.Builder> setContext,
+        Consumer<KeepEdgeMetaInfo.Builder> baseSetContext,
         AnnotationVisitor annotationVisitor) {
       // Skip any visible annotations as keep annotations are not runtime visible.
       if (visible) {
@@ -433,6 +433,9 @@ public class KeepEdgeReader implements Opcodes {
       if (!readEmbedded || !isEmbeddedAnnotation(descriptor)) {
         return annotationVisitor;
       }
+      // Record the annotation package so KeepRuleExtractor can emit a matching -dontwarn rule.
+      Consumer<KeepEdgeMetaInfo.Builder> setContext =
+          baseSetContext.andThen(builder -> builder.setAnnotationPackageFromDescriptor(descriptor));
       if (Edge.isDescriptor(descriptor)) {
         return new KeepEdgeVisitor(parsingContext, parent::accept, setContext, annotationVisitor);
       }
@@ -858,7 +861,7 @@ public class KeepEdgeReader implements Opcodes {
         String className,
         String methodName,
         String methodDescriptor,
-        Consumer<KeepEdgeMetaInfo.Builder> setContext,
+        Consumer<KeepEdgeMetaInfo.Builder> baseSetContext,
         AnnotationVisitor annotationVisitor) {
       // Skip any visible annotations as @KeepEdge is not runtime visible.
       if (visible) {
@@ -868,6 +871,9 @@ public class KeepEdgeReader implements Opcodes {
         // Only the embedded annotations can be on methods.
         return annotationVisitor;
       }
+      // Record the annotation package so KeepRuleExtractor can emit a matching -dontwarn rule.
+      Consumer<KeepEdgeMetaInfo.Builder> setContext =
+          baseSetContext.andThen(builder -> builder.setAnnotationPackageFromDescriptor(descriptor));
       if (Edge.isDescriptor(descriptor)) {
         return new KeepEdgeVisitor(parsingContext, parent::accept, setContext, annotationVisitor);
       }
@@ -1238,7 +1244,7 @@ public class KeepEdgeReader implements Opcodes {
         String className,
         String fieldName,
         String fieldTypeDescriptor,
-        Consumer<KeepEdgeMetaInfo.Builder> setContext,
+        Consumer<KeepEdgeMetaInfo.Builder> baseSetContext,
         AnnotationVisitor annotationVisitor) {
       // Skip any visible annotations as @KeepEdge is not runtime visible.
       if (visible) {
@@ -1248,6 +1254,9 @@ public class KeepEdgeReader implements Opcodes {
         // Only the embedded annotations can be on fields.
         return annotationVisitor;
       }
+      // Record the annotation package so KeepRuleExtractor can emit a matching -dontwarn rule.
+      Consumer<KeepEdgeMetaInfo.Builder> setContext =
+          baseSetContext.andThen(builder -> builder.setAnnotationPackageFromDescriptor(descriptor));
       if (Edge.isDescriptor(descriptor)) {
         return new KeepEdgeVisitor(parsingContext, parent::accept, setContext, annotationVisitor);
       }

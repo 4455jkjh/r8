@@ -14,6 +14,7 @@ import com.android.tools.r8.ProgramResource.Kind;
 import com.android.tools.r8.ResourceException;
 import com.android.tools.r8.cf.CfVersion;
 import com.android.tools.r8.dex.Constants;
+import com.android.tools.r8.dex.Marker.Tool;
 import com.android.tools.r8.errors.CompilationError;
 import com.android.tools.r8.graph.DexProgramClass.ChecksumSupplier;
 import com.android.tools.r8.graph.DexValue.DexValueAnnotation;
@@ -471,17 +472,29 @@ public class JarClassFileReader<T extends DexClass> {
           && classKind == ClassKind.PROGRAM;
     }
 
+    @SuppressWarnings("ReferenceEquality")
+    boolean shouldStripKeepAnnotations() {
+      // R8 never retains keep annotations, even when embedded keep annotations are not processed
+      // directly (e.g., when keep rules or keep specifications are extracted separately).
+      return application.options.tool == Tool.R8 && classKind == ClassKind.PROGRAM;
+    }
+
     @Override
     public AnnotationVisitor visitAnnotation(String desc, boolean visible) {
-      if (shouldReadKeepAnnotations() && KeepEdgeReader.isClassKeepAnnotation(desc, visible)) {
-        String className = type.getTypeName();
-        return KeepEdgeReader.createClassKeepAnnotationVisitor(
-            desc,
-            visible,
-            application.options.testing.enableEmbeddedKeepAnnotations,
-            className,
-            ClassParsingContext.fromName(className).annotation(desc),
-            application::addKeepDeclaration);
+      if (KeepEdgeReader.isClassKeepAnnotation(desc, visible)) {
+        if (shouldReadKeepAnnotations()) {
+          String className = type.getTypeName();
+          return KeepEdgeReader.createClassKeepAnnotationVisitor(
+              desc,
+              visible,
+              application.options.testing.enableEmbeddedKeepAnnotations,
+              className,
+              ClassParsingContext.fromName(className).annotation(desc),
+              application::addKeepDeclaration);
+        }
+        if (shouldStripKeepAnnotations()) {
+          return null;
+        }
       }
       return createAnnotationVisitor(
           desc, visible, getAnnotations(), application, DexAnnotation::new);
@@ -713,22 +726,26 @@ public class JarClassFileReader<T extends DexClass> {
 
     @Override
     public AnnotationVisitor visitAnnotation(String desc, boolean visible) {
-      if (parent.shouldReadKeepAnnotations()
-          && KeepEdgeReader.isFieldKeepAnnotation(desc, visible)) {
-        String className = parent.type.getTypeName();
-        AnnotationParsingContext parsingContext =
-            new FieldParsingContext(
-                    ClassParsingContext.fromName(className), name, fieldTypeDescriptor)
-                .annotation(desc);
-        return KeepEdgeReader.createFieldKeepAnnotationVisitor(
-            desc,
-            visible,
-            parent.application.options.testing.enableEmbeddedKeepAnnotations,
-            className,
-            name,
-            fieldTypeDescriptor,
-            parsingContext,
-            parent.application::addKeepDeclaration);
+      if (KeepEdgeReader.isFieldKeepAnnotation(desc, visible)) {
+        if (parent.shouldReadKeepAnnotations()) {
+          String className = parent.type.getTypeName();
+          AnnotationParsingContext parsingContext =
+              new FieldParsingContext(
+                      ClassParsingContext.fromName(className), name, fieldTypeDescriptor)
+                  .annotation(desc);
+          return KeepEdgeReader.createFieldKeepAnnotationVisitor(
+              desc,
+              visible,
+              parent.application.options.testing.enableEmbeddedKeepAnnotations,
+              className,
+              name,
+              fieldTypeDescriptor,
+              parsingContext,
+              parent.application::addKeepDeclaration);
+        }
+        if (parent.shouldStripKeepAnnotations()) {
+          return null;
+        }
       }
 
       // Check for reachability sensitive annotation.
@@ -881,22 +898,26 @@ public class JarClassFileReader<T extends DexClass> {
 
     @Override
     public AnnotationVisitor visitAnnotation(String desc, boolean visible) {
-      if (parent.shouldReadKeepAnnotations()
-          && KeepEdgeReader.isMethodKeepAnnotation(desc, visible)) {
-        String className = parent.type.getTypeName();
-        AnnotationParsingContext parsingContext =
-            new MethodParsingContext(
-                    ClassParsingContext.fromName(className), name, methodDescriptor)
-                .annotation(desc);
-        return KeepEdgeReader.createMethodKeepAnnotationVisitor(
-            desc,
-            visible,
-            parent.application.options.testing.enableEmbeddedKeepAnnotations,
-            className,
-            name,
-            methodDescriptor,
-            parsingContext,
-            parent.application::addKeepDeclaration);
+      if (KeepEdgeReader.isMethodKeepAnnotation(desc, visible)) {
+        if (parent.shouldReadKeepAnnotations()) {
+          String className = parent.type.getTypeName();
+          AnnotationParsingContext parsingContext =
+              new MethodParsingContext(
+                      ClassParsingContext.fromName(className), name, methodDescriptor)
+                  .annotation(desc);
+          return KeepEdgeReader.createMethodKeepAnnotationVisitor(
+              desc,
+              visible,
+              parent.application.options.testing.enableEmbeddedKeepAnnotations,
+              className,
+              name,
+              methodDescriptor,
+              parsingContext,
+              parent.application::addKeepDeclaration);
+        }
+        if (parent.shouldStripKeepAnnotations()) {
+          return null;
+        }
       }
 
       // Check for reachability sensitive annotation.

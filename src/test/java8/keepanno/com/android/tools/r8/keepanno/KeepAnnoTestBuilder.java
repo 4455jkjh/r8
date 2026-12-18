@@ -4,7 +4,6 @@
 
 package com.android.tools.r8.keepanno;
 
-import static com.android.tools.r8.R8TestBuilder.KeepAnnotationLibrary.ANDROIDX;
 import static com.android.tools.r8.utils.internal.FileUtils.isClassFile;
 import static com.android.tools.r8.utils.internal.FileUtils.isJarFile;
 import static com.android.tools.r8.utils.internal.FileUtils.isKotlinBuiltinsFile;
@@ -12,15 +11,12 @@ import static com.android.tools.r8.utils.internal.FileUtils.isZipFile;
 
 import com.android.tools.r8.DataEntryResource;
 import com.android.tools.r8.ExternalR8TestBuilder;
-import com.android.tools.r8.KotlinCompilerTool.KotlinCompiler;
-import com.android.tools.r8.KotlinCompilerTool.KotlinCompilerVersion;
 import com.android.tools.r8.ProgramResourceProvider;
 import com.android.tools.r8.ProguardTestBuilder;
 import com.android.tools.r8.R8FullTestBuilder;
 import com.android.tools.r8.R8PartialTestBuilder;
 import com.android.tools.r8.R8PartialTestCompileResult;
 import com.android.tools.r8.R8TestBuilder;
-import com.android.tools.r8.R8TestBuilder.KeepAnnotationLibrary;
 import com.android.tools.r8.R8TestCompileResult;
 import com.android.tools.r8.R8TestCompileResultBase;
 import com.android.tools.r8.TestBase;
@@ -53,25 +49,24 @@ import org.junit.rules.TemporaryFolder;
 
 public abstract class KeepAnnoTestBuilder {
 
-  public static KeepAnnoTestBuilder forKeepAnnoTest(
-      KeepAnnoParameters params, TemporaryFolder temp, KeepAnnotationLibrary keepAnnotationLibrary)
+  public static KeepAnnoTestBuilder forKeepAnnoTest(KeepAnnoParameters params, TemporaryFolder temp)
       throws IOException {
     switch (params.config()) {
       case REFERENCE:
-        return new ReferenceBuilder(params, keepAnnotationLibrary, temp);
+        return new ReferenceBuilder(params, temp);
       case R8_DIRECT:
       case R8_NORMALIZED:
       case R8_RULES:
-        return new R8NativeBuilder(params, keepAnnotationLibrary, temp);
+        return new R8NativeBuilder(params, temp);
       case R8_PARTIAL_DIRECT:
       case R8_PARTIAL_NORMALIZED:
       case R8_PARTIAL_RULES:
         params.parameters().assumeCanUseR8Partial();
-        return new R8PartialNativeBuilder(params, keepAnnotationLibrary, temp);
+        return new R8PartialNativeBuilder(params, temp);
       case R8_LEGACY:
-        return new R8LegacyBuilder(params, keepAnnotationLibrary, temp);
+        return new R8LegacyBuilder(params, temp);
       case PG:
-        return new PGBuilder(params, keepAnnotationLibrary, temp);
+        return new PGBuilder(params, temp);
       default:
         throw new IllegalStateException("Unexpected keep anno config: " + params.config());
     }
@@ -219,10 +214,7 @@ public abstract class KeepAnnoTestBuilder {
 
     private final TestBuilder<? extends TestRunResult<?>, ?> builder;
 
-    public ReferenceBuilder(
-        KeepAnnoParameters params,
-        KeepAnnotationLibrary keepAnnotationLibrary,
-        TemporaryFolder temp) {
+    public ReferenceBuilder(KeepAnnoParameters params, TemporaryFolder temp) {
       super(params);
       if (parameters().isCfRuntime()) {
         builder = TestBase.testForJvm(temp);
@@ -307,7 +299,8 @@ public abstract class KeepAnnoTestBuilder {
     final KeepAnnoConfig config;
 
     final List<Consumer<R>> compileResultConsumers = new ArrayList<>();
-    final List<String> extractedRules = new ArrayList();
+    final List<String> extractedRules = new ArrayList<>();
+    private KeepRuleExtractor ruleExtractor;
 
     private R8NativeBuilderBase(KeepAnnoParameters params, B builder) {
       super(params);
@@ -409,13 +402,15 @@ public abstract class KeepAnnoTestBuilder {
       if (isExtractRules()) {
         List<KeepDeclaration> declarations = KeepEdgeReader.readKeepEdges(classFileData);
         if (!declarations.isEmpty()) {
-          KeepRuleExtractor extractor =
-              new KeepRuleExtractor(
-                  rule -> {
-                    builder.addKeepRules(rule);
-                    extractedRules.add(rule);
-                  });
-          declarations.forEach(extractor::extract);
+          if (ruleExtractor == null) {
+            ruleExtractor =
+                new KeepRuleExtractor(
+                    rule -> {
+                      builder.addKeepRules(rule);
+                      extractedRules.add(rule);
+                    });
+          }
+          declarations.forEach(ruleExtractor::extract);
         }
         return;
       }
@@ -481,12 +476,12 @@ public abstract class KeepAnnoTestBuilder {
   private static class R8NativeBuilder
       extends R8NativeBuilderBase<R8FullTestBuilder, R8TestCompileResult> {
 
-    private R8NativeBuilder(
-        KeepAnnoParameters params,
-        KeepAnnotationLibrary keepAnnotationLibrary,
-        TemporaryFolder temp) {
+    private R8NativeBuilder(KeepAnnoParameters params, TemporaryFolder temp) {
       super(params, TestBase.testForR8(temp, params.getBackend()));
-      builder.enableExperimentalKeepAnnotations(keepAnnotationLibrary).setMinApi(parameters());
+      builder.enableExperimentalKeepAnnotations().setMinApi(parameters());
+      if (isExtractRules()) {
+        builder.allowUnusedDontWarnKeepAnnotations();
+      }
 
       // TODO(b/323816623): Replace the testing flag by the API call.
       builder.getBuilder().setEnableExperimentalKeepAnnotations(false);
@@ -512,16 +507,16 @@ public abstract class KeepAnnoTestBuilder {
   private static class R8PartialNativeBuilder
       extends R8NativeBuilderBase<R8PartialTestBuilder, R8PartialTestCompileResult> {
 
-    private R8PartialNativeBuilder(
-        KeepAnnoParameters params,
-        KeepAnnotationLibrary keepAnnotationLibrary,
-        TemporaryFolder temp) {
+    private R8PartialNativeBuilder(KeepAnnoParameters params, TemporaryFolder temp) {
       super(params, TestBase.testForR8Partial(temp));
 
       builder
           .setR8PartialConfiguration(Builder::includeAll)
-          .enableExperimentalKeepAnnotations(keepAnnotationLibrary)
+          .enableExperimentalKeepAnnotations()
           .setMinApi(parameters());
+      if (isExtractRules()) {
+        builder.allowUnusedDontWarnKeepAnnotations();
+      }
 
       // TODO(b/323816623): Replace the testing flag by the API call.
       builder.getBuilder().setEnableExperimentalKeepAnnotations(false);
@@ -569,17 +564,12 @@ public abstract class KeepAnnoTestBuilder {
     private final List<Consumer<List<String>>> extractedRulesConsumers = new ArrayList<>();
     private final List<String> extractedRules = new ArrayList();
 
-    public R8LegacyBuilder(
-        KeepAnnoParameters params,
-        KeepAnnotationLibrary keepAnnotationLibrary,
-        TemporaryFolder temp)
-        throws IOException {
+    public R8LegacyBuilder(KeepAnnoParameters params, TemporaryFolder temp) throws IOException {
       super(params);
       builder =
           TestBase.testForExternalR8(temp, parameters().getBackend())
               // Track support for R8 version 8.0.46 which is included in AGP 8.0.2
               .useProvidedR8(TestDeps.getR8V8_0_46LibJar())
-              .addProgramFiles(KeepAnnoTestUtils.getKeepAnnoLib(keepAnnotationLibrary))
               .setMinApi(parameters());
     }
 
@@ -687,19 +677,10 @@ public abstract class KeepAnnoTestBuilder {
     private final List<Consumer<List<String>>> extractedRulesConsumers = new ArrayList<>();
     private final List<String> extractedRules = new ArrayList<>();
 
-    public PGBuilder(
-        KeepAnnoParameters params,
-        KeepAnnotationLibrary keepAnnotationLibrary,
-        TemporaryFolder temp)
-        throws IOException {
+    public PGBuilder(KeepAnnoParameters params, TemporaryFolder temp) throws IOException {
       super(params);
-      KotlinCompiler kotlinc = new KotlinCompiler(KotlinCompilerVersion.MAX_SUPPORTED_VERSION);
       builder =
-          TestBase.testForProguard(KeepAnnoTestUtils.PG_VERSION, temp)
-              .applyIf(
-                  keepAnnotationLibrary == ANDROIDX, b -> b.addDefaultRuntimeLibrary(parameters()))
-              .addProgramFiles(KeepAnnoTestUtils.getKeepAnnoLib(keepAnnotationLibrary))
-              .setMinApi(parameters());
+          TestBase.testForProguard(KeepAnnoTestUtils.PG_VERSION, temp).setMinApi(parameters());
     }
 
     @Override

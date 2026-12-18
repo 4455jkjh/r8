@@ -44,6 +44,7 @@ import java.util.List;
 import java.util.function.BiFunction;
 import java.util.function.Consumer;
 import java.util.stream.Collectors;
+import java.util.stream.Stream;
 import org.junit.runners.Parameterized.Parameter;
 import org.objectweb.asm.ClassReader;
 import org.objectweb.asm.ClassVisitor;
@@ -385,8 +386,12 @@ public abstract class KeepAnnoTestExtractedRulesBase extends KeepAnnoTestBase {
     }
 
     public ImmutableList<String> getRules(boolean r8) {
-      return rules.stream()
-          .map(rule -> rule.getRule(r8))
+      if (rules.isEmpty()) {
+        return ImmutableList.of();
+      }
+      return Stream.concat(
+              Stream.of("-dontwarn androidx.annotation.keep.**"),
+              rules.stream().map(rule -> rule.getRule(r8)))
           .sorted()
           .collect(ImmutableList.toImmutableList());
     }

@@ -8,9 +8,29 @@
   public *;
 }
 
--if @com.android.tools.r8.keepanno.annotations.KeepForApi class *
--keep class <1> {
-  public *;
+# Keep annotations (including @KeepForApi) are stripped by R8 during class-file reading and cannot
+# be matched by ProGuard rules, so list the remaining reachable API classes explicitly.
+-keep class com.android.tools.r8.CompilationFailedException,
+    com.android.tools.r8.Diagnostic,
+    com.android.tools.r8.DiagnosticsHandler,
+    com.android.tools.r8.DiagnosticsLevel,
+    com.android.tools.r8.InputDependencyGraphConsumer,
+    com.android.tools.r8.ResourceException,
+    com.android.tools.r8.StringConsumer,
+    com.android.tools.r8.Finishable,
+    com.android.tools.r8.StringConsumer$EmptyConsumer,
+    com.android.tools.r8.errors.ProguardRuleParserErrorDiagnostic,
+    com.android.tools.r8.origin.Origin,
+    com.android.tools.r8.origin.PathOrigin,
+    com.android.tools.r8.position.Position,
+    com.android.tools.r8.position.TextPosition,
+    com.android.tools.r8.position.TextRange,
+    com.android.tools.r8.processkeeprules.ConsumerRuleDiagnostic,
+    com.android.tools.r8.processkeeprules.KeepAttributeLibraryConsumerRuleDiagnostic,
+    com.android.tools.r8.processkeeprules.LibraryConsumerRuleDiagnostic,
+    com.android.tools.r8.utils.ExceptionDiagnostic,
+    com.android.tools.r8.utils.StringDiagnostic {
+  public protected *;
 }
 
 -include dontwarn.txt

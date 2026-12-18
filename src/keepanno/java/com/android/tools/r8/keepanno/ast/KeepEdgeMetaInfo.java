@@ -20,7 +20,7 @@ public class KeepEdgeMetaInfo {
 
   private static final KeepEdgeMetaInfo NONE =
       new KeepEdgeMetaInfo(
-          KeepSpecVersion.UNKNOWN, KeepEdgeContext.none(), KeepEdgeDescription.empty());
+          KeepSpecVersion.UNKNOWN, KeepEdgeContext.none(), KeepEdgeDescription.empty(), null);
 
   public static KeepEdgeMetaInfo none() {
     return NONE;
@@ -33,12 +33,27 @@ public class KeepEdgeMetaInfo {
   private final KeepSpecVersion version;
   private final KeepEdgeContext context;
   private final KeepEdgeDescription description;
+  // Package of the originating keep annotation, used by KeepRuleExtractor to emit
+  // `-dontwarn <package>.**` only for annotation-derived declarations (null for AST/proto inputs).
+  private final String annotationPackage;
 
   private KeepEdgeMetaInfo(
-      KeepSpecVersion version, KeepEdgeContext context, KeepEdgeDescription description) {
+      KeepSpecVersion version,
+      KeepEdgeContext context,
+      KeepEdgeDescription description,
+      String annotationPackage) {
     this.version = version;
     this.context = context;
     this.description = description;
+    this.annotationPackage = annotationPackage;
+  }
+
+  public boolean hasAnnotationPackage() {
+    return annotationPackage != null && !annotationPackage.isEmpty();
+  }
+
+  public String getAnnotationPackage() {
+    return annotationPackage;
   }
 
   public boolean hasDescription() {
@@ -97,6 +112,7 @@ public class KeepEdgeMetaInfo {
     private KeepSpecVersion version = KeepSpecVersion.UNKNOWN;
     private KeepEdgeContext context = KeepEdgeContext.none();
     private KeepEdgeDescription description = KeepEdgeDescription.empty();
+    private String annotationPackage = null;
 
     public Builder applyProto(MetaInfo proto, KeepSpecVersion version) {
       // Version is a non-optional value (not part of the proto MetaInfo).
@@ -149,12 +165,21 @@ public class KeepEdgeMetaInfo {
       return setContext(new KeepEdgeFieldContext(classDescriptor, fieldName, fieldType));
     }
 
+    public Builder setAnnotationPackageFromDescriptor(String descriptor) {
+      assert descriptor.startsWith("L") && descriptor.endsWith(";");
+      int lastSlash = descriptor.lastIndexOf('/');
+      this.annotationPackage =
+          lastSlash > 0 ? descriptor.substring(1, lastSlash).replace('/', '.') : "";
+      return this;
+    }
+
     public KeepEdgeMetaInfo build() {
       if (context.equals(KeepEdgeContext.none())
-          && description.equals(KeepEdgeDescription.empty())) {
+          && description.equals(KeepEdgeDescription.empty())
+          && annotationPackage == null) {
         return none();
       }
-      return new KeepEdgeMetaInfo(version, context, description);
+      return new KeepEdgeMetaInfo(version, context, description, annotationPackage);
     }
   }
 

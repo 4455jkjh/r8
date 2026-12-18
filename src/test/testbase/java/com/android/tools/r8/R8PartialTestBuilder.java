@@ -249,6 +249,21 @@ public class R8PartialTestBuilder
   }
 
   @Override
+  public R8PartialTestBuilder allowUnusedDontWarnKeepAnnotations() {
+    return addR8PartialR8OptionsModification(
+        options -> {
+          options
+              .getTestingOptions()
+              .allowedUnusedDontWarnPatterns
+              .add("androidx.annotation.keep.**");
+          options
+              .getTestingOptions()
+              .allowedUnusedDontWarnPatterns
+              .add("com.android.tools.r8.keepanno.annotations.**");
+        });
+  }
+
+  @Override
   public R8PartialTestBuilder allowUnusedDontWarnPatterns() {
     return addR8PartialR8OptionsModification(
         options -> options.getTestingOptions().allowUnusedDontWarnRules = true);
@@ -270,11 +285,9 @@ public class R8PartialTestBuilder
   }
 
   @Override
-  public R8PartialTestBuilder enableExperimentalKeepAnnotations(
-      KeepAnnotationLibrary keepAnnotationLibrary) {
+  public R8PartialTestBuilder enableExperimentalKeepAnnotations() {
     return addR8PartialOptionsModification(
-            o -> o.getTestingOptions().enableEmbeddedKeepAnnotations = true)
-        .addKeepAnnoLibToClasspath(keepAnnotationLibrary);
+        o -> o.getTestingOptions().enableEmbeddedKeepAnnotations = true);
   }
 
   @Override

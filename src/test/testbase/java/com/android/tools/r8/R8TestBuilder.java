@@ -3,7 +3,6 @@
 // BSD-style license that can be found in the LICENSE file.
 package com.android.tools.r8;
 
-import static com.android.tools.r8.R8TestBuilder.KeepAnnotationLibrary.ANDROIDX;
 import static org.junit.Assert.assertNull;
 
 import com.android.tools.r8.DexIndexedConsumer.ArchiveConsumer;
@@ -16,7 +15,6 @@ import com.android.tools.r8.dexsplitter.SplitterTestBase;
 import com.android.tools.r8.dexsplitter.SplitterTestBase.RunInterface;
 import com.android.tools.r8.dexsplitter.SplitterTestBase.SplitRunner;
 import com.android.tools.r8.experimental.graphinfo.GraphConsumer;
-import com.android.tools.r8.keepanno.KeepAnnoTestUtils;
 import com.android.tools.r8.metadata.R8BuildMetadata;
 import com.android.tools.r8.origin.Origin;
 import com.android.tools.r8.origin.PathOrigin;
@@ -484,6 +482,15 @@ public abstract class R8TestBuilder<
     return self();
   }
 
+  public T allowUnusedDontWarnKeepAnnotations() {
+    return addOptionsModification(
+        options -> {
+          options.testing.allowedUnusedDontWarnPatterns.add("androidx.annotation.keep.**");
+          options.testing.allowedUnusedDontWarnPatterns.add(
+              "com.android.tools.r8.keepanno.annotations.**");
+        });
+  }
+
   public T allowUnusedDontWarnPatterns() {
     return addOptionsModification(options -> options.testing.allowUnusedDontWarnRules = true);
   }
@@ -842,22 +849,8 @@ public abstract class R8TestBuilder<
     return self();
   }
 
-  public T enableExperimentalKeepAnnotations(KeepAnnotationLibrary keepAnnotationLibrary) {
-    return addOptionsModification(o -> o.testing.enableEmbeddedKeepAnnotations = true)
-        .addKeepAnnoLibToClasspath(keepAnnotationLibrary);
-  }
-
   public T enableExperimentalKeepAnnotations() {
-    return enableExperimentalKeepAnnotations(ANDROIDX);
-  }
-
-  public T addKeepAnnoLibToClasspath(KeepAnnotationLibrary keepAnnotationLibrary) {
-    builder.addClasspathFiles(KeepAnnoTestUtils.getKeepAnnoLib(keepAnnotationLibrary));
-    return self();
-  }
-
-  public T addKeepAnnoLibToClasspath() {
-    return addKeepAnnoLibToClasspath(ANDROIDX);
+    return addOptionsModification(o -> o.testing.enableEmbeddedKeepAnnotations = true);
   }
 
   public T enableProguardTestOptions() {

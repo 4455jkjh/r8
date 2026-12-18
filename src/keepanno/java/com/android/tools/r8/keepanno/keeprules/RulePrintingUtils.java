@@ -43,6 +43,7 @@ public abstract class RulePrintingUtils {
   public static final String KEEP_CLASSES_WITH_MEMBERS = "-keepclasseswithmembers";
   public static final String KEEP_ATTRIBUTES = "-keepattributes";
   public static final String CHECK_DISCARD = "-checkdiscard";
+  public static final String DONT_WARN = "-dontwarn";
 
   public static void printHeader(StringBuilder builder, KeepEdgeMetaInfo metaInfo) {
     if (metaInfo.hasContext()) {

@@ -60,8 +60,6 @@ dependencies {
   testCompileOnly(libs.androidxTracingDriverWire)
   testCompileOnly(libs.asmCommons)
   testCompileOnly(libs.toolsCommon)
-  runtimeOnlyData(TestRuntimeData.KEEPANNO_ANNOTATIONS_JAR)
-  runtimeOnlyData(TestRuntimeData.KEEPANNO_ANDROIDX_ANNOTATIONS_JAR)
   runtimeOnlyData(TestRuntimeData.AGSA)
   runtimeOnlyData(TestRuntimeData.ART_5_1_1)
   runtimeOnlyData(TestRuntimeData.ART_TESTS)
