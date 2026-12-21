@@ -530,29 +530,25 @@ public class DexString extends IndexedDexItem
     // the null character (U+0000) to allow embedded null characters.
     // Supplementary characters (unicode code points above U+FFFF) are always represented as
     // surrogate pairs and are compared using UTF-16 code units as per Java string semantics.
-    int index = 0;
-    while (true) {
-      char b1 = (char) (content[index] & 0xff);
-      char b2 = (char) (other.content[index] & 0xff);
-      int diff = b1 - b2;
-      if (diff != 0) {
-        // Check if either string ends here.
-        if (b1 == 0 || b2 == 0) {
-          return diff;
-        }
-        // If either of the strings have the null character starting here, the null character
-        // sort lowest.
-        if ((b1 == 0xc0 && (content[index + 1] & 0xff) == 0x80)
-            || (b2 == 0xc0 && (other.content[index + 1] & 0xff) == 0x80)) {
-          return b1 == 0xc0 && (content[index + 1] & 0xff) == 0x80 ? -1 : 1;
-        }
-        return diff;
-      } else if (b1 == 0) {
-        // Reached the end in both strings.
-        return 0;
-      }
-      index++;
+    // Both arrays are NUL-terminated with no interior 0 byte, so when one string is a prefix of
+    // the other, Arrays.mismatch stops at the shorter string's trailing 0 (in bounds for both).
+    byte[] otherContent = other.content;
+    assert content[content.length - 1] == 0 && otherContent[otherContent.length - 1] == 0;
+    int index = Arrays.mismatch(content, otherContent);
+    if (index == -1) {
+      return 0;
     }
+    int b1 = content[index] & 0xff;
+    int b2 = otherContent[index] & 0xff;
+    // If either string has the embedded null character (0xc0 0x80) starting here and the other has
+    // not ended (0x00), the null character sorts lowest. Since b1 != b2, at most one side matches.
+    if (b1 == 0xc0 && b2 != 0 && (content[index + 1] & 0xff) == 0x80) {
+      return -1;
+    }
+    if (b2 == 0xc0 && b1 != 0 && (otherContent[index + 1] & 0xff) == 0x80) {
+      return 1;
+    }
+    return b1 - b2;
   }
 
   private static boolean isRelaxedDexIdentifierAsciiByte(byte b) {

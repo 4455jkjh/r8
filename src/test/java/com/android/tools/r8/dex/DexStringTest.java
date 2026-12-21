@@ -15,6 +15,7 @@ import com.android.tools.r8.graph.DexItemFactory;
 import com.android.tools.r8.graph.DexString;
 import com.android.tools.r8.utils.AndroidApiLevel;
 import com.android.tools.r8.utils.DescriptorUtils;
+import com.android.tools.r8.utils.internal.StringUtils;
 import org.junit.Test;
 import org.junit.runner.RunWith;
 import org.junit.runners.Parameterized;
@@ -90,6 +91,41 @@ public class DexStringTest extends TestBase {
         int expected = Integer.signum(i - j);
         check(expected, strings[i], strings[j]);
         check(-expected, strings[j], strings[i]);
+      }
+    }
+  }
+
+  @Test
+  public void testCompareLongSharedPrefixesAndDistinctInstances() {
+    DexItemFactory factory1 = new DexItemFactory();
+    DexItemFactory factory2 = new DexItemFactory();
+    // Cover word and SIMD lane boundaries (8, 16, 32, 64 bytes) inside Arrays.mismatch.
+    int[] prefixLengths = {0, 7, 8, 9, 15, 16, 17, 31, 32, 33, 63, 64, 65};
+    String[] suffixes = {
+      "",
+      "\u0000",
+      "\u0000a",
+      "\u0001",
+      "a",
+      "\u007f",
+      "\u0080",
+      "\ud800\udc00",
+      "\ud800\udc01",
+      "\uffff"
+    };
+    for (int prefixLength : prefixLengths) {
+      String prefix = StringUtils.times("a", prefixLength);
+      DexString[] strings = new DexString[suffixes.length];
+      for (int i = 0; i < suffixes.length; i++) {
+        String value = prefix + suffixes[i];
+        strings[i] = factory1.createString(value);
+        // Distinct factory ensures separate backing byte[] instances for the equality case.
+        check(0, strings[i], factory2.createString(value));
+      }
+      for (int i = 0; i < strings.length; i++) {
+        for (int j = 0; j < strings.length; j++) {
+          check(Integer.signum(i - j), strings[i], strings[j]);
+        }
       }
     }
   }
