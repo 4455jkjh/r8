@@ -13,13 +13,13 @@ import com.android.tools.r8.ir.conversion.LensCodeRewriterUtils;
 import com.android.tools.r8.naming.NamingLens;
 import com.android.tools.r8.profile.startup.profile.StartupProfile;
 import com.android.tools.r8.utils.structural.CompareToVisitor;
-import com.android.tools.r8.utils.structural.CompareToVisitorWithStringTable;
 import com.android.tools.r8.utils.structural.CompareToVisitorWithTypeTable;
 import com.android.tools.r8.utils.structural.StructuralItem;
 import com.android.tools.r8.utils.timing.Timing;
-import it.unimi.dsi.fastutil.objects.Reference2IntLinkedOpenHashMap;
+import it.unimi.dsi.fastutil.ints.IntArrays;
 import it.unimi.dsi.fastutil.objects.Reference2IntMap;
 import it.unimi.dsi.fastutil.objects.Reference2IntOpenHashMap;
+import it.unimi.dsi.fastutil.objects.ReferenceOpenHashSet;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collection;
@@ -29,7 +29,7 @@ import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
-import java.util.function.Consumer;
+import java.util.function.ToIntFunction;
 
 public class ObjectToOffsetMapping implements StringOffsetProvider {
 
@@ -42,16 +42,16 @@ public class ObjectToOffsetMapping implements StringOffsetProvider {
   private final LensCodeRewriterUtils lensCodeRewriter;
   private final Map<String, DexString> shortyCache;
 
-  // Sorted collection of objects mapped to their offsets.
   private final DexProgramClass[] classes;
-  private final Reference2IntLinkedOpenHashMap<DexProto> protos;
-  private final Reference2IntLinkedOpenHashMap<DexType> types;
-  private final Reference2IntLinkedOpenHashMap<DexMethod> methods;
-  private final Reference2IntLinkedOpenHashMap<DexField> fields;
+  // Sorted lists paired with identity open-hash offset maps (avoids doubly-linked link arrays).
+  private final OffsetTable<DexProto> protos;
+  private final OffsetTable<DexType> types;
+  private final OffsetTable<DexMethod> methods;
+  private final OffsetTable<DexField> fields;
   // Non-final to support (order consistent) reindexing in case of lazy computed strings.
-  private Reference2IntLinkedOpenHashMap<DexString> strings;
-  private final Reference2IntLinkedOpenHashMap<DexCallSite> callSites;
-  private final Reference2IntLinkedOpenHashMap<DexMethodHandle> methodHandles;
+  private OffsetTable<DexString> strings;
+  private final OffsetTable<DexCallSite> callSites;
+  private final OffsetTable<DexMethodHandle> methodHandles;
 
   private final CompareToVisitor compareToVisitor;
 
@@ -80,6 +80,7 @@ public class ObjectToOffsetMapping implements StringOffsetProvider {
     assert strings != null;
     assert callSites != null;
     assert methodHandles != null;
+    assert lazyDexStringsCount >= 0;
     this.lazyDexStringsCount = lazyDexStringsCount;
     this.appView = appView;
     this.graphLens = appView.graphLens();
@@ -88,23 +89,24 @@ public class ObjectToOffsetMapping implements StringOffsetProvider {
     this.shortyCache = shortyCache;
     timing.begin("Sort strings");
     if (sharedMapping == null) {
-      this.strings = createStringMap(strings, lazyDexStringsCount);
+      this.strings =
+          sortItems(
+              strings,
+              DexString::compareTo,
+              /* maxEntries= */ Integer.MAX_VALUE - lazyDexStringsCount);
     } else {
       this.strings = sharedMapping.strings;
     }
-    CompareToVisitor visitor =
-        new CompareToVisitorWithStringTable(namingLens, this.strings::getInt);
     timing.end();
     timing.begin("Sort types");
     this.types =
-        createSortedMap(
+        sortByIntKeys(
             types,
-            compare(visitor),
             VirtualFile.getMaxNumberOfTypes(appView.options()),
-            this::failOnOverflow,
-            0);
-    visitor =
-        new CompareToVisitorWithTypeTable(namingLens, this.strings::getInt, this.types::getInt);
+            t -> getOffsetFor(namingLens.lookupDescriptor(t)));
+    CompareToVisitor visitor =
+        new CompareToVisitorWithTypeTable(
+            namingLens, this.strings.offsets::getInt, this.types.offsets::getInt);
     timing.end();
     timing.begin("Sort classes");
     this.classes =
@@ -113,40 +115,50 @@ public class ObjectToOffsetMapping implements StringOffsetProvider {
             : sortClasses(classes, startupProfile, visitor);
     timing.end();
     timing.begin("Sort protos");
-    this.protos = createSortedMap(protos, compare(visitor));
+    this.protos = sortItems(protos, compare(visitor), VirtualFile.MAX_ENTRIES);
     timing.end();
     timing.begin("Sort methods");
-    this.methods = createSortedMap(methods, compare(visitor));
+    // Comparing proto offsets matches visitor order because protos was already sorted by visitor
+    // and canonicalized DexProtos have a strict total order under this type table.
+    this.methods =
+        sortByIntKeys(
+            methods,
+            VirtualFile.MAX_ENTRIES,
+            m -> getOffsetFor(m.holder),
+            m -> getOffsetFor(namingLens.lookupName(m)),
+            m -> getOffsetFor(m.proto));
     timing.end();
     timing.begin("Sort fields");
     this.fields =
-        createSortedMap(
+        sortByIntKeys(
             fields,
-            compare(visitor),
             VirtualFile.getMaxNumberOfFields(appView.options()),
-            this::failOnOverflow,
-            0);
+            f -> getOffsetFor(f.holder),
+            f -> getOffsetFor(namingLens.lookupName(f)),
+            f -> getOffsetFor(f.type));
     timing.end();
     timing.begin("Sort call-sites");
-    this.callSites = createSortedMap(callSites, compare(visitor));
+    this.callSites = sortItems(callSites, compare(visitor), VirtualFile.MAX_ENTRIES);
     timing.end();
     timing.begin("Sort method handles");
-    this.methodHandles = createSortedMap(methodHandles, compare(visitor));
+    this.methodHandles = sortItems(methodHandles, compare(visitor), VirtualFile.MAX_ENTRIES);
     timing.end();
 
     ObjectToOffsetMapping mapping = this;
     compareToVisitor =
-        new CompareToVisitorWithTypeTable(namingLens, this.strings::getInt, this.types::getInt) {
+        new CompareToVisitorWithTypeTable(
+            namingLens, this.strings.offsets::getInt, this.types.offsets::getInt) {
 
           @Override
           public int visitDexField(DexField field1, DexField field2) {
-            return Integer.compare(mapping.fields.getInt(field1), mapping.fields.getInt(field2));
+            return Integer.compare(
+                mapping.fields.offsets.getInt(field1), mapping.fields.offsets.getInt(field2));
           }
 
           @Override
           public int visitDexMethod(DexMethod method1, DexMethod method2) {
             return Integer.compare(
-                mapping.methods.getInt(method1), mapping.methods.getInt(method2));
+                mapping.methods.offsets.getInt(method1), mapping.methods.offsets.getInt(method2));
           }
         };
   }
@@ -156,15 +168,18 @@ public class ObjectToOffsetMapping implements StringOffsetProvider {
     if (forcedStrings.isEmpty()) {
       return;
     }
-    // If there are any lazy strings we need to recompute the offsets, even if the strings
-    // are already in the set as we have shifted the initial offset by the size of lazy strings.
+    // Copy instead of mutating strings.offsets in place so OffsetTable.EMPTY and tables shared
+    // across container DEX sections are not mutated.
+    List<DexString> updated = new ArrayList<>(strings.size() + forcedStrings.size());
+    updated.addAll(strings.getItems());
+    Set<DexString> added = new ReferenceOpenHashSet<>(forcedStrings.size());
     for (DexString forcedString : forcedStrings) {
-      // Amend the string table to ensure all strings are now present.
-      if (forcedString != null) {
-        strings.put(forcedString, -1);
+      if (forcedString != null && !strings.contains(forcedString) && added.add(forcedString)) {
+        updated.add(forcedString);
       }
     }
-    strings = createStringMap(strings.keySet(), 0);
+    updated.sort(DexString::compareTo);
+    this.strings = OffsetTable.fromSorted(updated, /* maxEntries= */ Integer.MAX_VALUE);
   }
 
   public CompareToVisitor getCompareToVisitor() {
@@ -175,48 +190,102 @@ public class ObjectToOffsetMapping implements StringOffsetProvider {
     return (a, b) -> a.acceptCompareTo(b, visitor);
   }
 
-  private void failOnOverflow(DexItem item) {
-    throw new CompilationError("Index overflow for " + item.getClass());
-  }
-
-  private <T extends DexItem> Reference2IntLinkedOpenHashMap<T> createSortedMap(
-      Collection<T> items, Comparator<T> comparator) {
-    return createSortedMap(items, comparator, VirtualFile.MAX_ENTRIES, this::failOnOverflow, 0);
-  }
-
-  private <T extends DexItem> Reference2IntLinkedOpenHashMap<T> createSortedMap(
-      Collection<T> items,
-      Comparator<T> comparator,
-      int maxEntries,
-      Consumer<T> onOverflow,
-      int reservedIndicesBeforeOverflow) {
+  private static <T extends DexItem> OffsetTable<T> sortItems(
+      Collection<T> items, Comparator<T> comparator, int maxEntries) {
     if (items.isEmpty()) {
-      return new Reference2IntLinkedOpenHashMap<>();
+      return OffsetTable.empty();
     }
-    // Sort items and compute the offset mapping for each in sorted order.
-    ArrayList<T> sorted = new ArrayList<>(items);
+    List<T> sorted = new ArrayList<>(items);
     sorted.sort(comparator);
-    Reference2IntLinkedOpenHashMap<T> map = new Reference2IntLinkedOpenHashMap<>(items.size());
-    map.defaultReturnValue(NOT_FOUND);
-    int index = 0;
-    for (T item : sorted) {
-      int offsetIndex = index + reservedIndicesBeforeOverflow;
-      if (offsetIndex == maxEntries) {
-        onOverflow.accept(item);
-      }
-      map.put(item, index++);
-    }
-    return map;
+    return OffsetTable.fromSorted(sorted, maxEntries);
   }
 
-  private Reference2IntLinkedOpenHashMap<DexString> createStringMap(
-      Collection<DexString> strings, int reservedIndicesBeforeOverflow) {
-    return createSortedMap(
-        strings,
-        DexString::compareTo,
-        Integer.MAX_VALUE,
-        this::failOnOverflow,
-        reservedIndicesBeforeOverflow);
+  @SafeVarargs
+  private static <T extends DexItem> OffsetTable<T> sortByIntKeys(
+      Collection<T> items, int maxEntries, ToIntFunction<T>... keyExtractors) {
+    if (items.isEmpty()) {
+      return OffsetTable.empty();
+    }
+    List<T> raw = new ArrayList<>(items);
+    int n = raw.size();
+    if (n == 1) {
+      return OffsetTable.fromSorted(raw, maxEntries);
+    }
+    // Precompute offset keys once per item to avoid repeated hash lookups during sorting. Append
+    // original indices as the final key so radixSort stays stable and permutes them in lockstep.
+    int[][] keys = new int[keyExtractors.length + 1][n];
+    int[] order = keys[keyExtractors.length];
+    for (int i = 0; i < n; i++) {
+      T item = raw.get(i);
+      for (int k = 0; k < keyExtractors.length; k++) {
+        keys[k][i] = keyExtractors[k].applyAsInt(item);
+      }
+      order[i] = i;
+    }
+    IntArrays.radixSort(keys);
+    List<T> sorted = new ArrayList<>(n);
+    for (int i = 0; i < n; i++) {
+      sorted.add(raw.get(order[i]));
+    }
+    return OffsetTable.fromSorted(sorted, maxEntries);
+  }
+
+  /** Sorted item list paired with its identity-based offset map; not mutated after creation. */
+  private static final class OffsetTable<T extends DexItem> {
+    private static final OffsetTable<?> EMPTY = createEmpty();
+
+    private final List<T> items;
+    private final Reference2IntOpenHashMap<T> offsets;
+
+    private OffsetTable(List<T> items, Reference2IntOpenHashMap<T> offsets) {
+      this.items = items;
+      this.offsets = offsets;
+    }
+
+    private static OffsetTable<DexItem> createEmpty() {
+      Reference2IntOpenHashMap<DexItem> offsets = new Reference2IntOpenHashMap<>(/* expected= */ 0);
+      offsets.defaultReturnValue(NOT_FOUND);
+      return new OffsetTable<>(Collections.emptyList(), offsets);
+    }
+
+    @SuppressWarnings("unchecked")
+    static <T extends DexItem> OffsetTable<T> empty() {
+      return (OffsetTable<T>) EMPTY;
+    }
+
+    static <T extends DexItem> OffsetTable<T> fromSorted(List<T> sorted, int maxEntries) {
+      assert maxEntries >= 0;
+      if (sorted.isEmpty()) {
+        return empty();
+      }
+      if (sorted.size() > maxEntries) {
+        throw new CompilationError("Index overflow for " + sorted.get(maxEntries).getClass());
+      }
+      Reference2IntOpenHashMap<T> offsets = new Reference2IntOpenHashMap<>(sorted.size());
+      offsets.defaultReturnValue(NOT_FOUND);
+      for (int i = 0; i < sorted.size(); i++) {
+        offsets.put(sorted.get(i), i);
+      }
+      return new OffsetTable<>(sorted, offsets);
+    }
+
+    List<T> getItems() {
+      return items;
+    }
+
+    int size() {
+      return items.size();
+    }
+
+    boolean contains(T item) {
+      return offsets.containsKey(item);
+    }
+
+    int getOffset(T item) {
+      int index = offsets.getInt(item);
+      assert index != NOT_FOUND : "Missing dependency: " + item;
+      return index;
+    }
   }
 
   /**
@@ -348,11 +417,6 @@ public class ObjectToOffsetMapping implements StringOffsetProvider {
     sortedClasses.add(clazz);
   }
 
-  private static <T> Collection<T> keysOrEmpty(Reference2IntLinkedOpenHashMap<T> map) {
-    // The key-set is deterministic (linked) and inserted in sorted order.
-    return map == null ? Collections.emptyList() : map.keySet();
-  }
-
   public DexItemFactory dexItemFactory() {
     return appView.dexItemFactory();
   }
@@ -370,7 +434,7 @@ public class ObjectToOffsetMapping implements StringOffsetProvider {
   }
 
   public Collection<DexMethod> getMethods() {
-    return keysOrEmpty(methods);
+    return methods.getItems();
   }
 
   public DexProgramClass[] getClasses() {
@@ -378,27 +442,27 @@ public class ObjectToOffsetMapping implements StringOffsetProvider {
   }
 
   public Collection<DexType> getTypes() {
-    return keysOrEmpty(types);
+    return types.getItems();
   }
 
   public Collection<DexProto> getProtos() {
-    return keysOrEmpty(protos);
+    return protos.getItems();
   }
 
   public Collection<DexField> getFields() {
-    return keysOrEmpty(fields);
+    return fields.getItems();
   }
 
   public Collection<DexString> getStrings() {
-    return keysOrEmpty(strings);
+    return strings.getItems();
   }
 
   public Collection<DexCallSite> getCallSites() {
-    return keysOrEmpty(callSites);
+    return callSites.getItems();
   }
 
   public Collection<DexMethodHandle> getMethodHandles() {
-    return keysOrEmpty(methodHandles);
+    return methodHandles.getItems();
   }
 
   public DexString getShorty(DexProto proto) {
@@ -416,38 +480,32 @@ public class ObjectToOffsetMapping implements StringOffsetProvider {
     return lazyDexStringsCount;
   }
 
-  private <T extends IndexedDexItem> int getOffsetFor(T item, Reference2IntMap<T> map) {
-    int index = map.getInt(item);
-    assert index != NOT_FOUND : "Missing dependency: " + item;
-    return index;
-  }
-
   public int getOffsetFor(DexProto proto) {
-    return getOffsetFor(proto, protos);
+    return protos.getOffset(proto);
   }
 
   public int getOffsetFor(DexField field) {
-    return getOffsetFor(field, fields);
+    return fields.getOffset(field);
   }
 
   public int getOffsetFor(DexMethod method) {
-    return getOffsetFor(method, methods);
+    return methods.getOffset(method);
   }
 
   @Override
   public int getOffsetFor(DexString string) {
-    return getOffsetFor(string, strings);
+    return strings.getOffset(string);
   }
 
   public int getOffsetFor(DexType type) {
-    return getOffsetFor(type, types);
+    return types.getOffset(type);
   }
 
   public int getOffsetFor(DexCallSite callSite) {
-    return getOffsetFor(callSite, callSites);
+    return callSites.getOffset(callSite);
   }
 
   public int getOffsetFor(DexMethodHandle methodHandle) {
-    return getOffsetFor(methodHandle, methodHandles);
+    return methodHandles.getOffset(methodHandle);
   }
 }
